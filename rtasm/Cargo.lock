@@ -445,12 +445,11 @@ dependencies = [
 
 [[package]]
 name = "gdlib"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24ddb2ef5bb8a986d1599cfb9b6d6df50d990e388c68fbf3575858b398fefa06"
+checksum = "fe65eb8ea221d3d7264ed080e26fdbd1bbcd70281c02c789d39b2576645c1524"
 dependencies = [
  "aho-corasick",
- "anyhow",
  "base64",
  "bitflags 2.11.0",
  "crc32fast",
@@ -465,6 +464,7 @@ dependencies = [
  "rayon",
  "sha1 0.11.0",
  "smallvec",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,5 +1,3 @@
-use std::iter::zip;
-
 use paste::paste;
 
 use crate::core::structs::{TasmPrimitive, TasmValue, fits_arg_signature};
@@ -310,7 +308,7 @@ fn aux_groups_are_unique() {
         .iter()
         .filter(|o| o.id == ITEM_COMPARE_TRIGGER || o.id == RANDOM_TRIGGER)
     {
-        for (key, value) in &obj.properties {
+        for (key, value) in obj.get_properties() {
             if let (TARGET_ITEM | TARGET_ITEM_2, GDValue::Group(g)) = (*key, value)
                 && *g != 0
             {
@@ -336,7 +334,7 @@ fn aux_groups_are_unique() {
 
         let members = objects
             .iter()
-            .filter(|o| o.config.groups.iter().any(|grp| grp.id() == g))
+            .filter(|o| o.config.groups.iter().any(|gr| *gr == g))
             .collect::<Vec<_>>();
         assert_eq!(
             members.len(),

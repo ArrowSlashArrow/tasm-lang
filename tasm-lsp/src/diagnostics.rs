@@ -238,11 +238,11 @@ fn dict_entry(
     world: &World,
     index: &DocIndex,
     entry: &UnparsedDictFlagEntry,
-) -> Result<i16, CodedError> {
+) -> Result<i32, CodedError> {
     match entry {
-        UnparsedDictFlagEntry::Int(i) => Ok(*i),
+        UnparsedDictFlagEntry::Int(i) => Ok(*i as i32),
         UnparsedDictFlagEntry::Path(p) => match &p.root {
-            None => Ok(p.get_group().unwrap_or(1)),
+            None => Ok(p.get_group().unwrap_or(1) as i32),
             Some(module) => world.resolve_dict_entry(index, &format!("{module}::{}", p.ident)),
         },
     }

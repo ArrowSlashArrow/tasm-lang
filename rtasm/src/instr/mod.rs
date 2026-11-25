@@ -15,7 +15,7 @@ use crate::{
 pub mod fns;
 
 /// Length of 1 game tick in seconds.
-pub const GROUP_SPAWN_DELAY: f64 = 0.0044;
+pub const GROUP_SPAWN_DELAY: f32 = 0.0044;
 
 // convert a list of type identifiers into a slice
 macro_rules! argset {

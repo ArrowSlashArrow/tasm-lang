@@ -1,6 +1,6 @@
 use gdlib::cclocallevels::{
     gdlevel::{GDLevel, version::GDVersion},
-    gdobj::{meta::GDObjConfig, structs::ItemType, text},
+    gdobj::{GDObject, TextObject, meta::GDObjConfig, structs::ItemType},
 };
 
 use crate::{
@@ -91,7 +91,7 @@ impl Tasm {
             let mut obj_pos = 0.0;
             // subtracting from group offset ensures that high group IDs are still placed close to y=0
             let rtn_ypos = if routine.group != 0 {
-                75.0 + ((routine.group - self.group_offset) as f64) * 30.0
+                75.0 + ((routine.group - self.group_offset) as f32) * 30.0
             } else {
                 75.0
             };
@@ -103,12 +103,14 @@ impl Tasm {
 
             if routine.ident != INIT_ROUTINE {
                 // routine marker
-                level.add_object(text(
+                level.add_object(GDObject::from_config(
                     &GDObjConfig::new()
                         .with_pos(0.0, rtn_ypos)
                         .with_scale(0.6, 0.6),
-                    format!("{}: {}", routine.group, routine.ident),
-                    0,
+                    TextObject {
+                        text: format!("{}: {}", routine.group, routine.ident),
+                        kerning: 0,
+                    },
                 ));
             }
 
@@ -173,10 +175,10 @@ impl Tasm {
         &mut self,
         instr: &Instruction,
         routine: &Routine,
-        previous_spacing_amount: &mut f64,
-        obj_pos: &mut f64,
-        rtn_ypos: f64,
-        spacing: f64,
+        previous_spacing_amount: &mut f32,
+        obj_pos: &mut f32,
+        rtn_ypos: f32,
+        spacing: f32,
         level: &mut GDLevel,
     ) {
         // check that any bad assignments aren't happening
@@ -260,7 +262,7 @@ impl Tasm {
             level.add_object(obj);
         }
 
-        let skip_spaces = data.skip_spaces as f64 * spacing;
+        let skip_spaces = data.skip_spaces as f32 * spacing;
         self.curr_group += data.used_extra_groups;
         *obj_pos += skip_spaces;
         *previous_spacing_amount = skip_spaces;

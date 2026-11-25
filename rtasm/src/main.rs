@@ -19,10 +19,8 @@ use tungstenite::{Message, connect};
 
 use crate::core::{error::ERROR_DOCS, print_errors, structs::Tasm};
 
-use crate::decomp::decompile_gmd;
 use crate::linker::{parse_module, post_link_processing};
 
-mod decomp;
 mod linker;
 
 use tasmc::{core, instr, lexer, log};
@@ -99,10 +97,6 @@ struct Args {
     /// Makes the spawn trigger of the ioblock for the _start routine have `spawn ordered` disabled.
     #[arg(long, short)]
     unordered_start: bool,
-
-    /// Decompiles the given .gmd file and dumps it into stdout.
-    #[arg(long, short)]
-    decompile: bool,
 
     /// Directory of the standard library. By default, %APPDATA%/tasm/stdlib on windows, and ~/.local/bin/tasm/stdlib on another OS.
     #[arg(long, short)]
@@ -229,11 +223,6 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    if args.decompile {
-        decompile_gmd(&args);
-        return Ok(());
-    }
-
     log!(!args.no_log, "Parsing tasm...");
 
     let (mut main_module, curr_group) = match parse_main(&args) {
@@ -304,7 +293,7 @@ fn main() -> Result<()> {
 
     if let Some(data) = level.get_decrypted_data_ref() {
         data.headers.insert(
-            GDLevelHeaderKey::from_id(level_header::PLAFORMER_MODE),
+            GDLevelHeaderKey::from_id(level_header::PLATFORMER_MODE),
             GDLevelHeaderValue::Bool(true),
         );
     }

@@ -1,14 +1,13 @@
 use gdlib::cclocallevels::gdobj::{
     CollisionTrigger, CounterLabel, EventTrigger, GDObject, InstantCollTrigger, ItemCompareTrigger,
-    ItemEditTrigger, PersistentItemTrigger, RandomTrigger, SpawnTrigger, StopTrigger,
+    ItemEditTrigger, PersistentItemTrigger, RandomTrigger, SpawnTrigger, StopTrigger, TextObject,
     TimeControlTrigger, TimeTrigger, ToggleTrigger,
     ids::objects::BLACK_GRADIENT_SQUARE,
     meta::GDObjConfig,
     structs::{
-        CompareOp, CompareOperand, Event, ExtraID2, Group, ItemAlign, ItemType, Op, RoundMode,
-        SignMode, StopMode, ZLayer,
+        CompareOp, CompareOperand, Event, ExtraID2, ItemAlign, ItemType, Op, RoundMode, SignMode,
+        StopMode, ZLayer,
     },
-    text,
 };
 
 use paste::paste;
@@ -113,7 +112,7 @@ pub fn arithmetic_2items(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDOb
     let result = get_item_spec(&args.args[0]).unwrap();
     let operand = get_item_spec(&args.args[1]).unwrap();
 
-    let mut modifier = 1.0;
+    let mut modifier = 1.0f32;
     flag_override(&mut modifier, "itemmod", &args);
 
     let mut resmode = (RoundMode::None, SignMode::None);
@@ -129,7 +128,7 @@ pub fn arithmetic_2items(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDOb
     flag_override(&mut finmode, "finmode", &args);
 
     vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         ItemEditTrigger {
             operand1: Some(operand),
             operand2: None,
@@ -152,7 +151,7 @@ pub fn arithmetic_3items(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDOb
     let op1 = get_item_spec(&args.args[1]).unwrap();
     let op2 = get_item_spec(&args.args[2]).unwrap();
 
-    let mut modifier = 1.0;
+    let mut modifier = 1.0f32;
     flag_override(&mut modifier, "itemmod", &args);
     let mut resmode = (
         if round_res {
@@ -167,7 +166,7 @@ pub fn arithmetic_3items(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDOb
     flag_override(&mut finmode, "finmode", &args);
 
     vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         ItemEditTrigger {
             operand1: Some(op1),
             operand2: Some(op2),
@@ -203,7 +202,7 @@ pub fn arithmetic_item_num(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GD
     flag_override(&mut finmode, "finmode", &args);
 
     vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         ItemEditTrigger {
             operand1: None,
             operand2: None,
@@ -242,7 +241,7 @@ pub fn arithmetic_2items_num(args: HandlerArgs, op: Op, round_res: bool) -> Vec<
     let mut finmode = (RoundMode::None, SignMode::None);
     flag_override(&mut finmode, "finmode", &args);
     vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         ItemEditTrigger {
             operand1: Some(op1),
             operand2: None,
@@ -290,7 +289,7 @@ pub fn spawn_trg(
     reset_remap: bool,
 ) -> GDObject {
     GDObject::from_config(
-        spawn_cfg.clone(),
+        &spawn_cfg,
         SpawnTrigger {
             spawn_id: group,
             delay: GROUP_SPAWN_DELAY,
@@ -370,10 +369,10 @@ pub fn spawn_compare(
         .with_pos(cfg.pos.0, cfg.pos.1 + 7.5)
         .with_scale(0.5, 0.5)
         .with_groups([args.curr_group])
-        .with_control_id(target_group); // use auxiliary group for spawn trigger
+        .with_control_id(target_group as i32); // use auxiliary group for spawn trigger
 
     let compare = GDObject::from_config(
-        compare_cfg,
+        &compare_cfg,
         ItemCompareTrigger {
             true_id: spawning_group, // spawn auxiliary group (spawn trigger)
             false_id: 0,
@@ -479,17 +478,17 @@ pub fn fork_compare(
         .with_pos(cfg.pos.0, cfg.pos.1 + 10.0)
         .with_scale(0.33, 0.33)
         .with_groups([args.curr_group + 1])
-        .with_control_id(target_true); // use auxiliary group for spawn trigger
+        .with_control_id(target_true as i32); // use auxiliary group for spawn trigger
 
     let spawn_false_cfg = cfg
         .clone()
         .with_pos(cfg.pos.0, cfg.pos.1 - 10.0)
         .with_scale(0.33, 0.33)
         .with_groups([args.curr_group])
-        .with_control_id(target_false); // use auxiliary group for spawn trigger
+        .with_control_id(target_false as i32); // use auxiliary group for spawn trigger
 
     let compare = GDObject::from_config(
-        compare_cfg,
+        &compare_cfg,
         ItemCompareTrigger {
             true_id: spawning_true,
             false_id: spawning_false,
@@ -546,11 +545,11 @@ pub fn spawn_random(args: HandlerArgs) -> HandlerReturn {
         .with_pos(cfg.pos.0, cfg.pos.1 + 7.5)
         .with_scale(0.5, 0.5)
         .with_groups([aux_group])
-        .with_control_id(spawning_group); // use auxiliary group for spawn trigger
+        .with_control_id(spawning_group as i32); // use auxiliary group for spawn trigger
 
     Ok(HandlerData::from_objects(vec![
         GDObject::from_config(
-            random_cfg,
+            &random_cfg,
             RandomTrigger {
                 chance,
                 target_group1: aux_group,
@@ -585,17 +584,17 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
         .with_pos(cfg.pos.0, cfg.pos.1 + 7.5)
         .with_scale(0.5, 0.5)
         .with_groups([aux_group1])
-        .with_control_id(spawning_group1); // use auxiliary group for spawn trigger
+        .with_control_id(spawning_group1 as i32); // use auxiliary group for spawn trigger
     let spawn_cfg2 = cfg
         .clone()
         .with_pos(cfg.pos.0, cfg.pos.1 - 7.5)
         .with_scale(0.5, 0.5)
         .with_groups([aux_group2])
-        .with_control_id(spawning_group2); // use auxiliary group for spawn trigger
+        .with_control_id(spawning_group2 as i32); // use auxiliary group for spawn trigger
 
     Ok(HandlerData::from_objects(vec![
         GDObject::from_config(
-            random_cfg,
+            &random_cfg,
             RandomTrigger {
                 chance,
                 target_group1: aux_group1,
@@ -617,7 +616,7 @@ pub fn instant_spawn_random(args: HandlerArgs) -> HandlerReturn {
     let chance = iargs[1].to_float().unwrap();
 
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        random_cfg,
+        &random_cfg,
         RandomTrigger {
             chance,
             target_group1: spawning_group,
@@ -636,7 +635,7 @@ pub fn instant_fork_random(args: HandlerArgs) -> HandlerReturn {
     let chance = iargs[2].to_float().unwrap();
 
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        random_cfg,
+        &random_cfg,
         RandomTrigger {
             chance,
             target_group1: spawning_group1,
@@ -649,10 +648,10 @@ pub fn instant_fork_random(args: HandlerArgs) -> HandlerReturn {
 
 pub fn spawn(args: HandlerArgs) -> HandlerReturn {
     let spawning_group = args.args[0].to_group_id().unwrap();
-    let cfg = args.cfg.clone().with_control_id(spawning_group);
+    let cfg = args.cfg.clone().with_control_id(spawning_group as i32);
 
     wrap_objs!(vec![GDObject::from_config(
-        cfg,
+        &cfg,
         SpawnTrigger {
             spawn_id: spawning_group,
             delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY)).into(),
@@ -667,7 +666,7 @@ pub fn spawn(args: HandlerArgs) -> HandlerReturn {
 
 pub fn pause(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         StopTrigger {
             target_group: args.args[0].to_group_id().unwrap(),
             stop_mode: StopMode::Pause,
@@ -678,7 +677,7 @@ pub fn pause(args: HandlerArgs) -> HandlerReturn {
 
 pub fn resume(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         StopTrigger {
             target_group: args.args[0].to_group_id().unwrap(),
             stop_mode: StopMode::Resume,
@@ -689,7 +688,7 @@ pub fn resume(args: HandlerArgs) -> HandlerReturn {
 
 pub fn stop(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         StopTrigger {
             target_group: args.args[0].to_group_id().unwrap(),
             stop_mode: StopMode::Stop,
@@ -702,7 +701,7 @@ pub fn stop(args: HandlerArgs) -> HandlerReturn {
 
 pub fn tstart(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         TimeControlTrigger {
             id: get_item_spec(&args.args[0]).unwrap().id(),
             stop: false,
@@ -712,7 +711,7 @@ pub fn tstart(args: HandlerArgs) -> HandlerReturn {
 
 pub fn tstop(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         TimeControlTrigger {
             id: get_item_spec(&args.args[0]).unwrap().id(),
             stop: true,
@@ -725,7 +724,7 @@ pub fn tspawn(args: HandlerArgs) -> HandlerReturn {
     let start_time = args.args[1].to_float().unwrap();
     let stop_time = args.args[2].to_float().unwrap();
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         TimeTrigger {
             start_time,
             stop_time,
@@ -745,11 +744,11 @@ pub fn tspawn(args: HandlerArgs) -> HandlerReturn {
 pub fn display(args: HandlerArgs) -> HandlerReturn {
     let item = get_item_spec(&args.args[0]).unwrap();
     let cfg = GDObjConfig::new()
-        .with_pos(-75.0, 75.0 + 30.0 * args.displayed_items as f64)
+        .with_pos(-75.0, 75.0 + 30.0 * args.displayed_items as f32)
         .with_scale(0.5, 0.5);
 
     let obj = GDObject::from_config(
-        cfg,
+        &cfg,
         CounterLabel {
             item,
             align: ItemAlign::Center,
@@ -766,13 +765,13 @@ pub fn ioblock(args: HandlerArgs) -> HandlerReturn {
     let spawn_group = args.args[0].to_group_id().unwrap();
     let position = args.args[1].to_int().unwrap();
     let msg = args.args[2].to_string().unwrap();
-    let cfg = GDObjConfig::new().with_pos(75.0 + position as f64 * 30.0, 75.0);
+    let cfg = GDObjConfig::new().with_pos(75.0 + position as f32 * 30.0, 75.0);
     let text_cfg = cfg.clone().with_scale(0.25, 0.25).with_z_layer(ZLayer::T2);
     let spawn_cfg = cfg
         .clone()
         .with_touchable(true)
         .with_multitrigger(true)
-        .with_control_id(spawn_group);
+        .with_control_id(spawn_group as i32);
 
     Ok(HandlerData::from_objects(vec![
         GDObject::new(BLACK_GRADIENT_SQUARE, &cfg, vec![]),
@@ -786,7 +785,13 @@ pub fn ioblock(args: HandlerArgs) -> HandlerReturn {
             )) & !args.unordered_start,
             false,
         ),
-        text(&text_cfg, msg, 0),
+        GDObject::from_config(
+            &text_cfg,
+            TextObject {
+                text: msg,
+                kerning: 0,
+            },
+        ),
     ])
     .skip_spaces(0))
 }
@@ -794,7 +799,7 @@ pub fn ioblock(args: HandlerArgs) -> HandlerReturn {
 pub fn pers(args: HandlerArgs) -> HandlerReturn {
     let item = get_item_spec(&args.args[0]).unwrap();
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         PersistentItemTrigger {
             item_id: item.id(),
             timer: item.get_type() == ItemType::Timer,
@@ -808,7 +813,7 @@ pub fn pers(args: HandlerArgs) -> HandlerReturn {
 pub fn unpers(args: HandlerArgs) -> HandlerReturn {
     let item = get_item_spec(&args.args[0]).unwrap();
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         PersistentItemTrigger {
             item_id: item.id(),
             timer: item.get_type() == ItemType::Timer,
@@ -821,7 +826,7 @@ pub fn unpers(args: HandlerArgs) -> HandlerReturn {
 
 pub fn unpersall(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         PersistentItemTrigger {
             item_id: 0,
             timer: false,
@@ -834,7 +839,7 @@ pub fn unpersall(args: HandlerArgs) -> HandlerReturn {
 
 pub fn rpersall(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         PersistentItemTrigger {
             item_id: 0,
             timer: false,
@@ -847,7 +852,7 @@ pub fn rpersall(args: HandlerArgs) -> HandlerReturn {
 
 pub fn ton(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         ToggleTrigger {
             target_group: args.args[0].to_group_id().unwrap(),
             activate_group: true,
@@ -857,7 +862,7 @@ pub fn ton(args: HandlerArgs) -> HandlerReturn {
 
 pub fn toff(args: HandlerArgs) -> HandlerReturn {
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg,
+        &args.cfg,
         ToggleTrigger {
             target_group: args.args[0].to_group_id().unwrap(),
             activate_group: false,
@@ -879,7 +884,7 @@ pub fn raw_objs(args: HandlerArgs) -> HandlerReturn {
 
 pub fn raw_trigger(args: HandlerArgs) -> HandlerReturn {
     let (x, y) = args.cfg.pos;
-    let group = args.cfg.groups.get(0).unwrap_or(&Group::Regular(0));
+    let group = args.cfg.groups.get(0).unwrap_or(&0);
     let objs = args.args[0]
         .to_string()
         .unwrap()
@@ -941,7 +946,7 @@ pub fn instcoll(args: HandlerArgs) -> HandlerReturn {
     }
 
     return Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg, coll_cfg,
+        &args.cfg, coll_cfg,
     )]));
 }
 
@@ -988,7 +993,7 @@ pub fn coll(args: HandlerArgs) -> HandlerReturn {
     }
 
     return Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg, coll_cfg,
+        &args.cfg, coll_cfg,
     )]));
 }
 
@@ -1008,7 +1013,7 @@ pub fn event(args: HandlerArgs) -> HandlerReturn {
     };
 
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
-        args.cfg.clone(),
+        &args.cfg,
         EventTrigger {
             events: vec![event],
             target_group: args.args[0].to_group_id().unwrap(),

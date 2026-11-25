@@ -88,7 +88,7 @@ fn main() -> Result<(), AnyError> {
 }
 
 fn default_stdlib() -> PathBuf {
-    std::panic::catch_unwind(tasmc::lexer::stdlib_dir).unwrap_or_default()
+    tasmc::lexer::stdlib_dir(&String::new())
 }
 
 fn main_loop(connection: &Connection, world: &mut World) -> Result<(), AnyError> {

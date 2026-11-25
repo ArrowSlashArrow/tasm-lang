@@ -280,7 +280,7 @@ impl World {
 
     /// Resolves a dict flag entry (`remap: { key = value }`) to an integer, like
     /// `FlagValue::try_from` plus `post_link_processing` do.
-    pub fn resolve_dict_entry(&self, index: &DocIndex, raw: &str) -> Result<i16, CodedError> {
+    pub fn resolve_dict_entry(&self, index: &DocIndex, raw: &str) -> Result<i32, CodedError> {
         let raw = raw.trim();
         if let Some((module, ident)) = raw.split_once("::") {
             return match self.lookup(index, module, ident) {

@@ -30,9 +30,9 @@ impl Flag {
 #[derive(Debug, Clone)]
 pub enum FlagValue {
     RoundSign((RoundMode, SignMode)),
-    Float(f64),
+    Float(f32),
     Op(Op),
-    Dict(Vec<(i16, i16)>),
+    Dict(Vec<(i32, i32)>),
     Bool(bool),
     // parse this to a dict again when we resolve the external references
     ExternRefsDict(Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)>),
@@ -92,7 +92,7 @@ fn string_to_roundsign(s: &str) -> FlagValue {
     FlagValue::RoundSign((round, sign))
 }
 
-impl From<FlagValue> for f64 {
+impl From<FlagValue> for f32 {
     fn from(val: FlagValue) -> Self {
         val.to_float().unwrap()
     }
@@ -107,7 +107,7 @@ impl From<FlagValue> for Op {
         val.to_op().unwrap()
     }
 }
-impl From<FlagValue> for Vec<(i16, i16)> {
+impl From<FlagValue> for Vec<(i32, i32)> {
     fn from(val: FlagValue) -> Self {
         val.to_cloned_dict().unwrap()
     }
@@ -118,10 +118,10 @@ impl From<FlagValue> for (RoundMode, SignMode) {
     }
 }
 
-pub fn resolve_flag_int(s: &str) -> Option<i16> {
+pub fn resolve_flag_int(s: &str) -> Option<i32> {
     if s.starts_with("0x") {
-        i16::from_str_radix(&s[2..], 16).ok()
-    } else if let Ok(n) = s.parse::<i16>() {
+        i32::from_str_radix(&s[2..], 16).ok()
+    } else if let Ok(n) = s.parse::<i32>() {
         Some(n)
     } else {
         match TasmValue::to_value(s) {
@@ -132,7 +132,8 @@ pub fn resolve_flag_int(s: &str) -> Option<i16> {
                 TasmValue::Group(g) => Some(g),
                 TasmValue::Timer(t) => Some(t),
                 _ => None,
-            },
+            }
+            .and_then(|a| Some(a as i32)),
             Err(_) => None,
         }
     }
@@ -147,7 +148,7 @@ impl FlagValue {
     ) -> Option<Self> {
         match t {
             FlagValueType::RoundSign => Some(string_to_roundsign(value)),
-            FlagValueType::Float => value.parse::<f64>().ok().map(|f| Self::Float(f)),
+            FlagValueType::Float => value.parse::<f32>().ok().map(|f| Self::Float(f)),
             FlagValueType::Op => match value {
                 "+" => Some(Self::Op(Op::Add)),
                 "-" => Some(Self::Op(Op::Sub)),
@@ -158,7 +159,7 @@ impl FlagValue {
             FlagValueType::Dict => {
                 let mut invalid_dict = false;
 
-                let parse_int = |s: &str, invalid_dict: &mut bool| -> i16 {
+                let parse_int = |s: &str, invalid_dict: &mut bool| -> i32 {
                     resolve_flag_int(s)
                         .or_else(|| aliases.get(s).and_then(|a| resolve_flag_int(a)))
                         .unwrap_or_else(|| {
@@ -232,25 +233,25 @@ impl FlagValue {
         }
     }
 
-    pub fn to_float(&self) -> Option<f64> {
+    pub fn to_float(&self) -> Option<f32> {
         match self {
             Self::Float(f) => Some(*f),
             _ => None,
         }
     }
-    pub fn to_dict(&self) -> Option<&Vec<(i16, i16)>> {
+    pub fn to_dict(&self) -> Option<&Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d),
             _ => None,
         }
     }
-    pub fn to_cloned_dict(&self) -> Option<Vec<(i16, i16)>> {
+    pub fn to_cloned_dict(&self) -> Option<Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d.clone()),
             _ => None,
         }
     }
-    pub fn to_owned_dict(self) -> Option<Vec<(i16, i16)>> {
+    pub fn to_owned_dict(self) -> Option<Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d),
             _ => None,
@@ -310,6 +311,6 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
 
 #[derive(Debug, Clone)]
 pub enum UnparsedDictFlagEntry {
-    Int(i16),
+    Int(i32),
     Path(SymbolPath),
 }

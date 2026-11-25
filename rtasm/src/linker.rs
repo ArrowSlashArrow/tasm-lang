@@ -592,14 +592,14 @@ pub fn post_link_processing(
 
     let resolve_unparsed_entry = |foreign_key: &UnparsedDictFlagEntry,
                                   errors: &mut Vec<String>|
-     -> i16 {
+     -> i32 {
         match foreign_key {
             UnparsedDictFlagEntry::Path(p) => {
                 // this can be either a routine id or an alias
                 // since an alias and routine can't have a name collision, order shouldn't matter here
                 let dep_name = match &p.root {
                     Some(r) => r,
-                    None => return p.get_group().unwrap(),
+                    None => return p.get_group().unwrap() as i32,
                 };
 
                 let dep_path = match dependency_map.get(dep_name) {
@@ -616,12 +616,18 @@ pub fn post_link_processing(
                 let symbol_name = p.ident.clone();
                 let dep_module = module_cache.get(dep_path).unwrap();
 
-                let resolve_int = |s: &str| -> Option<i16> {
-                    resolve_flag_int(s).or_else(|| dep_module.0.routine_group_map.get(s).copied())
+                let resolve_int = |s: &str| -> Option<i32> {
+                    resolve_flag_int(s).or_else(|| {
+                        dep_module
+                            .0
+                            .routine_group_map
+                            .get(s)
+                            .and_then(|a| Some(*a as i32))
+                    })
                 };
 
                 // (group, false) if ok, (0, true) if err
-                let parse_int = |s: &str, invalid_value: &mut bool| -> i16 {
+                let parse_int = |s: &str, invalid_value: &mut bool| -> i32 {
                     resolve_int(s)
                         .or_else(|| {
                             dep_module
@@ -639,8 +645,7 @@ pub fn post_link_processing(
                 match dep_module.0.routines.iter().find(|&r| r.ident == p.ident) {
                     Some(r) => {
                         // referencing a routine; get its group
-                        r.group
-                        // todo: also include the routine
+                        r.group as i32
                     }
                     None => {
                         match dep_module.0.defined_aliases.get(&symbol_name) {
@@ -655,7 +660,7 @@ pub fn post_link_processing(
                                     ));
                                     0
                                 } else {
-                                    group
+                                    group as i32
                                 }
                             }
                             None => {
@@ -666,7 +671,7 @@ pub fn post_link_processing(
                     }
                 }
             }
-            UnparsedDictFlagEntry::Int(i) => *i,
+            UnparsedDictFlagEntry::Int(i) => *i as i32,
         }
     };
 
