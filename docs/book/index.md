@@ -25,6 +25,8 @@ This book teaches TASM through complete programs. Most of them are based on the 
 | [9. Memory](09-memory.md) | Reading and writing items by address | `memory_basics`, `fib_in_memory`, `list_search` |
 | [10. Debugging](10-debugging.md) | Compiler errors, linker output, assertions, common traps | |
 
+Additionally, a list of common edge cases can be found [here](edge_cases/index.md).
+
 ## What you need
 - Geometry Dash 2.2 and a way to open levels in the editor.
 - TASM, installed as described in [chapter 1](01-getting-started.md).
