@@ -52,7 +52,7 @@ pub fn compile_tasm_module(
             if !args.no_log {
                 print_errors(
                     es,
-                    &format!("[E0044] Unable to compile {:?}", &path.to_string_lossy()),
+                    &format!("[E0044] Unable to compile {}", &path.display()),
                 );
             }
             return Err(anyhow!("lexing failed"));

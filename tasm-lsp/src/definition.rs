@@ -127,7 +127,10 @@ mod tests {
     use crate::world::Document;
 
     fn world_with(files: &[(&str, &str)]) -> (World, Vec<Url>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("tasm-lsp-def-{}", std::process::id()));
+        // one directory per call: tests run in parallel and each removes its directory
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("tasm-lsp-def-{}-{n}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let mut world = World::new(dir.join("stdlib"), false);
         let mut uris = vec![];
@@ -204,6 +207,19 @@ mod tests {
 
         // literals have no definition
         assert!(definition(&world, uri, main, at(main, "mov c1", "c1")).is_none());
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn routine_takes_precedence_over_alias() {
+        // E0046 in the compiler; the name still refers to the routine
+        let main = "_init:\n    alias bad, c1\n\n_start:\n    spawn bad\n\nbad:\n    nop\n";
+        let (world, uris, dir) = world_with(&[("collide.tasm", main)]);
+        let uri = &uris[0];
+
+        let loc = definition(&world, uri, main, at(main, "spawn bad", "bad")).unwrap();
+        assert_eq!(loc.range.start, Position::new(6, 0));
 
         let _ = fs::remove_dir_all(dir);
     }

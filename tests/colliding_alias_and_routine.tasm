@@ -1,8 +1,10 @@
+; An alias and a routine must not share a name (E0046).
+; The routine takes precedence: `bad` below refers to the routine, not to C1.
 _init:
     alias bad, C1
 
 _start:
-    spawn bad   ; should spawn bad
+    spawn bad
 
 bad:
     nop

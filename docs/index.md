@@ -546,7 +546,7 @@ This instruction is parsed before any other instruction to build an alias refere
 Aliases are intended for developers to improve the readability of code that uses common values and reduce the usage of magic values.
 Defined aliases are global and constant and cannot be re-assigned (error E0013).  
 The instruction takes two arguments as input: `ALIAS <string> <value>`.
-* The string is the identifier of the alias and the identifier by which it must be referred to. Since aliases are parsed before anything else, aliases are resolved regardless of the location of their definiton within the `_init` routine. The identifier must not look like any other type of value: names such as `C5`, `g2`, `42` or `POINTS` are rejected (error E0015).
+* The string is the identifier of the alias and the identifier by which it must be referred to. Since aliases are parsed before anything else, aliases are resolved regardless of the location of their definiton within the `_init` routine. The identifier must not look like any other type of value: names such as `C5`, `g2`, `42` or `POINTS` are rejected (error E0015). It must also not be the name of a routine in the same file (error E0046); the routine takes precedence, so the name keeps referring to the routine.
 * The value may be of any type. This value is what is inserted when an alias is referenced by its identifier.
 
 ```x86asm
@@ -948,7 +948,7 @@ Each argument is parsed into exactly one type. When a value could be read in mor
 6. [Number literals](#331-number-literals) (`5`, `2.5`, `0x1F`).
 7. Otherwise, the value is a [routine](#3332-routines) if a routine with that name exists, and a [string](#336-strings) if not.
 
-User-defined [aliases](#3128-the-alias-instruction) are substituted before any of these rules are applied.
+User-defined [aliases](#3128-the-alias-instruction) are substituted before any of these rules are applied. An alias can't share its name with a routine in the same file (error E0046), so an alias never hides a routine.
 ### 3.3.1. Number literals
 A number literal is any string that may be parsed as a float. Unless specified to be strictly an integer, all numbers are parsed as double-precision floats (f64).  
 It is important to make the distinction between number literals and numbers stored in items. While both are numbers, number literals are used more as specific values, while items represent containers for values in the actual program/level.  

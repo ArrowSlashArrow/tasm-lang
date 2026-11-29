@@ -10,7 +10,7 @@ use crate::{
         },
     },
     instr::{INSTR_SPEC, placeholder_panic_fn},
-    verbose_log,
+    log, verbose_log,
 };
 use std::{
     collections::{HashMap, hash_map},
@@ -178,6 +178,20 @@ impl Tasm {
             if let Ok(v) = TasmValue::to_value(trimmed[0])
                 && let Some(s) = v.to_string()
             {
+                // routines take precedence: the alias is not defined, so the name keeps
+                // referring to the routine everywhere (arguments, dict flags, `module::name`).
+                if self.routine_group_map.contains_key(&s) {
+                    push_error(
+                        &mut self.errors,
+                        &self.fname,
+                        TasmErrorType::AliasRoutineCollision,
+                        *line,
+                        INIT_ROUTINE.into(),
+                        format!("Alias {s} has the same name as a routine."),
+                        46,
+                    );
+                    continue;
+                }
                 match aliases.entry(s) {
                     hash_map::Entry::Occupied(entry) => {
                         push_error(
@@ -361,22 +375,6 @@ impl Tasm {
                 instr = instr_raw;
             }
 
-            // validate flags
-            let accepted_flags = INSTR_SPEC.get(&instr).unwrap().3;
-            for flag in flags.iter() {
-                if let None = accepted_flags.iter().find(|f| **f == flag.ident) {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
-                        TasmErrorType::BadFlag,
-                        curr_line,
-                        curr_routine.ident.clone(),
-                        format!("{instr} does not support {}.", flag.ident),
-                        18,
-                    );
-                }
-            }
-
             // exclude alias instructions (parsed first thing after lexing)
             if instr.as_str() == "ALIAS" {
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
@@ -394,7 +392,7 @@ impl Tasm {
             }
 
             if instr.as_str() == "IMPORT" || instr.as_str() == "IMPORTSTD" {
-                // why not
+                // can't import stuff at runtime (that would be very goofy)
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
                     push_error(
                         &mut self.errors,
@@ -413,6 +411,34 @@ impl Tasm {
                 // these instructions need a raw string
                 args = vec![TasmValue::String(args_string[pos + 1..].to_string())];
             } else {
+                // validate flags
+                let Some(ispec) = INSTR_SPEC.get(&instr) else {
+                    push_error(
+                        &mut self.errors,
+                        &self.fname,
+                        TasmErrorType::InvalidInstruction,
+                        curr_line,
+                        curr_routine.ident.clone(),
+                        format!("{instr} does not have an entry in INSTR_SPEC!"),
+                        2,
+                    );
+                    return;
+                };
+                let accepted_flags = ispec.3;
+                for flag in flags.iter() {
+                    if let None = accepted_flags.iter().find(|f| **f == flag.ident) {
+                        push_error(
+                            &mut self.errors,
+                            &self.fname,
+                            TasmErrorType::BadFlag,
+                            curr_line,
+                            curr_routine.ident.clone(),
+                            format!("{instr} does not support `{}`.", flag.ident),
+                            18,
+                        );
+                    }
+                }
+
                 let mut erroneous_instr = false;
                 // get all chars after the first space, which separates the instruction and args
                 let mut raw_args = args_string[pos + 1..]

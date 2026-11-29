@@ -22,7 +22,7 @@ Features:
 * Optimised trigger placement and group usage
 * Extensive documentation
 * Quick compilation to trigger objects
-* Integration with dedicated backend: [GDlib](https://crates.io/crates/gdlib)
+* Integration with dedicated backend: [GDLib](https://crates.io/crates/gdlib)
 * Fast and versatile compiler
 * Accessible standard library with plenty of needed algorithms
 

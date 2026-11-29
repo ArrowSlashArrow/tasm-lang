@@ -10,3 +10,4 @@ retype.manifest
 node_modules
 *.vsix
 .env
+wasm2tasm/

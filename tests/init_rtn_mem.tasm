@@ -1,6 +1,0 @@
-; This program attempts to access memory in the _init routine.
-_init:
-    MALLOC 10
-    MREAD
-    MPTR 5
-    MFUNC

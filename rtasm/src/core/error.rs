@@ -10,7 +10,10 @@ this error will be tripped.
 
 As of GD 2.2091, this limit is 9,999 groups.",
     // deprecated
-    "E0002: ---",
+    "E0002: instruction does not have an entry in INSTR_SPEC!
+    
+This instruction was not found in the instruction definition table, so it is an invalid
+instruction identifier. Very similar to E0025",
     "E0003: ---",
 "E0004: Cannot overwrite value of counter.
 
@@ -195,6 +198,12 @@ The linker encountered an error while lexing an imported module.",
     
 The linker encountered a module which indirectly imports itself through another module.
 This happens if module A imports module B, which also imports module A.",
+    "E0046: Alias has the same name as a routine.
+
+An alias and a routine in the same file must not share a name. The routine takes
+precedence: the alias is not defined, and the name keeps referring to the routine.
+Rename either the alias or the routine. Names in different modules do not collide,
+since external symbols are always written as `module::name`.",
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -231,6 +240,7 @@ pub enum TasmErrorType {
     ExceedsGroupLimit,
     InitRoutineSpawnError,
     MultipleAliasDefinitions,
+    AliasRoutineCollision,
     MultipleRoutineDefinitions,
     NonInitAliasDefinition,
     NonInitImport,

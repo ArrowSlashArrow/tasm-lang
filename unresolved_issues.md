@@ -331,13 +331,6 @@ So:
 
 **Potential fixes:** Error or warn on position ≤ 0 and duplicates.
 
-### 4.5 ⚪ Object overlaps in debug mode
-**Files:** `rtasm/src/core/mod.rs:204-214`, `rtasm/src/instr/fns.rs:743-747`
-
-**Problem:** In debug mode, `_init` triggers are placed at `x = -15 - n*30, y = 75`. `DISPLAY` labels sit at `x = -75, y = 75 + 30k`, so the third `_init` trigger overlaps the first display label.
-
-**Potential fixes:** Give `_init` triggers their own row.
-
 ### 4.6 🟡 `RAWTRG` in `_init` adds group 0
 **File:** `rtasm/src/instr/fns.rs:878-901`
 

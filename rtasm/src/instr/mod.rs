@@ -60,7 +60,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
     "IOBLOCK" => (
         true,
         &[argset!((Group, Int, String) => ioblock)],
-        InstrType::Init, &[]
+        InstrType::Init, &["ordered"]
     ),
     "MOV" => (
         false,

@@ -225,7 +225,11 @@ impl World {
     /// local alias substitution, value parsing, then routine and `module::symbol` lookup.
     pub fn resolve(&self, index: &DocIndex, raw: &str) -> Result<Resolved, CodedError> {
         let raw = raw.trim();
-        let alias = index.alias(raw).cloned();
+        // routines take precedence over an alias with the same name (which is E0046)
+        let alias = match index.routine(raw) {
+            Some(_) => None,
+            None => index.alias(raw).cloned(),
+        };
         let text = alias.as_ref().map(|a| a.value.as_str()).unwrap_or(raw);
         let value = safe_to_value(text)?;
         let local_origin = |o: Origin| match &alias {

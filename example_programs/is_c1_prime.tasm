@@ -7,7 +7,7 @@ _init:
 
 _start:
     mov check_factor, 3
-    ife return_not_prime, check_is_prime, c1, c1    | lmod:2.0 lmodop:/ rmod:2.0 rmodop:/ rmode:f ordered:false
+    fe return_not_prime, check_is_prime, c1, c1    | lmod:2.0 lmodop:/ rmod:2.0 rmodop:/ rmode:f ordered:false
 
 return_not_prime:
     mov c2, 0
