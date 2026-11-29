@@ -267,7 +267,7 @@ close_door:
     toggleon DOOR
 ```
 
-Routines use groups from 1 upwards, so give your own objects high group IDs, or compile with `--group-offset` to make the routines start higher.
+Routines use groups from 1 upwards, so give your own objects high group IDs, or compile with `--group-offset` to make the routines start higher. The compiler doesn't check your group literals against the routines' groups, and the groups of library routines shift depending on which ones a program uses, so a low literal can end up shared with a routine without any warning. See [this edge case](edge_cases/02-group-literals-and-routine-groups.md).
 
 For triggers TASM has no instruction for, `raw` inserts an object string copied from the editor (for example with BetterEdit's copy), and `rawtrg` inserts one as an instruction of the routine. [`stdlib/debug.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/stdlib/debug.tasm) uses `rawtrg` to place the Pulse triggers that flash the background:
 

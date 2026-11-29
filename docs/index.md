@@ -1167,7 +1167,10 @@ Below is the specification for all instructions and how many extra groups are us
 | Wait instructions (e.g. NOP)   | 0           | none                                                                                   |
 | All other instructions         | 0           | none                                                                                   |
 
-After compiling, the compiler prints the range of groups assigned to routines (e.g. `Using groups 1 - 5`). The extra groups used by instructions are not included in this range.
+After compiling, the compiler prints the range of groups assigned to routines (e.g. `Using groups 1 - 5`). The extra groups used by instructions are not included in this range. Only routines that are linked into the program get a group: routines of an imported module that the program never references don't use any, so the range has no gaps.
+
+> [!WARNING]
+> Routine and compare helper groups are assigned without looking at the group literals in the program. A literal inside the range (e.g. `g3` when routines use groups 1 to 5) is shared with a routine, and every instruction that targets one of them also targets the other. Since unused library routines don't get a group, the group of a library routine changes depending on which other library routines are used, so a literal can start colliding when the program calls one more library routine. Give your own objects high group IDs, or compile with `--group-offset` so that routines start above them. See [this edge case](book/edge_cases/02-group-literals-and-routine-groups.md).
 
 ## 3.6. Comments
 A comment is anything that follows a semicolon (`;`) on the same line.
@@ -1217,7 +1220,8 @@ By default, the compiled level is added to your local Geometry Dash savefile as 
 | Option | Description |
 | ------ | ----------- |
 | `-r`, `--release` | Compile in release mode: instructions are packed 1 unit apart so that they run as fast as possible, at the cost of readability in the editor. See [In-level object representation](#323-in-level-object-representation). |
-| `-g`, `--gmd` | Export the level as `<level name>.gmd` instead of adding it to the savefile. |
+| `-g`, `--gmd [OUT_PATH]` | Export the level as a `.gmd` file instead of adding it to the savefile. Without a path, it is written to `<level name>.gmd` in the working directory. With a path, it is written to that file, or into that directory if it is one (as `<level name>.gmd`). Write the input file first: in `tasmc --gmd program.tasm`, `program.tasm` is taken as the output path. |
+| `-G`, `--gdlvl [OUT_PATH]` | Like `--gmd`, but exports a `.gdlvl` file. `--gmd` and `--gdlvl` can be used together. |
 | `-c`, `--clipboard` | Copy the compiled objects to the clipboard instead of exporting a level. They can be pasted in with BetterEdit. Windows only. |
 | `--wslive [PORT]` | Send the compiled objects to the WSLive mod over a local websocket. |
 | `--level-name <STRING>` | Name of the exported level. Defaults to the input file name. |
@@ -1238,6 +1242,7 @@ Examples:
 ```bash
 tasmc program.tasm                     # compile and add to the savefile
 tasmc program.tasm -r -g               # release mode, export to program.tasm.gmd
+tasmc program.tasm -g build/level.gmd  # export to build/level.gmd
 tasmc program.tasm --level-name "My Level" --group-offset 100
 tasmc library.tasm --no-entry-point --no-export   # check a library for errors
 tasmc -e 31                            # explain error E0031

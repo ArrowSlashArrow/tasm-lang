@@ -1,0 +1,23 @@
+; Library for `group_compression`: only `used_a`, `used_b` and `used_c` are linked, so the
+; unused routines between them must not leave holes in the group range.
+_init:
+    alias target_alias, used_c      ; an alias whose value is a routine
+    alias unlinked_alias, unused_3  ; an alias of a routine that nothing links
+
+unused_1:
+    mov c1, 1
+
+used_a:
+    spawn used_b | remap: {9001 = used_c}
+
+unused_2:
+    mov c2, 2
+
+used_b:
+    mov c3, 3
+
+unused_3:
+    mov c5, 5
+
+used_c:
+    mov c4, 4

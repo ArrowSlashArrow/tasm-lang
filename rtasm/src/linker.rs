@@ -3,6 +3,7 @@ use std::{collections::HashMap, fs, path::PathBuf};
 use crate::{
     core::{
         HandlerFn,
+        consts::INIT_ROUTINE,
         error::{TasmError, TasmErrorType},
         flags::{
             FlagValue::{self, ExternRefsDict},
@@ -578,17 +579,72 @@ pub fn index_routine_deps(
     Ok(())
 }
 
+/// Maps the group of every routine in `routines` onto consecutive groups after `group_offset`,
+/// keeping their order.
+///
+/// Every module is lexed with a group for each of its routines, but only the routines that are
+/// referenced get linked into the program, which leaves holes in the group range. Groups are
+/// handed out in module order, so the main module's routines (which are all kept) come first
+/// and map onto themselves; only the groups of linked library routines move down.
+pub fn compressed_group_map(routines: &[Routine], group_offset: i16) -> HashMap<i16, i16> {
+    let mut groups = routines
+        .iter()
+        .filter(|r| r.ident != INIT_ROUTINE && r.group > 0)
+        .map(|r| r.group)
+        .collect::<Vec<_>>();
+    groups.sort_unstable();
+    groups.dedup();
+    groups
+        .into_iter()
+        .zip(group_offset + 1..)
+        .collect::<HashMap<_, _>>()
+}
+
+/// Links the module and returns the last routine group that it uses.
 pub fn post_link_processing(
     module: &mut Tasm,
     module_path: PathBuf,
     module_cache: HashMap<PathBuf, (Tasm, bool, Vec<usize>)>,
     dependency_map: HashMap<String, PathBuf>,
-) -> Result<(), Vec<String>> {
+) -> Result<i16, Vec<String>> {
     // these happen here:
+    // * remove duplicate routines and compress the routine groups
     // * re-parse ExternRefDict flags with new aliases
     // * re-scan instructions with placeholder fn
 
     let mut errors = vec![];
+
+    // dedup copied routines
+    module.routines.sort_by(|a, b| a.group.cmp(&b.group));
+    module.routines.dedup_by(|a, b| a.group == b.group);
+
+    // Routine groups are rewritten exactly where a value is known to come from a routine
+    // (`Routine::group`, routine references in arguments and in dict flags), so group literals
+    // like `g5` and plain IDs in remaps are never changed.
+    let group_map = compressed_group_map(&module.routines, module.group_offset);
+    let last_group = group_map
+        .values()
+        .copied()
+        .max()
+        .unwrap_or(module.group_offset);
+    // a group without a mapping belongs to a routine that was never linked
+    let regroup = |group: i16, symbol: &str, errors: &mut Vec<String>| -> i16 {
+        match group_map.get(&group) {
+            Some(&g) => g,
+            None => {
+                errors.push(format!(
+                    "{} [E0040] Routine {symbol} is referenced but was not linked into the program",
+                    module_path.to_string_lossy()
+                ));
+                0
+            }
+        }
+    };
+    for routine in module.routines.iter_mut() {
+        if let Some(&g) = group_map.get(&routine.group) {
+            routine.group = g;
+        }
+    }
 
     let resolve_unparsed_entry = |foreign_key: &UnparsedDictFlagEntry,
                                   errors: &mut Vec<String>|
@@ -599,7 +655,7 @@ pub fn post_link_processing(
                 // since an alias and routine can't have a name collision, order shouldn't matter here
                 let dep_name = match &p.root {
                     Some(r) => r,
-                    None => return p.get_group().unwrap() as i32,
+                    None => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
                 };
 
                 let dep_path = match dependency_map.get(dep_name) {
@@ -616,51 +672,35 @@ pub fn post_link_processing(
                 let symbol_name = p.ident.clone();
                 let dep_module = module_cache.get(dep_path).unwrap();
 
-                let resolve_int = |s: &str| -> Option<i32> {
+                // an ID literal is kept as is, a routine of the dependency gets its linked group
+                let resolve_int = |s: &str, errors: &mut Vec<String>| -> Option<i32> {
                     resolve_flag_int(s).or_else(|| {
                         dep_module
                             .0
                             .routine_group_map
                             .get(s)
-                            .and_then(|a| Some(*a as i32))
+                            .map(|&g| regroup(g, &format!("{dep_name}::{s}"), errors) as i32)
                     })
-                };
-
-                // (group, false) if ok, (0, true) if err
-                let parse_int = |s: &str, invalid_value: &mut bool| -> i32 {
-                    resolve_int(s)
-                        .or_else(|| {
-                            dep_module
-                                .0
-                                .defined_aliases
-                                .get(s)
-                                .and_then(|a| resolve_int(a))
-                        })
-                        .unwrap_or_else(|| {
-                            *invalid_value = true;
-                            0
-                        })
                 };
 
                 match dep_module.0.routines.iter().find(|&r| r.ident == p.ident) {
                     Some(r) => {
                         // referencing a routine; get its group
-                        r.group as i32
+                        regroup(r.group, &format!("{dep_name}::{symbol_name}"), errors) as i32
                     }
                     None => {
                         match dep_module.0.defined_aliases.get(&symbol_name) {
                             Some(alias) => {
                                 // accept alias only if it has a value that can be coercible to an int
-                                let mut err = false;
-                                let group = parse_int(alias, &mut err);
-                                if err {
-                                    errors.push(format!(
-                                        "{} [E0041] Invalid external alias dict value",
-                                        module_path.to_string_lossy()
-                                    ));
-                                    0
-                                } else {
-                                    group as i32
+                                match resolve_int(alias, errors) {
+                                    Some(value) => value,
+                                    None => {
+                                        errors.push(format!(
+                                            "{} [E0041] Invalid external alias dict value",
+                                            module_path.to_string_lossy()
+                                        ));
+                                        0
+                                    }
                                 }
                             }
                             None => {
@@ -674,10 +714,6 @@ pub fn post_link_processing(
             UnparsedDictFlagEntry::Int(i) => *i as i32,
         }
     };
-
-    // dedup copied routines
-    module.routines.sort_by(|a, b| a.group.cmp(&b.group));
-    module.routines.dedup_by(|a, b| a.group == b.group);
 
     for routine in &mut module.routines {
         'instrs: for instr in &mut routine.instructions {
@@ -702,7 +738,11 @@ pub fn post_link_processing(
                         let aliases = dep_module.0.defined_aliases.clone();
 
                         let value = match routines.iter().find(|r| r.ident == symbol.ident) {
-                            Some(r) => TasmValue::Group(r.group),
+                            Some(r) => TasmValue::Group(regroup(
+                                r.group,
+                                &format!("{module}::{}", symbol.ident),
+                                &mut errors,
+                            )),
                             None => {
                                 if let Some((_, alias_value)) =
                                     aliases.iter().find(|(a, _)| **a == symbol.ident)
@@ -724,6 +764,9 @@ pub fn post_link_processing(
                             }
                         };
                         *arg = value;
+                    } else if let Some(group) = symbol.get_group() {
+                        // a routine (an alias value stays as it is, even if it is a group)
+                        *arg = TasmValue::Group(regroup(group, &symbol.ident, &mut errors));
                     } else {
                         *arg = symbol.get_value().unwrap();
                     }
@@ -762,7 +805,7 @@ pub fn post_link_processing(
     }
 
     if errors.is_empty() {
-        Ok(())
+        Ok(last_group)
     } else {
         Err(errors)
     }

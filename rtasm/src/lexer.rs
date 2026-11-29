@@ -10,7 +10,7 @@ use crate::{
         },
     },
     instr::{INSTR_SPEC, placeholder_panic_fn},
-    log, verbose_log,
+    verbose_log,
 };
 use std::{
     collections::{HashMap, HashSet, hash_map},

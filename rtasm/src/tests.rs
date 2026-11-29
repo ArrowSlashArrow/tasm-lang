@@ -166,6 +166,8 @@ tasm_test!("colliding_alias_and_routine", false);
 tasm_test!("empty_routines", true);
 tasm_test!("empty_routine_reference", false);
 tasm_test!("noarg_flags", false);
+tasm_test!("group_compression", true);
+tasm_test!("unlinked_alias_routine", false);
 tasm_test!("concurrent", true);
 tasm_test!("correct", true);
 tasm_test!("diamond_dependency", true);
@@ -365,4 +367,62 @@ fn empty_routines_dont_shift_groups() {
         .map(|r| (r.ident.as_str(), r.group))
         .collect::<Vec<_>>();
     assert_eq!(groups, vec![("_start", 1), ("other", 2)]);
+}
+
+#[test]
+fn linked_library_groups_are_compressed() {
+    use crate::core::{display_name, flags::FlagValue};
+
+    let (res, last_group) = crate::parse_main(&crate::Args::test_args(
+        "../tests/group_compression.tasm".into(),
+        true,
+    ))
+    .unwrap();
+    let group_of = |name: &str| {
+        res.routines
+            .iter()
+            .find(|r| display_name(&r.ident) == name)
+            .unwrap_or_else(|| panic!("routine {name} not linked"))
+            .group
+    };
+    let groups = [
+        "_start",
+        "other",
+        "compression_lib::used_a",
+        "compression_lib::used_b",
+        "compression_lib::used_c",
+    ]
+    .map(group_of);
+    assert_eq!(groups, [1, 2, 3, 4, 5]);
+    assert_eq!(last_group, 5);
+    // unused routines are not linked
+    assert_eq!(
+        res.routines.iter().filter(|r| r.ident != "_init").count(),
+        5
+    );
+
+    let instrs = |name: &str| {
+        &res.routines
+            .iter()
+            .find(|r| display_name(&r.ident) == name)
+            .unwrap()
+            .instructions
+    };
+    let remap = |i: &crate::core::structs::Instruction| {
+        i.flags
+            .iter()
+            .find_map(|f| match &f.value {
+                FlagValue::Dict(d) => Some(d.clone()),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let start = instrs("_start");
+    // external routine argument and external alias of a routine in a dict
+    assert!(matches!(start[0].args[0], TasmValue::Group(3)));
+    assert_eq!(remap(&start[1]), vec![(9002, 5)]);
+    // local routine argument and local routine in a dict, inside the library
+    let used_a = instrs("compression_lib::used_a");
+    assert!(matches!(used_a[0].args[0], TasmValue::Group(4)));
+    assert_eq!(remap(&used_a[0]), vec![(9001, 5)]);
 }

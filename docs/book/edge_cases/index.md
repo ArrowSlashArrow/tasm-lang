@@ -8,4 +8,5 @@ This page contains a collection of known edge cases in TASM that can be frustrat
 ## Currently known edge cases
 | Edge case | Description |
 |---|---|
-| [Multiple routine spawns](01-multiple-routine-spawns.md) | Mistake that is easy to make when calling a routine multiple times in one tick. |  
+| [Multiple routine spawns](01-multiple-routine-spawns.md) | Mistake that is easy to make when calling a routine multiple times in one tick. |
+| [Group literals in the routine range](02-group-literals-and-routine-groups.md) | A group literal such as `g3` can end up shared with a routine, and which routine depends on the library routines a program uses. |  

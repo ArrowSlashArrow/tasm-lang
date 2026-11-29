@@ -40,9 +40,15 @@ struct Args {
     #[arg(long, short)]
     release: bool,
 
-    /// Whether to export the compiled level as a .gmd
-    #[arg(long, short)]
-    gmd: bool,
+    /// Export the compiled level as a .gmd, to OUT_PATH if given (a file, or a directory to put
+    /// it in). Default: `<level name>.gmd` in the working directory.
+    #[arg(long, short = 'g', value_name = "OUT_PATH", num_args = 0..=1)]
+    gmd: Option<Option<PathBuf>>,
+
+    /// Export the compiled level as a .gdlvl, to OUT_PATH if given (a file, or a directory to put
+    /// it in). Default: `<level name>.gdlvl` in the working directory.
+    #[arg(long, short = 'G', value_name = "OUT_PATH", num_args = 0..=1)]
+    gdlvl: Option<Option<PathBuf>>,
 
     /// Whether to send the compiled level to WSLive (optionally specify port)
     #[arg(long, value_name = "PORT")]
@@ -101,6 +107,17 @@ struct Args {
     /// Directory of the standard library. By default, %APPDATA%/tasm/stdlib on windows, and ~/.local/bin/tasm/stdlib on another OS.
     #[arg(long, short)]
     stdlib: Option<String>,
+}
+
+/// Where to write an exported level: the given file, a file named after the level in the given
+/// directory, or `<level name>.<ext>` if no path was given.
+fn export_path(out: &Option<PathBuf>, level_name: &str, ext: &str) -> PathBuf {
+    let default = PathBuf::from(format!("{level_name}.{ext}"));
+    match out {
+        Some(dir) if dir.is_dir() => dir.join(default.file_name().unwrap_or(default.as_os_str())),
+        Some(path) => path.clone(),
+        None => default,
+    }
 }
 
 fn use_wslive(level: GDLevel, port: u16) -> Result<(), Error> {
@@ -171,7 +188,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         ));
     }
 
-    let (mut main_module, curr_group, _) = match parse_module(
+    let (mut main_module, _, _) = match parse_module(
         main_path.clone(),
         &args,
         &mut module_cache,
@@ -199,16 +216,20 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         }
     }
 
-    if let Err(e) = post_link_processing(&mut main_module, main_path, module_cache, dependency_map)
-    {
-        if !args.no_log {
-            eprintln!("Unable to compile to level");
-            for err in e {
-                eprintln!("{err}");
+    // the last routine group, after unused library routines have been dropped
+    let curr_group =
+        match post_link_processing(&mut main_module, main_path, module_cache, dependency_map) {
+            Ok(g) => g,
+            Err(e) => {
+                if !args.no_log {
+                    eprintln!("Unable to compile to level");
+                    for err in e {
+                        eprintln!("{err}");
+                    }
+                }
+                return Err(anyhow!(""));
             }
-        }
-        return Err(anyhow!(""));
-    }
+        };
 
     return Ok((main_module, curr_group));
 }
@@ -320,18 +341,28 @@ fn main() -> Result<()> {
             Ok(()) => log!(!args.no_log, "Sent to WSLive"),
             Err(e) => log!(!args.no_log, err "Failed to send to WSLive: {}", e),
         },
-        None => match args.gmd {
-            true => {
-                if let Err(e) = level.export_to_gmd(format!("{}.gmd", level_name)) {
-                    println!("Failed to export to level file: {e}");
-                }
-            }
-            false => {
+        None => {
+            if args.gmd.is_none() && args.gdlvl.is_none() {
                 if let Err(e) = export_to_savefile(level, !args.no_log) {
                     log!(!args.no_log, err "Unable to export to savefile: {e}")
                 }
+            } else {
+                if let Some(out) = &args.gmd {
+                    let path = export_path(out, &level_name, "gmd");
+                    match level.export_to_gmd(&path) {
+                        Ok(()) => log!(!args.no_log, "Exported to {}", path.display()),
+                        Err(e) => println!("Failed to export to {}: {e}", path.display()),
+                    }
+                }
+                if let Some(out) = &args.gdlvl {
+                    let path = export_path(out, &level_name, "gdlvl");
+                    match level.export_to_gdlvl(&path) {
+                        Ok(()) => log!(!args.no_log, "Exported to {}", path.display()),
+                        Err(e) => println!("Failed to export to {}: {e}", path.display()),
+                    }
+                }
             }
-        },
+        }
     }
 
     Ok(())

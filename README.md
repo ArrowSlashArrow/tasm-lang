@@ -56,7 +56,7 @@ For linux:
 
 ## Useful compiler flags
 Below is a list of commonly used compiler flags. This is not the full list of compiler flags, which can be accessed by running `tasmc --help`.
-- `--gmd` / `-g`: Export to .gmd instead of writing directly to the savefile.
+- `--gmd [path]` / `-g [path]`: Export to .gmd instead of writing directly to the savefile. Written to `<level name>.gmd`, or to `path` if one is given (a file, or a directory to put it in).
 - `--release` / `-r`: Compile program with release mode optimizations enabled.
 - `--level-name`: Sets the name of the exported level. Defaults to the name of the file.
 
@@ -67,7 +67,7 @@ To get started with learning this language, head over to the [TASM book](). If t
 The steps below assume that the compiler is in your `PATH`. 
 
 ### 1. Compiling to a .gmd file
-Run `tasmc <file> --gmd`. 
+Run `tasmc <file> --gmd`, or `tasmc <file> --gmd <output path>` to choose where the file goes. 
 
 ### 2. Compiling to the savefile
 Run `tasmc <file>`. This is the default mode for tasmc. 

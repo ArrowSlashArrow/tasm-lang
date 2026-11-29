@@ -70,14 +70,14 @@ So:
 
 **Potential fixes:** Check after allocating groups for every instruction, or compute the total before placement. -->
 
-### 1.5 🟠 Imported modules reserve groups for routines that are never linked
+<!-- ### 1.5 🟠 Imported modules reserve groups for routines that are never linked
 **File:** `rtasm/src/linker.rs:154-156`
 
 **Problem:** `start_using_this_group` is advanced by *every* routine in an imported module, but only the referenced routines (and their dependencies) are copied in. This leaves holes in the group range. For example, `example_programs/stdlib_modulo.tasm` reports `Using groups 1 - 12` but only uses 7 routine groups.
 
 **Potential fixes:** Assign groups lazily, after reachability is known (a separate "assign groups" pass after linking).
 
-**Possibly linked bugs:** 5.2 (unreferenced routines are also linked).
+**Possibly linked bugs:** 5.2 (unreferenced routines are also linked). -->
 
 <!-- ### 1.6 🟠 `Using groups X - Y` excludes auxiliary groups
 **File:** `rtasm/src/main.rs:264-269`
@@ -542,6 +542,8 @@ So:
 **Problem:** The level name defaults to the input path *as typed* (e.g. `../example_programs/x.tasm`). The `.gmd` file is then written as `<that>.gmd` relative to the current directory, and the level is named with the full relative path.
 
 **Potential fixes:** Default the level name to the file stem, and add an `-o/--output` path.
+
+**Partly fixed:** `--gmd` and `--gdlvl` now take an optional output path (`--gmd <out_path>`). The level name still defaults to the input path as typed.
 
 ### 7.5 🟡 Platformer mode and GD version are hard-coded
 **Files:** `rtasm/src/main.rs:275-280`, `rtasm/src/core/mod.rs:74`
