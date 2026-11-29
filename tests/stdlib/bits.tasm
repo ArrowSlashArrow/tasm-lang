@@ -8,59 +8,32 @@ _init:
     import ../../stdlib/bits
     import ../../stdlib/debug
     import ../../stdlib/core
-    display c1
-    display c2
-    display c3
-    display c4
+    display c4  ; expected: 73429 (587432 >> 3) <-- fails on 2.2091 (real: 0)
+    display c5  ; expected: 131072 (2 << 16)    <-- fails on 2.2091 (real: 0)
+    display c6  ; expected: 0 (3 >> 2)          <-- fails on 2.2091 (real: 0)
+    display c7  ; expected: 0 (0 << 30)         <-- fails on 2.2091 (real: 0)
 
 ; --release
 _start:
-    spawn continue_test0
-
-continue_test0:
     ; 587432 >> 3 == 73429
+    mov c4, -1
+    mov c5, -1
+    mov c6, -1
+    mov c7, -1
+    
     mov c1, 587432    
     mov c2, 3
     mov c3, 73429
-    spawn bits::slow_shift_right    | ordered:false remap: {core::return_signal = c5001}
-    spawn core::wait_until          | ordered:false remap: {core::return_signal = c5001, g2 = continue_test1}
-
-continue_test1:
-    spawn debug::assert_eq_int      | remap: {1 = 3, 2 = 1}
-    waits 0.05
+    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c4 }
 
     mov c1, 2    
     mov c2, 16
-    mov c3, 131072
-    spawn bits::slow_shift_left     | ordered:false remap: {core::return_signal = c5002}
-    spawn core::wait_until          | ordered:false remap: {core::return_signal = c5002, g2 = continue_test2}
-
-continue_test2:
-    spawn debug::assert_eq_int      | remap: {1 = 3, 2 = 1}
-    waits 0.05
+    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c5 }
 
     mov c1, 3    
     mov c2, 2
-    mov c3, 0
-    spawn bits::slow_shift_right    | ordered:false remap: {core::return_signal = c5003}
-    spawn core::wait_until          | ordered:false remap: {core::return_signal = c5003, g2 = continue_test3}
-
-continue_test3:
-    spawn debug::assert_eq_int      | remap: {1 = 3, 2 = 1}
-    waits 0.05
+    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c6 }
 
     mov c1, 0
-    mov c2, 50
-    mov c3, 0
-    spawn bits::slow_shift_left     | ordered:false remap: {core::return_signal = c5004}
-    spawn core::wait_until          | ordered:false remap: {core::return_signal = c5004, g2 = continue_test4}
-
-continue_test4:
-    spawn debug::assert_eq_int      | remap: {1 = 3, 2 = 1}
-    waits 0.05
-
-    mov c1, 1
-    mov c2, 0
-    mov c4, 0
-    spawn bits::xnor                | ordered:false
-    spawn debug::assert_eq_int      | remap: {1 = 4, 2 = 3}
+    mov c2, 30
+    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c7 }

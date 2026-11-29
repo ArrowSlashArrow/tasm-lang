@@ -1,3 +1,4 @@
 samples/**
 .gitignore
 publish_package.ps1
+build_package.ps1

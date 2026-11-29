@@ -1,3 +1,5 @@
+; Latest working version: 2.2082
+
 ; Tests for math::deg_to_rad, rad_to_deg, fract, hypot, sign_float, min_float, max_float, clamp_float and lerp_float.
 ; Each display shows one result; the expected value is in the comment next to it.
 _init:
@@ -18,8 +20,8 @@ _init:
     alias clamp_float_3, t23
     alias lerp_float_1,  t24
 
-    display deg_to_rad_1     ; expected: 3.14   (deg_to_rad(180))
-    display rad_to_deg_1     ; expected: 57.30   (rad_to_deg(1))
+    display deg_to_rad_1     ; expected: 3.14   (deg_to_rad(180))               <-- fails on 2.2091
+    display rad_to_deg_1     ; expected: 57.30   (rad_to_deg(1))                <-- fails on 2.2091
     display fract_1          ; expected: 0.75   (fract(3.75))
     display fract_2          ; expected: 0.75   (fract(-1.25))
     display hypot_1          ; expected: 5.00   (hypot(3, 4))

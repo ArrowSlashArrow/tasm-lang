@@ -11,14 +11,14 @@ _init:
     alias pow_7, t16
     alias pow_8, t17
 
-    display pow_1    ; expected: 1024.00   (pow(2, 10))
-    display pow_2    ; expected: 1.41   (pow(2, 0.5))
-    display pow_3    ; expected: -8.00   (pow(-2, 3))
-    display pow_4    ; expected: 4.00   (pow(-2, 2))
-    display pow_5    ; expected: 0.01   (pow(10, -2))
+    display pow_1    ; expected: 1024.00   (pow(2, 10))         <-- fails on 2.2091 (real: 0.00)
+    display pow_2    ; expected: 1.41   (pow(2, 0.5))           <-- fails on 2.2091 (real: 0.00)
+    display pow_3    ; expected: -8.00   (pow(-2, 3))           <-- fails on 2.2091 (real: 0.00)
+    display pow_4    ; expected: 4.00   (pow(-2, 2))            <-- fails on 2.2091 (real: 0.00)
+    display pow_5    ; expected: 0.01   (pow(10, -2))           <-- fails on 2.2091 (real: 0.00)
     display pow_6    ; expected: 1.00   (pow(0, 0) is defined as 1)
-    display pow_7    ; expected: 0.00   (pow(0, 5))
-    display pow_8    ; expected: 2.76   (pow(1.5, 2.5))
+    display pow_7    ; expected: 0.00   (pow(0, 5))             <-- fails on 2.2091 (real: 0.00)
+    display pow_8    ; expected: 2.76   (pow(1.5, 2.5))         <-- fails on 2.2091 (real: 0.00)
 
 
 _start:

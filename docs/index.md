@@ -223,9 +223,14 @@ Base (non-instant) compares additionally read the flags for their intermediate s
 | Flag | Applies to | Effect | Default |
 | ---- | ---------- | ------ | ------- |
 | `ordered` | Spawn and fork compares, `SRAND`, `FRAND` | Whether the spawned routine(s) are spawned with spawn ordered. | `true` |
+| `lordered` | Fork compares, `FRAND` | Whether the first (truthy) routine is spawned with spawn ordered. | `true` |
+| `rordered` | Fork compares, `FRAND` | Whether the second (falsy) routine is spawned with spawn ordered. | `true` |
 | `noremap` | Spawn compares, `SRAND` | Enables `reset remap` on the spawn trigger. | `false` |
 | `lnoremap` | Fork compares, `FRAND` | Enables `reset remap` on the spawn trigger of the first (truthy) routine. | `false` |
 | `rnoremap` | Fork compares, `FRAND` | Enables `reset remap` on the spawn trigger of the second (falsy) routine. | `false` |
+| `delay` | Spawn compares, `SRAND` | Delays spawning the target routine. | `0` |
+| `lnoremap` | Fork compares, `FRAND` | Delays spawning the first (truthy) routine. | `0` |
+| `rnoremap` | Fork compares, `FRAND` | Delays spawning the second (falsy) routine. | `0` |
 
 Instant compares do not have intermediate spawn triggers, so they ignore `ordered`, `noremap`, `lnoremap` and `rnoremap`.
 ##### Spawn if
@@ -241,7 +246,7 @@ The specified routine is spawned if the two arguments meet the condition.
 
 > Here, a and b refer to the first and second operands respectively.
 
-Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `ordered`, `noremap`.  
+Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `ordered`, `noremap`, `delay`.  
 Objects: 1 Item Compare trigger and 1 spawn trigger.  
 Groups: 1.  
 Execution time: 1 tick.
@@ -267,7 +272,7 @@ The first routine is spawned if the two arguments meet the condition. Otherwise,
 
 > Here, a and b refer to the first and second operands respectively.
 
-Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `ordered`, `lnoremap`, `rnoremap`.  
+Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `lordered`, `rordered`, `lnoremap`, `rnoremap`, `ldelay`, `rdelay`.  
 Objects: 1 Item Compare trigger and 2 spawn triggers.  
 Groups: 2.  
 Execution time: 1 tick.
@@ -306,8 +311,8 @@ SRAND do_stuff, 42.8
 The routine `do_stuff` has a 42.8% chance of being spawned.
 
 Flags:
-- `SRAND`: `ordered`, `noremap`.
-- `FRAND`: `ordered`, `lnoremap`, `rnoremap`.
+- `SRAND`: `ordered`, `noremap`, `delay`.
+- `FRAND`: `lordered`, `rordered`, `lnoremap`, `rnoremap`, `ldelay`, `rdelay`.
 
 Objects: 1 Random trigger plus 1 (`SRAND`) or 2 (`FRAND`) spawn triggers.  
 Groups: 1 (`SRAND`) or 2 (`FRAND`).  

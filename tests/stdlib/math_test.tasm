@@ -13,14 +13,14 @@ _start:
     mov c4, 2
     spawn math::modulo          | ordered:false
     spawn debug::assert_eq_int  | ordered:false remap: {1 = 3, 2 = 4}
-    wait 120    ; wait 0.5s 
+    waits 0.5 
 
     mov c1, 3
     mov c2, 5
     mov c4, 3
     spawn math::modulo          | ordered:false
     spawn debug::assert_eq_int  | ordered:false remap: {1 = 3, 2 = 4}
-    wait 120    ; wait 0.5s 
+    waits 0.5 
 
     mov c1, 0
     mov c2, 0

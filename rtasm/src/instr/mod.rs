@@ -41,6 +41,15 @@ pub fn placeholder_panic_fn(args: HandlerArgs) -> HandlerReturn {
         errcode: -1,
     })
 }
+pub const SPAWN_COMPARE_FLAGS: &[&str] = &[
+    "ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "delay",
+];
+pub const FORK_COMPARE_FLAGS: &[&str] = &[
+    "tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap", "lmod", "lmodop", "lmode",
+    "rmod", "rmodop", "rmode",
+];
+pub const INSTANT_COMPARE_FLAGS: &[&str] = &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"];
+pub const ARITHMETIC_FLAGS: &[&str] = &["itemmod", "resmode", "finmode", "op", "iter", "divmod"];
 
 pub type HandlerAssoc = (&'static [TasmPrimitive], HandlerFn);
 pub type Handlers = &'static [HandlerAssoc];
@@ -68,7 +77,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Number) => arithmetic_item_num_mov),
             argset!((Item, Item) => arithmetic_2items_mov),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     // debug
     "BREAKPOINT" => (
@@ -100,7 +109,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Number) => arithmetic_item_num_add),
             argset!((Item, Item, Item) => arithmetic_3items_add),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     "SUB" => (
         false,
@@ -109,7 +118,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Number) => arithmetic_item_num_sub),
             argset!((Item, Item, Item) => arithmetic_3items_sub),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     "MUL" => (
         false,
@@ -119,7 +128,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Item, Item) => arithmetic_3items_mul),
             argset!((Item, Item, Number) => arithmetic_2items_num_mul),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     "DIV" => (
         false,
@@ -129,7 +138,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Item, Item) => arithmetic_3items_div),
             argset!((Item, Item, Number) => arithmetic_2items_num_div),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     "FLDIV" => (
         false,
@@ -139,7 +148,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Item, Item, Item) => fldiv_3items),
             argset!((Item, Item, Number) => fldiv_2items_num),
         ],
-        InstrType::Arithmetic, &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]
+        InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
     "SE" => (
         false,
@@ -147,7 +156,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_eq),
             argset!((Group, Item, Number) => spawn_item_num_eq),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "SNE" => (
         false,
@@ -155,7 +164,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_ne),
             argset!((Group, Item, Number) => spawn_item_num_ne),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "SL" => (
         false,
@@ -163,7 +172,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_le),
             argset!((Group, Item, Number) => spawn_item_num_le),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "SLE" => (
         false,
@@ -171,7 +180,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_leq),
             argset!((Group, Item, Number) => spawn_item_num_leq),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "SG" => (
         false,
@@ -179,7 +188,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_ge),
             argset!((Group, Item, Number) => spawn_item_num_ge),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "SGE" => (
         false,
@@ -187,7 +196,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => spawn_item_item_geq),
             argset!((Group, Item, Number) => spawn_item_num_geq),
         ],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, SPAWN_COMPARE_FLAGS
     ),
     "FE" => (
         false,
@@ -195,7 +204,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_eq),
             argset!((Group, Group, Item, Number) => fork_item_num_eq),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "FNE" => (
         false,
@@ -203,7 +212,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_ne),
             argset!((Group, Group, Item, Number) => fork_item_num_ne),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "FL" => (
         false,
@@ -211,7 +220,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_le),
             argset!((Group, Group, Item, Number) => fork_item_num_le),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "FLE" => (
         false,
@@ -219,7 +228,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_leq),
             argset!((Group, Group, Item, Number) => fork_item_num_leq),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "FG" => (
         false,
@@ -227,7 +236,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_ge),
             argset!((Group, Group, Item, Number) => fork_item_num_ge),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "FGE" => (
         false,
@@ -235,17 +244,17 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => fork_item_item_geq),
             argset!((Group, Group, Item, Number) => fork_item_num_geq),
         ],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, FORK_COMPARE_FLAGS
     ),
     "SRAND" => (
         false,
         &[argset!((Group, Number) => spawn_random)],
-        InstrType::Process, &["ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, &["ordered", "noremap", "delay"]
     ),
     "FRAND" => (
         false,
         &[argset!((Group, Group, Number) => fork_random)],
-        InstrType::Process, &["ordered", "lnoremap", "rnoremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, &["tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap"]
     ),
     "ISE" => (
         false,
@@ -253,7 +262,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_eq),
             argset!((Group, Item, Number) => instant_spawn_item_num_eq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISNE" => (
         false,
@@ -261,7 +270,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_ne),
             argset!((Group, Item, Number) => instant_spawn_item_num_ne),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISL" => (
         false,
@@ -269,7 +278,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_le),
             argset!((Group, Item, Number) => instant_spawn_item_num_le),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISLE" => (
         false,
@@ -277,7 +286,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_leq),
             argset!((Group, Item, Number) => instant_spawn_item_num_leq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISG" => (
         false,
@@ -285,7 +294,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_ge),
             argset!((Group, Item, Number) => instant_spawn_item_num_ge),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISGE" => (
         false,
@@ -293,7 +302,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Item, Item) => instant_spawn_item_item_geq),
             argset!((Group, Item, Number) => instant_spawn_item_num_geq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFE" => (
         false,
@@ -301,7 +310,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_eq),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_eq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFNE" => (
         false,
@@ -309,7 +318,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_ne),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_ne),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFL" => (
         false,
@@ -317,7 +326,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_le),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_le),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFLE" => (
         false,
@@ -325,7 +334,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_leq),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_leq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFG" => (
         false,
@@ -333,7 +342,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_ge),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_ge),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "IFGE" => (
         false,
@@ -341,7 +350,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
             argset!((Group, Group, Item, Item) => instant_fork_item_item_geq),
             argset!((Group, Group, Item, Number) => instant_fork_item_num_geq),
         ],
-        InstrType::Process, &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"]
+        InstrType::Process, INSTANT_COMPARE_FLAGS
     ),
     "ISRAND" => (
         false,

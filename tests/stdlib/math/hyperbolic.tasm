@@ -1,3 +1,5 @@
+; Latest working version: 2.2082
+
 ; Tests for math::sinh, cosh, tanh, asinh, acosh and atanh.
 ; Each display shows one result; the expected value is in the comment next to it.
 _init:
@@ -15,18 +17,18 @@ _init:
     alias atanh_1, t20
     alias atanh_2, t21
 
-    display sinh_1     ; expected: 1.18   (sinh(1))
-    display sinh_2     ; expected: -3.63   (sinh(-2))
-    display cosh_1     ; expected: 1.54   (cosh(1))
-    display cosh_2     ; expected: 10.07   (cosh(-3))
-    display tanh_1     ; expected: 0.76   (tanh(1))
+    display sinh_1     ; expected: 1.18   (sinh(1))         <-- fails on 2.2091
+    display sinh_2     ; expected: -3.63   (sinh(-2))       <-- fails on 2.2091
+    display cosh_1     ; expected: 1.54   (cosh(1))         <-- fails on 2.2091
+    display cosh_2     ; expected: 10.07   (cosh(-3))       <-- fails on 2.2091
+    display tanh_1     ; expected: 0.76   (tanh(1))         <-- fails on 2.2091
     display tanh_2     ; expected: -1.00   (tanh(-20))
-    display asinh_1    ; expected: 0.88   (asinh(1))
-    display asinh_2    ; expected: -3.00   (asinh(-10))
-    display acosh_1    ; expected: 1.32   (acosh(2))
+    display asinh_1    ; expected: 0.88   (asinh(1))        <-- fails on 2.2091
+    display asinh_2    ; expected: -3.00   (asinh(-10))     <-- fails on 2.2091
+    display acosh_1    ; expected: 1.32   (acosh(2))        <-- fails on 2.2091
     display acosh_2    ; expected: 0.00   (acosh(1))
-    display atanh_1    ; expected: 0.55   (atanh(0.5))
-    display atanh_2    ; expected: -1.47   (atanh(-0.9))
+    display atanh_1    ; expected: 0.55   (atanh(0.5))      <-- fails on 2.2091
+    display atanh_2    ; expected: -1.47   (atanh(-0.9))    <-- fails on 2.2091
 
 
 _start:

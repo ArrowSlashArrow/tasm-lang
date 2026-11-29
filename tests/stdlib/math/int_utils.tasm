@@ -1,3 +1,5 @@
+; Latest working version: 2.2091
+
 ; Tests for math::sign_int, min_int, max_int, clamp_int and lerp_int.
 ; Each display shows one result; the expected value is in the comment next to it.
 _init:

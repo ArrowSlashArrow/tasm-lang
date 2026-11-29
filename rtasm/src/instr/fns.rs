@@ -1,12 +1,15 @@
-use gdlib::cclocallevels::gdobj::{
-    CollisionTrigger, CounterLabel, EventTrigger, GDObject, InstantCollTrigger, ItemCompareTrigger,
-    ItemEditTrigger, PersistentItemTrigger, RandomTrigger, SpawnTrigger, StopTrigger, TextObject,
-    TimeControlTrigger, TimeTrigger, ToggleTrigger,
-    ids::objects::BLACK_GRADIENT_SQUARE,
-    meta::GDObjConfig,
-    structs::{
-        CompareOp, CompareOperand, Event, ExtraID2, ItemAlign, ItemType, Op, RoundMode, SignMode,
-        StopMode, ZLayer,
+use gdlib::cclocallevels::{
+    consts::SPAWN_ORDER,
+    gdobj::{
+        CollisionTrigger, CounterLabel, EventTrigger, GDObject, InstantCollTrigger,
+        ItemCompareTrigger, ItemEditTrigger, PersistentItemTrigger, RandomTrigger, SpawnTrigger,
+        StopTrigger, TextObject, TimeControlTrigger, TimeTrigger, ToggleTrigger,
+        ids::objects::BLACK_GRADIENT_SQUARE,
+        meta::GDObjConfig,
+        structs::{
+            CompareOp, CompareOperand, Event, ExtraID2, ItemAlign, ItemType, Op, RoundMode,
+            SignMode, StopMode, ZLayer,
+        },
     },
 };
 
@@ -82,7 +85,7 @@ pub fn nop(_args: HandlerArgs) -> HandlerReturn {
 fn wait_internal(ticks: i32, line: usize) -> HandlerReturn {
     // skip specified amount of spaces
     if ticks >= 0 {
-        Ok(HandlerData::default().skip_spaces(ticks))
+        Ok(HandlerData::default().skip_spaces((ticks as f32 / SPAWN_ORDER) as i32))
     } else {
         Err(TasmError {
             etype: TasmErrorType::InvalidWaitAmount,
@@ -389,7 +392,19 @@ pub fn spawn_compare(
     } else {
         vec![
             compare,
-            spawn_trg(&spawn_cfg, target_group, ordered, noremap),
+            GDObject::from_config(
+                &spawn_cfg,
+                SpawnTrigger {
+                    spawn_id: target_group,
+                    delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY))
+                        .into(),
+                    delay_variation: 0.0,
+                    reset_remap: noremap,
+                    spawn_ordered: ordered,
+                    preview_disable: false,
+                    spawn_remaps: vec![],
+                },
+            ),
         ]
     }
 }
@@ -427,9 +442,12 @@ pub fn fork_compare(
 
     let iargs = &args.args.as_ref();
 
-    let ordered: bool = get_flag_value(&args, "ordered", FlagValue::Bool(true)).into();
-    let lnoremap: bool = get_flag_value(&args, "lnoremap", FlagValue::Bool(false)).into();
-    let rnoremap: bool = get_flag_value(&args, "rnoremap", FlagValue::Bool(false)).into();
+    let tdelay: f32 = get_flag_value(&args, "tdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let fdelay: f32 = get_flag_value(&args, "fdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let tordered: bool = get_flag_value(&args, "tordered", FlagValue::Bool(true)).into();
+    let fordered: bool = get_flag_value(&args, "fordered", FlagValue::Bool(true)).into();
+    let tnoremap: bool = get_flag_value(&args, "tnoremap", FlagValue::Bool(false)).into();
+    let fnoremap: bool = get_flag_value(&args, "fnoremap", FlagValue::Bool(false)).into();
 
     // set lhs fields
     let mut lhs = CompareOperand::from(get_item_spec(&iargs[2]).unwrap());
@@ -505,8 +523,30 @@ pub fn fork_compare(
     } else {
         vec![
             compare,
-            spawn_trg(&spawn_true_cfg, target_true, ordered, lnoremap),
-            spawn_trg(&spawn_false_cfg, target_false, ordered, rnoremap),
+            GDObject::from_config(
+                &spawn_true_cfg,
+                SpawnTrigger {
+                    spawn_id: target_true,
+                    delay: tdelay,
+                    delay_variation: 0.0,
+                    reset_remap: tnoremap,
+                    spawn_ordered: tordered,
+                    preview_disable: false,
+                    spawn_remaps: vec![],
+                },
+            ),
+            GDObject::from_config(
+                &spawn_false_cfg,
+                SpawnTrigger {
+                    spawn_id: target_false,
+                    delay: fdelay,
+                    delay_variation: 0.0,
+                    reset_remap: fnoremap,
+                    spawn_ordered: fordered,
+                    preview_disable: false,
+                    spawn_remaps: vec![],
+                },
+            ),
         ]
     }
 }
@@ -556,7 +596,18 @@ pub fn spawn_random(args: HandlerArgs) -> HandlerReturn {
                 target_group2: 0,
             },
         ),
-        spawn_trg(&spawn_cfg, spawning_group, ordered, noremap),
+        GDObject::from_config(
+            &spawn_cfg,
+            SpawnTrigger {
+                spawn_id: spawning_group,
+                delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY)).into(),
+                delay_variation: 0.0,
+                reset_remap: noremap,
+                spawn_ordered: ordered,
+                preview_disable: false,
+                spawn_remaps: vec![],
+            },
+        ),
     ])
     .extra_groups(1))
 }
@@ -568,7 +619,10 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
         .with_pos(cfg.pos.0, cfg.pos.1 - 7.5)
         .with_scale(0.5, 0.5);
 
-    let ordered: bool = get_flag_value(&args, "ordered", FlagValue::Bool(true)).into();
+    let ldelay: f32 = get_flag_value(&args, "ldelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let rdelay: f32 = get_flag_value(&args, "rdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let lordered: bool = get_flag_value(&args, "lordered", FlagValue::Bool(true)).into();
+    let rordered: bool = get_flag_value(&args, "rordered", FlagValue::Bool(true)).into();
     let lnoremap: bool = get_flag_value(&args, "lnoremap", FlagValue::Bool(false)).into();
     let rnoremap: bool = get_flag_value(&args, "rnoremap", FlagValue::Bool(false)).into();
 
@@ -585,10 +639,9 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
         .with_scale(0.5, 0.5)
         .with_groups([aux_group1])
         .with_control_id(spawning_group1 as i32); // use auxiliary group for spawn trigger
-    let spawn_cfg2 = cfg
+    let spawn_cfg2 = spawn_cfg1
         .clone()
-        .with_pos(cfg.pos.0, cfg.pos.1 - 7.5)
-        .with_scale(0.5, 0.5)
+        .translate(0.0, -15.0)
         .with_groups([aux_group2])
         .with_control_id(spawning_group2 as i32); // use auxiliary group for spawn trigger
 
@@ -601,8 +654,30 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
                 target_group2: aux_group2,
             },
         ),
-        spawn_trg(&spawn_cfg1, spawning_group1, ordered, lnoremap),
-        spawn_trg(&spawn_cfg2, spawning_group2, ordered, rnoremap),
+        GDObject::from_config(
+            &spawn_cfg1,
+            SpawnTrigger {
+                spawn_id: spawning_group1,
+                delay: ldelay,
+                delay_variation: 0.0,
+                reset_remap: lnoremap,
+                spawn_ordered: lordered,
+                preview_disable: false,
+                spawn_remaps: vec![],
+            },
+        ),
+        GDObject::from_config(
+            &spawn_cfg2,
+            SpawnTrigger {
+                spawn_id: spawning_group2,
+                delay: rdelay,
+                delay_variation: 0.0,
+                reset_remap: rnoremap,
+                spawn_ordered: rordered,
+                preview_disable: false,
+                spawn_remaps: vec![],
+            },
+        ),
     ])
     .extra_groups(2))
 }

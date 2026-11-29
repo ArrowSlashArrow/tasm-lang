@@ -22,23 +22,23 @@ _init:
     alias acot_2,  t27
 
     display asin_1     ; expected: 0.52   (asin(0.5))
-    display asin_2     ; expected: -1.57   (asin(-1))
-    display asin_3     ; expected: 1.57   (asin(2): input clamped to 1)
-    display acos_1     ; expected: 1.05   (acos(0.5))
+    display asin_2     ; expected: -1.57   (asin(-1))                   <-- fails on 2.2091 (real off by +0.01)
+    display asin_3     ; expected: 1.57   (asin(2): input clamped to 1) <-- fails on 2.2091 (real off by -0.01)
+    display acos_1     ; expected: 1.05   (acos(0.5))                   <-- fails on 2.2091 (real off by -0.01)
     display acos_2     ; expected: 3.14   (acos(-1))
     display acos_3     ; expected: 0.00   (acos(1))
-    display atan_1     ; expected: 0.79   (atan(1))
-    display atan_2     ; expected: -1.47   (atan(-10))
+    display atan_1     ; expected: 0.79   (atan(1))                     <-- fails on 2.2091 (real off by -0.01)
+    display atan_2     ; expected: -1.47   (atan(-10))                  <-- fails on 2.2091 (real off by +0.01)
     display atan_3     ; expected: 0.00   (atan(0))
-    display atan2_1    ; expected: 2.36   (atan2(1, -1))
-    display atan2_2    ; expected: -1.57   (atan2(-1, 0))
+    display atan2_1    ; expected: 2.36   (atan2(1, -1))                <-- fails on 2.2091 (real off by -0.01)
+    display atan2_2    ; expected: -1.57   (atan2(-1, 0))               <-- fails on 2.2091 (real off by +0.01)
     display atan2_3    ; expected: 3.14   (atan2(0, -1))
     display atan2_4    ; expected: 0.00   (atan2(0, 0) is defined as 0)
     display acsc_1     ; expected: 0.52   (acsc(2))
-    display asec_1     ; expected: 1.05   (asec(2))
+    display asec_1     ; expected: 1.05   (asec(2))                     <-- fails on 2.2091 (real off by -0.01)
     display asec_2     ; expected: 2.09   (asec(-2))
-    display acot_1     ; expected: 0.79   (acot(1))
-    display acot_2     ; expected: 2.36   (acot(-1))
+    display acot_1     ; expected: 0.79   (acot(1))                     <-- fails on 2.2091 (real off by -0.01)
+    display acot_2     ; expected: 2.36   (acot(-1))                    <-- fails on 2.2091 (real off by -0.01)
 
 
 _start:
