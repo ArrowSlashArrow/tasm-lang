@@ -13,7 +13,7 @@ use crate::{
     log, verbose_log,
 };
 use std::{
-    collections::{HashMap, hash_map},
+    collections::{HashMap, HashSet, hash_map},
     path::PathBuf,
 };
 
@@ -26,10 +26,22 @@ impl Tasm {
         // index routines before anything else
 
         verbose_log!(self, "Indexing routines.");
-        self.curr_group = group_offset;
+        // `group_offset` is the first group to assign; `curr_group` is the last group used
+        self.curr_group = group_offset - 1;
         self.index_routines();
 
         verbose_log!(self, "Finished indexing routines.");
+
+        // error if no entry point
+        if !self.has_entry_point && !disable_entry_point_check {
+            push_error_lineless(
+                &mut self.errors,
+                &self.fname,
+                TasmErrorType::NoEntryPoint,
+                "No entry point found in file.".into(),
+                11,
+            );
+        }
 
         if self.routine_data.is_empty() {
             // there is nothing to parse
@@ -50,17 +62,6 @@ impl Tasm {
             verbose_log!(self, "Parsing aliases");
             self.get_aliases_from_init();
             self.get_imports_from_init();
-        }
-
-        // error if no entry point
-        if !self.has_entry_point && !disable_entry_point_check {
-            push_error_lineless(
-                &mut self.errors,
-                &self.fname,
-                TasmErrorType::NoEntryPoint,
-                "No entry point found in file.".into(),
-                11,
-            );
         }
 
         verbose_log!(self, "Parsing instructions.");
@@ -180,7 +181,7 @@ impl Tasm {
             {
                 // routines take precedence: the alias is not defined, so the name keeps
                 // referring to the routine everywhere (arguments, dict flags, `module::name`).
-                if self.routine_group_map.contains_key(&s) {
+                if self.routine_group_map.contains_key(&s) || self.empty_routines.contains(&s) {
                     push_error(
                         &mut self.errors,
                         &self.fname,
@@ -347,12 +348,16 @@ impl Tasm {
             }
         };
 
+        // trim once: e.g. `NOP | ordered:false` leaves `NOP ` with a trailing space,
+        // and positions found in the trimmed string must index the same string.
+        let args_string = args_string.trim();
+
         let instr: String;
         let mut args: Vec<TasmValue> = vec![];
 
         let is_concurrent: bool;
 
-        if let Some(pos) = args_string.trim().find(" ") {
+        if let Some(pos) = args_string.find(" ") {
             if args_string.ends_with(',') {
                 push_error(
                     &mut self.errors,
@@ -424,20 +429,7 @@ impl Tasm {
                     );
                     return;
                 };
-                let accepted_flags = ispec.3;
-                for flag in flags.iter() {
-                    if let None = accepted_flags.iter().find(|f| **f == flag.ident) {
-                        push_error(
-                            &mut self.errors,
-                            &self.fname,
-                            TasmErrorType::BadFlag,
-                            curr_line,
-                            curr_routine.ident.clone(),
-                            format!("{instr} does not support `{}`.", flag.ident),
-                            18,
-                        );
-                    }
-                }
+                self.check_flags(&instr, ispec.3, &flags, curr_line, &curr_routine.ident);
 
                 let mut erroneous_instr = false;
                 // get all chars after the first space, which separates the instruction and args
@@ -482,6 +474,10 @@ impl Tasm {
             } else {
                 is_concurrent = false;
                 instr = instr_raw;
+            }
+            // unknown instructions are reported below
+            if let Some(ispec) = INSTR_SPEC.get(&instr) {
+                self.check_flags(&instr, ispec.3, &flags, curr_line, &curr_routine.ident);
             }
         }
 
@@ -572,6 +568,30 @@ impl Tasm {
         }
     }
 
+    /// Reports every flag that `instr` doesn't read.
+    fn check_flags(
+        &mut self,
+        instr: &str,
+        accepted_flags: &[&str],
+        flags: &[Flag],
+        curr_line: usize,
+        routine: &str,
+    ) {
+        for flag in flags {
+            if !accepted_flags.contains(&flag.ident.as_str()) {
+                push_error(
+                    &mut self.errors,
+                    &self.fname,
+                    TasmErrorType::BadFlag,
+                    curr_line,
+                    routine.to_string(),
+                    format!("{instr} does not support `{}`.", flag.ident),
+                    18,
+                );
+            }
+        }
+    }
+
     fn parse_tasm_value(
         &mut self,
         t: TasmValue,
@@ -581,6 +601,7 @@ impl Tasm {
         validate_tasm_value(
             t,
             &self.routine_group_map,
+            &self.empty_routines,
             &mut self.errors,
             &self.fname,
             routine,
@@ -593,42 +614,23 @@ impl Tasm {
         let mut curr_routine_data = RoutineData::default();
         let mut in_routine = false;
 
-        // index all routines
-        for (line_idx, line) in self.lines.iter().enumerate() {
+        // index all routines. the lines are taken out so that `commit_routine` can borrow self
+        let lines = core::mem::take(&mut self.lines);
+        for (line_idx, line) in lines.iter().enumerate() {
             if line.trim().is_empty() {
                 continue;
             }
 
             if !line.starts_with(' ') {
                 // commit old data
-                let routine_ident = curr_routine_data.routine_ident.clone();
-                if routine_ident == INIT_ROUTINE {
-                    curr_routine_data.group_id = INIT_PLACEHOLDER_GROUP;
-                    self.curr_group -= 1;
-                } else {
-                    self.routine_group_map
-                        .insert(routine_ident.clone(), self.curr_group);
-                }
-
-                // omit handling empty routines
-                if !curr_routine_data.lines.is_empty() {
-                    verbose_log!(self, "Got routine: {} on line {}", routine_ident, line_idx);
-                    self.routine_data.push(curr_routine_data.clone());
-                } else {
-                    // didn't commit empty routine, re-use its group
-                    self.curr_group -= 1;
-                }
+                self.commit_routine(core::mem::take(&mut curr_routine_data));
 
                 // no indent, check for routine identifier.
                 let mut strip = line.trim().to_string();
                 if strip.ends_with(':') && !strip.contains(' ') {
-                    self.curr_group += 1;
                     // now we are certain that this is a routine ident
                     strip.pop();
                     let routine_ident = strip;
-                    if routine_ident == ENTRY_POINT {
-                        self.has_entry_point = true;
-                    }
 
                     // HashMap<K, V>.insert() returns None if the value was not already defined.
                     // If we don't get a none, the routine was already declared.
@@ -669,10 +671,11 @@ impl Tasm {
                     }
 
                     // clear out bad data
+                    // the group is assigned when the routine is committed
                     curr_routine_data = RoutineData {
                         _line_idx: line_idx,
                         routine_ident,
-                        group_id: self.curr_group,
+                        group_id: 0,
                         lines: vec![],
                     };
                     in_routine = true;
@@ -698,16 +701,44 @@ impl Tasm {
             }
         }
 
+        self.lines = lines;
+
         verbose_log!(self, "Pushing routine data.");
         // commit last routine data
-        let routine_ident = curr_routine_data.routine_ident.clone();
-        if routine_ident == INIT_ROUTINE {
-            curr_routine_data.group_id = INIT_PLACEHOLDER_GROUP; // init has no group
-        } else {
-            self.routine_group_map
-                .insert(routine_ident, self.curr_group);
+        self.commit_routine(curr_routine_data);
+    }
+
+    /// Decides once what a finished routine gets:
+    /// - `_init`: no group.
+    /// - no instructions: no group, and it is remembered so that references to it are errors.
+    /// - otherwise: the next group.
+    fn commit_routine(&mut self, mut data: RoutineData) {
+        let ident = data.routine_ident.clone();
+        if ident.is_empty() {
+            // placeholder before the first routine label
+            return;
         }
-        self.routine_data.push(curr_routine_data);
+        if ident == INIT_ROUTINE {
+            data.group_id = INIT_PLACEHOLDER_GROUP;
+            if !data.lines.is_empty() {
+                self.routine_data.push(data);
+            }
+            return;
+        }
+        if data.lines.is_empty() {
+            verbose_log!(self, "Skipping empty routine: {ident}");
+            self.empty_routines.insert(ident);
+            return;
+        }
+        if ident == ENTRY_POINT {
+            // an empty `_start` doesn't count: it has no group for the start block to spawn
+            self.has_entry_point = true;
+        }
+        self.curr_group += 1;
+        data.group_id = self.curr_group;
+        verbose_log!(self, "Got routine: {ident} (group {})", self.curr_group);
+        self.routine_group_map.insert(ident, self.curr_group);
+        self.routine_data.push(data);
     }
 }
 
@@ -832,6 +863,7 @@ fn parse_flags_str(
 pub fn validate_tasm_value(
     t: TasmValue,
     routine_group_map: &HashMap<String, i16>,
+    empty_routines: &HashSet<String>,
     errors: &mut Vec<TasmError>,
     fname: &str,
     routine: &str,
@@ -862,6 +894,19 @@ pub fn validate_tasm_value(
                     });
                     None
                 }
+            }
+            None if empty_routines.contains(&s) => {
+                errors.push(TasmError {
+                    etype: TasmErrorType::EmptyRoutineReference,
+                    file: fname.to_string(),
+                    routine: routine.to_string(),
+                    line: curr_line,
+                    details: format!(
+                        "Routine {s} has no instructions, so it has no group. Add a `nop` to it to use it as a target that does nothing."
+                    ),
+                    errcode: 47,
+                });
+                None
             }
             None => Some(TasmValue::String(s)),
         }

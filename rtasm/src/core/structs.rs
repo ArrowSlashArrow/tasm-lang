@@ -1,5 +1,9 @@
 extern crate alloc;
-use std::{collections::HashMap, hint::unreachable_unchecked, path::PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    hint::unreachable_unchecked,
+    path::PathBuf,
+};
 
 use gdlib::cclocallevels::gdobj::{GDObject, meta::GDObjConfig, structs::Item};
 
@@ -466,6 +470,8 @@ pub struct Tasm {
     /// (line_idx, routine_ident, group_id, lines as (line_idx, line_content))
     pub routine_data: Vec<RoutineData>,
     pub routine_group_map: HashMap<String, i16>, // routine ident => group id
+    /// routines declared without instructions: they get no group and can't be referenced
+    pub empty_routines: HashSet<String>,
     pub group_offset: i16,
     pub has_entry_point: bool,
     pub lines: Vec<String>,

@@ -413,7 +413,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
     "COLL" => (
         false,
         &[argset!((Group, CollBlock, CollBlock) => coll)],
-        InstrType::Process, &["nospawn", "noexit"]
+        InstrType::Process, &["nospawn", "onexit"]
     ),
     // event listener
     "EVENT" => (

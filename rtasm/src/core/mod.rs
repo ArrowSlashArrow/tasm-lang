@@ -108,7 +108,7 @@ impl Tasm {
                         .with_pos(0.0, rtn_ypos)
                         .with_scale(0.6, 0.6),
                     TextObject {
-                        text: format!("{}: {}", routine.group, routine.ident),
+                        text: format!("{}: {}", routine.group, display_name(&routine.ident)),
                         kerning: 0,
                     },
                 ));
@@ -270,6 +270,39 @@ impl Tasm {
         if data.added_item_display {
             self.displayed_items += 1;
         }
+    }
+}
+
+/// Name of a routine as shown in the level. Imported routines are mangled as
+/// `<canonical path>::<ident>` to keep them unique; that path must not end up in a shared level
+/// (it contains the author's directories), so they are shown as `<file stem>::<ident>`.
+pub fn display_name(ident: &str) -> String {
+    match ident.rsplit_once("::") {
+        Some((path, name)) => {
+            // split on both separators, so the result doesn't depend on the host OS
+            let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            let module = file.strip_suffix(".tasm").unwrap_or(file);
+            format!("{module}::{name}")
+        }
+        None => ident.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod display_name_tests {
+    use super::display_name;
+
+    #[test]
+    fn display_names() {
+        assert_eq!(display_name("_start"), "_start");
+        assert_eq!(
+            display_name(r"\\?\C:\Users\someone\tasm\stdlib\math.tasm::modulo"),
+            "math::modulo"
+        );
+        assert_eq!(
+            display_name("/home/someone/lib/vec.tasm::push"),
+            "vec::push"
+        );
     }
 }
 

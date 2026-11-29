@@ -81,6 +81,7 @@ __check_pd_5digits_cont1:
     
 check_pd_6digits:
     ; <todo>
+    nop
 
 ; reference
 ; 

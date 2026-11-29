@@ -1,0 +1,15 @@
+; Empty routines (including an empty `_init`) are skipped and must not shift other groups.
+; `_start` must get group 1 and `other` group 2.
+_init:
+
+empty_before:
+
+_start:
+    spawn other
+
+empty_between:
+
+other:
+    nop |
+
+empty_after:

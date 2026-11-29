@@ -319,7 +319,7 @@ These instructions check collisions between two hitboxes. They primarily use the
 Arguments: `INSTCOLL <group> <group> <hitbox> <hitbox>`
 Spawns the first group if the hitboxes are colliding at the instant that this instruction runs; spawns the second group if that is not the case. This instruction compiles to an instant collision trigger.
 
-Both groups are required. A group cannot be `0` (`0` is a number, not a group, and `g0` is not a valid group ID), so if one of the outcomes should do nothing, point it at an empty routine.
+Both groups are required. A group cannot be `0` (`0` is a number, not a group, and `g0` is not a valid group ID), so if one of the outcomes should do nothing, point it at a routine that only contains `nop` (a routine with no instructions can't be referenced, see E0047).
 
 Unlike compare instructions, this instruction *does not* use intermediate spawn triggers to ensure spawn order. Consider spawning an intermediate routine for each routine to make them spawn-ordered or stoppable/killable. 
 
@@ -890,7 +890,7 @@ Each routine name may only be declared once per file (error E0028).
 > [!NOTE]
 > Choose routine names that cannot be mistaken for another value. A routine named like an item, group or collision block literal (e.g. `c5`, `g12`, `t1`, `b3`) or a number (e.g. `inf`) will be parsed as that value instead of the routine when it is referenced.
 
-Routines that contain no instructions are skipped and do not use a group.
+Routines that contain no instructions are skipped and do not use a group. Since they have no group, they can't be referenced: spawning, branching to or remapping an empty routine is an error (E0047). To make a routine that does nothing, give it a single `nop`.
 ### 3.2.2. Special routines 
 Special routines are hard-coded to the compiler, and have special behaviour. They are *not* automatically generated. 
 #### 3.2.2.1. `_start` routine

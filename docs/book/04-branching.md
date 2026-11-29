@@ -207,7 +207,7 @@ nothing:
 ```
 
 > [!WARNING]
-> Give a "do nothing" routine a `nop`. A routine without instructions doesn't get a group, and in TASM v0.3.2 a reference to an empty routine ends up pointing at the routine *below* it.
+> Give a "do nothing" routine a `nop`. A routine without instructions doesn't get a group, so referring to it is an error (E0047). (Before this was an error, such a reference ended up pointing at the routine *below* it.)
 
 ## 4.8. Randomness
 `srand r, chance` spawns `r` with the given chance, in percent. `frand r1, r2, chance` spawns `r1` with that chance and `r2` otherwise:

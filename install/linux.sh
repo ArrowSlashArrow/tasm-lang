@@ -35,24 +35,10 @@ requires_stdlib() {
 install() {
     local version="$1"
 
-    # check for existing install
-    if [ -d "$TASMDIR" ]; then
-        echo -e "\033[33mDetected an already installed version of tasm\033[0m"
-
-        # try to print installed version (silently fail if broken)
-        "$TASMDIR/tasmc" --version 2>/dev/null || true
-
-        read -rp "> Confirm removing this version to install $APPNAME $version (y/n): " confirm
-        if [ "$confirm" != "y" ]; then
-            return
-        fi
-
-        remove
-    fi
-
+    # validate everything before touching the existing installation
     if [ -z "$version" ]; then
-        echo "Specify a version: ./install.sh install <version>"
-        return
+        echo "Specify a version: ./linux.sh install <version>"
+        return 1
     fi
 
     echo "$INSTALLPROMPT"
@@ -62,41 +48,79 @@ install() {
         1) triple="x86_64-unknown-linux-musl" ;;
         *)
             echo "Invalid option. Aborting..."
-            return
+            return 1
             ;;
     esac
 
+    # download and unpack into a temporary directory first
     local url="https://github.com/ArrowSlashArrow/tasm-lang/releases/download/$version/tasm-$version-$triple.tar.gz"
     local outdir="/tmp/tasm-$version"
     local outfile="/tmp/tasm-$version.tar.gz"
 
     echo "Downloading $url..."
     if ! curl -fsSL "$url" -o "$outfile"; then
-        echo "Unable to download file."
-        return
+        echo -e "\033[31mUnable to download $url. Check that the version exists. Nothing was changed.\033[0m"
+        rm -f "$outfile"
+        return 1
     fi
 
     # remove stale temp dir
     rm -rf "$outdir"
-
     mkdir -p "$outdir"
-    tar -xzf "$outfile" -C "$outdir"
+    if ! tar -xzf "$outfile" -C "$outdir"; then
+        echo -e "\033[31mUnable to extract the downloaded archive. Nothing was changed.\033[0m"
+        rm -rf "$outdir" "$outfile"
+        return 1
+    fi
 
     local needs_stdlib=false
     if requires_stdlib "$version"; then
         needs_stdlib=true
     fi
 
-    # verify stdlib made it into the downloaded archive (v0.3.2 and older don't ship it)
-    if $needs_stdlib && [ ! -d "$outdir/stdlib" ]; then
-        echo -e "\033[31mError: stdlib/ not found in downloaded archive. Installation aborted.\033[0m"
+    # verify the archive before replacing anything (v0.3.2 and older don't ship the stdlib)
+    if [ ! -f "$outdir/tasmc" ]; then
+        echo -e "\033[31mError: tasmc not found in downloaded archive. Nothing was changed.\033[0m"
         rm -rf "$outdir" "$outfile"
-        return
+        return 1
+    fi
+    if $needs_stdlib && [ ! -d "$outdir/stdlib" ]; then
+        echo -e "\033[31mError: stdlib/ not found in downloaded archive. Nothing was changed.\033[0m"
+        rm -rf "$outdir" "$outfile"
+        return 1
     fi
 
-    mkdir -p "$TASMDIR"
-    cp -r "$outdir"/. "$TASMDIR/"
-    chmod +x "$TASMDIR/tasmc"
+    # only now deal with an existing installation
+    if [ -d "$TASMDIR" ]; then
+        echo -e "\033[33mDetected an already installed version of tasm\033[0m"
+
+        # try to print installed version (silently fail if broken)
+        "$TASMDIR/tasmc" --version 2>/dev/null || true
+
+        read -rp "> Confirm replacing this version with $APPNAME $version (y/n): " confirm
+        if [ "$confirm" != "y" ]; then
+            rm -rf "$outdir" "$outfile"
+            return
+        fi
+    fi
+
+    # swap: move the old installation aside, and put it back if copying the new one fails
+    local backup="$TASMDIR.old"
+    rm -rf "$backup"
+    if [ -d "$TASMDIR" ]; then
+        mv "$TASMDIR" "$backup"
+    fi
+    if ! { mkdir -p "$TASMDIR" && cp -r "$outdir"/. "$TASMDIR/" && chmod +x "$TASMDIR/tasmc"; }; then
+        echo -e "\033[31mError: unable to copy files to $TASMDIR.\033[0m"
+        rm -rf "$TASMDIR"
+        if [ -d "$backup" ]; then
+            mv "$backup" "$TASMDIR"
+            echo "The previous installation was restored."
+        fi
+        rm -rf "$outdir" "$outfile"
+        return 1
+    fi
+    rm -rf "$backup" "$outdir" "$outfile"
 
     # language server for editor support (only bundled in newer releases)
     if [ -f "$TASMDIR/tasm-lsp" ]; then
@@ -104,12 +128,6 @@ install() {
         echo "Installed language server (tasm-lsp)."
     else
         echo "This release does not include the language server (tasm-lsp)."
-    fi
-
-    # verify stdlib was actually installed
-    if $needs_stdlib && [ ! -d "$TASMDIR/stdlib" ]; then
-        echo -e "\033[31mError: stdlib/ failed to install to $TASMDIR. Installation may be broken.\033[0m"
-        return
     fi
 
     # add to PATH in shell config if not already present
@@ -126,8 +144,6 @@ install() {
     else
         echo "PATH entry already exists in $shell_rc, skipping."
     fi
-
-    rm -rf "$outdir" "$outfile"
 
     echo "$APPNAME $version [$triple] has been installed."
     echo "Restart your shell or run source ~/.bashrc for PATH changes to take effect."

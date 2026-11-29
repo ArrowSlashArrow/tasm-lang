@@ -1,0 +1,8 @@
+; Referencing an empty routine is an error (E0047), instead of spawning the routine below it.
+_start:
+    spawn nothing
+
+nothing:
+
+other:
+    mov c1, 1

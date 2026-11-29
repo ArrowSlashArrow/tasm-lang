@@ -163,6 +163,9 @@ tasm_test!("bad_routine_ident", false);
 tasm_test!("bad_token", false);
 tasm_test!("circular_import", false);
 tasm_test!("colliding_alias_and_routine", false);
+tasm_test!("empty_routines", true);
+tasm_test!("empty_routine_reference", false);
+tasm_test!("noarg_flags", false);
 tasm_test!("concurrent", true);
 tasm_test!("correct", true);
 tasm_test!("diamond_dependency", true);
@@ -346,4 +349,20 @@ fn aux_groups_are_unique() {
             "helper group {g} does not contain a spawn trigger"
         );
     }
+}
+
+#[test]
+fn empty_routines_dont_shift_groups() {
+    let (res, _) = crate::parse_main(&crate::Args::test_args(
+        "../tests/empty_routines.tasm".into(),
+        true,
+    ))
+    .unwrap();
+    let groups = res
+        .routines
+        .iter()
+        .filter(|r| r.ident != "_init")
+        .map(|r| (r.ident.as_str(), r.group))
+        .collect::<Vec<_>>();
+    assert_eq!(groups, vec![("_start", 1), ("other", 2)]);
 }

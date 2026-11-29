@@ -42,16 +42,16 @@ So:
 
 **Possibly linked bugs:** Spurious spawns, double execution, and "random" misbehaviour in programs with many branches. It may explain some race-like behaviour noted in comments (e.g. `example_programs/list_search.tasm`, which needs `kill` twice). The routine-group collision was observed in an earlier session: the SE spawn trigger was given the same group as routine `a`. -->
 
-### 1.2 🔴 An empty `_init` routine gives the next routine group 0 (verified)
+<!-- ### 1.2 🔴 An empty `_init` routine gives the next routine group 0 (verified)
 **File:** `rtasm/src/lexer.rs:597-615`
 
 **Problem:** `index_routines` decrements `curr_group` once because the routine is `_init`, and again because it is empty. With `_init:` followed by a blank line and `_start:`, `_start` gets group **0** and the compiler prints `Using groups 1 - 0`. `post_link_processing` then dedups routines by group (`linker.rs:661-662`), so a group-0 routine can silently replace another one.
 
 **Potential fixes:** Restructure the "commit previous routine" logic so that each routine is decided once (init → no group; empty → no group; else → next group). Don't do it with paired decrements. Assert `group >= 1` for non-init routines.
 
-**Possibly linked bugs:** 2.2, 5.6.
+**Possibly linked bugs:** 2.2, 5.6. -->
 
-### 1.3 🔴 Spawning an empty routine spawns the *next* routine (verified)
+<!-- ### 1.3 🔴 Spawning an empty routine spawns the *next* routine (verified)
 **File:** `rtasm/src/lexer.rs:604-615`
 
 **Problem:** An empty routine's name is inserted into `routine_group_map` *before* its group is given back to the counter. The next routine then reuses that group. So for `empty:` (no body) followed by `b: ...`, `SPAWN empty` compiles to `SPAWN g<b>`. The docs say empty routines are skipped, and the book recommends empty routines as "do nothing" branch targets, so this is actively dangerous.
@@ -61,7 +61,7 @@ So:
 - or give them a group and place nothing (a cheap, valid "do nothing" target).
 - `stdlib/mem_8bit.tasm::mem_end` relies on a placeholder routine. Check that it still works after the fix (it currently contains `nop`, which avoids the bug).
 
-**Possibly linked bugs:** Any `IFE x, nothing, ...` pattern where `nothing:` is empty.
+**Possibly linked bugs:** Any `IFE x, nothing, ...` pattern where `nothing:` is empty. -->
 
 <!-- ### 1.4 🟠 Group limit is checked before, not after, auxiliary groups
 **File:** `rtasm/src/core/mod.rs:93-102`
@@ -111,14 +111,14 @@ So:
 
 **Potential fixes:** Use `remaining.chars().next()` and `char_indices`, or only compute the hex path when `remaining.starts_with('x')`. -->
 
-### 2.3 🔴 Instructions with no arguments can't take flags (verified)
+<!-- ### 2.3 🔴 Instructions with no arguments can't take flags (verified)
 **File:** `rtasm/src/lexer.rs:378, 471-480`
 
 **Problem:** For `RPERSALL | ordered:false`, the left side is `"RPERSALL "` with a trailing space. `args_string.trim().find(" ")` finds nothing, and the untrimmed string is uppercased into `"RPERSALL "`. That fails with `E0025 Unrecognized instruction RPERSALL ` (note the trailing space). This affects `NOP`, `BREAKPOINT`, `RPERSALL` and `UNPERSALL`.
 
 **Potential fixes:** Trim `args_string` once at the start and use the trimmed value everywhere (including the slicing at line 392, which currently indexes the untrimmed string with a position from the trimmed one).
 
-**Possibly linked bugs:** The slicing mismatch in `args_string[..pos]` vs `args_string.trim().find(" ")` would also break if `args_string` ever had leading whitespace.
+**Possibly linked bugs:** The slicing mismatch in `args_string[..pos]` vs `args_string.trim().find(" ")` would also break if `args_string` ever had leading whitespace. -->
 
 ### 2.4 🟠 Unterminated dict flags are silently dropped (verified)
 **File:** `rtasm/src/lexer.rs:717-783`
@@ -374,12 +374,12 @@ So:
 
 ## 5. Compiler: linker and modules
 
-### 5.1 🔴 Absolute file paths are written into the level
+<!-- ### 5.1 🔴 Absolute file paths are written into the level
 **Files:** `rtasm/src/linker.rs:329-337`, `rtasm/src/core/mod.rs:109-118`
 
 **Problem:** Imported routines are renamed to `<canonical path>::<ident>`. That name is used for the routine label text in the level, e.g. `2: \\?\C:\Users\<name>\...\math.tasm::modulo`. This leaks the author's username and directory layout into shared levels, and makes labels very long.
 
-**Potential fixes:** Keep the mangled name for internal uniqueness, but display `module::ident` (stem plus identifier) in labels and messages.
+**Potential fixes:** Keep the mangled name for internal uniqueness, but display `module::ident` (stem plus identifier) in labels and messages. -->
 
 ### 5.2 🟠 Linking is not lazy for references inside unused routines
 **File:** `rtasm/src/linker.rs:165-171`
@@ -788,12 +788,12 @@ The book links to `../index.md` anchors that only exist in `updated_docs_v1.md`.
 
 ## 12. Install scripts, CI and tooling
 
-### 12.1 🔴 Installers remove the existing install before validating input or downloading
+<!-- ### 12.1 🔴 Installers remove the existing install before validating input or downloading
 **Files:** `install/windows.ps1:51-60, 56-107`, `install/linux.sh:50-60, 80-96`
 
 **Problem:** The "replace existing install?" step runs before the version argument is checked. Running `install` with no version deletes TASM and then prints "Specify a version". A failed download or bad archive also leaves no installation.
 
-**Potential fixes:** Validate arguments, then download and extract to a temp directory, then swap.
+**Potential fixes:** Validate arguments, then download and extract to a temp directory, then swap. -->
 
 ### 12.2 🟠 Installer UX and robustness
 **Files:** `install/windows.ps1`, `install/linux.sh`

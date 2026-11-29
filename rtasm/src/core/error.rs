@@ -204,6 +204,11 @@ An alias and a routine in the same file must not share a name. The routine takes
 precedence: the alias is not defined, and the name keeps referring to the routine.
 Rename either the alias or the routine. Names in different modules do not collide,
 since external symbols are always written as `module::name`.",
+    "E0047: Routine has no instructions.
+
+A routine that has no instructions is skipped: it gets no group and places no objects,
+so it can't be spawned, branched to or remapped. To use a routine as a target that does
+nothing, give it a single `nop`.",
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -241,6 +246,7 @@ pub enum TasmErrorType {
     InitRoutineSpawnError,
     MultipleAliasDefinitions,
     AliasRoutineCollision,
+    EmptyRoutineReference,
     MultipleRoutineDefinitions,
     NonInitAliasDefinition,
     NonInitImport,

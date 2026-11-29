@@ -1,0 +1,3 @@
+; NOP reads no flags: this must fail with E0018, not E0025 (unrecognized `NOP `).
+_start:
+    nop | ordered:false
