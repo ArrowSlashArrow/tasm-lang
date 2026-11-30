@@ -467,6 +467,8 @@ pub struct RoutineData {
 pub struct Tasm {
     pub routines: Vec<Routine>,
     pub errors: Vec<TasmError>,
+    /// problems that don't stop compilation (see `print_warnings`)
+    pub warnings: Vec<TasmError>,
     /// (line_idx, routine_ident, group_id, lines as (line_idx, line_content))
     pub routine_data: Vec<RoutineData>,
     pub routine_group_map: HashMap<String, i16>, // routine ident => group id

@@ -1,7 +1,7 @@
 ; useful numbers
 ;
 ; The aliases below are for use as modifiers, e.g. `mul t2, consts::PI`. GD keeps only 3 decimals of
-; a modifier (and changes some large ones, see docs section 3.1.2.1.1), so `consts::PI` acts as 3.141
+; a modifier, caps it at +-1e9 and changes some large ones (see docs section 3.1.2.1.1), so `consts::PI` acts as 3.141
 ; there. For the precise value, spawn the matching load_const_* routine (0-tickable), which writes the
 ; constant into t1 as precisely as a timer can hold it.
 
@@ -12,8 +12,8 @@ _init:
     alias MIN_SAFE_INT,     -1000000        ; every integer down to this survives as a modifier for all 6 digits
     alias MAX_INT_MODIFIER, 16777216        ; every integer up to this survives as a modifier (docs section 3.1.2.1.1)
     alias MIN_INT_MODIFIER, -16777216       ; every integer down to this survives as a modifier 
-    alias INT_LIMIT,        2147483647      ; largest counter value. Too long for a modifier (GD saves it as 2147480064)
-    alias NEG_INT_LIMIT,    -2147483648     ; smallest counter value. Too long for a modifier (GD saves it as -2147480064)
+    alias INT_LIMIT,        2147483647      ; largest counter value. Not usable as a modifier: GD caps modifiers at 1e9
+    alias NEG_INT_LIMIT,    -2147483648     ; smallest counter value. Not usable as a modifier: GD caps modifiers at -1e9
     alias MAX_TIMER_VALUE,  9999999.0       ; largest value a timer will accept from an item edit trigger. Too long for a
                                             ; modifier: GD saves it as 10000000
 

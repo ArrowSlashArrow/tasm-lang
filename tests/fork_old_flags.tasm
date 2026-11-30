@@ -1,0 +1,9 @@
+; Fork compares take tordered/fordered, not ordered.
+_start:
+    fe a, b, c1, 5      | ordered:false
+
+a:
+    nop
+
+b:
+    nop

@@ -63,6 +63,8 @@ _start:
 ; c3030-c3046: 2^0 .. 2^16, c3028: 0, c3100 and up: scratch and the helpers' arguments
 ; Each K is loaded in parts: GD saves numbers in instructions with 6 significant digits and keeps
 ; 3 decimals by computing round(x * 1000) / 1000 in 32-bit floats, and every part survives both.
+; GD also caps those numbers at +-1e9, so a K larger than that is loaded as its signed high 16 bits
+; times 65536 plus its low 16 bits.
 ; @0tick, but the rounds run afterwards, one per tick (64 ticks)
 sha256:
     mov c3030, 1
@@ -133,38 +135,49 @@ sha256:
     mov c1211, 55723
     mov c1200, 23520                                ; h = 0x5be0cd19
     mov c1210, 52505
-    mov c1400, 1116349952                           ; K[0] = 0x428a2f98 (in parts, see the top)
-    add c1400, 2456
-    mov c1401, 1899449984                           ; K[1] = 0x71374491
-    add c1401, -2543
-    mov c1402, -1245639936                          ; K[2] = 0xb5c0fbcf
-    add c1402, -3889
+    mov c1400, 17034                                ; K[0] = 0x428a2f98 (high 16 bits signed, then low 16 bits)
+    mul c1400, 65536
+    add c1400, 12184
+    mov c1401, 28983                                ; K[1] = 0x71374491 (high 16 bits signed, then low 16 bits)
+    mul c1401, 65536
+    add c1401, 17553
+    mov c1402, -19008                               ; K[2] = 0xb5c0fbcf (high 16 bits signed, then low 16 bits)
+    mul c1402, 65536
+    add c1402, 64463
     mov c1403, -373958016                           ; K[3] = 0xe9b5dba5
     add c1403, 293
     mov c1404, 961987008                            ; K[4] = 0x3956c25b
     add c1404, 155
-    mov c1405, 1508969984                           ; K[5] = 0x59f111f1
-    add c1405, 1009
-    mov c1406, -1841330048                          ; K[6] = 0x923f82a4
-    add c1406, -1500
-    mov c1407, -1424199936                          ; K[7] = 0xab1c5ed5
-    add c1407, -4139
+    mov c1405, 23025                                ; K[5] = 0x59f111f1 (high 16 bits signed, then low 16 bits)
+    mul c1405, 65536
+    add c1405, 4593
+    mov c1406, -28097                               ; K[6] = 0x923f82a4 (high 16 bits signed, then low 16 bits)
+    mul c1406, 65536
+    add c1406, 33444
+    mov c1407, -21732                               ; K[7] = 0xab1c5ed5 (high 16 bits signed, then low 16 bits)
+    mul c1407, 65536
+    add c1407, 24277
     mov c1408, -670585984                           ; K[8] = 0xd807aa98
     add c1408, -232
     mov c1409, 310598016                            ; K[9] = 0x12835b01
     add c1409, 385
     mov c1410, 607225024                            ; K[10] = 0x243185be
     add c1410, 254
-    mov c1411, 1426880000                           ; K[11] = 0x550c7dc3
-    add c1411, 1987
-    mov c1412, 1925080064                           ; K[12] = 0x72be5d74
-    add c1412, -1676
-    mov c1413, -2132889984                          ; K[13] = 0x80deb1fe
-    add c1413, 894
-    mov c1414, -1680080000                          ; K[14] = 0x9bdc06a7
-    add c1414, 807
-    mov c1415, -1046739968                          ; K[15] = 0xc19bf174
-    add c1415, -4748
+    mov c1411, 21772                                ; K[11] = 0x550c7dc3 (high 16 bits signed, then low 16 bits)
+    mul c1411, 65536
+    add c1411, 32195
+    mov c1412, 29374                                ; K[12] = 0x72be5d74 (high 16 bits signed, then low 16 bits)
+    mul c1412, 65536
+    add c1412, 23924
+    mov c1413, -32546                               ; K[13] = 0x80deb1fe (high 16 bits signed, then low 16 bits)
+    mul c1413, 65536
+    add c1413, 45566
+    mov c1414, -25636                               ; K[14] = 0x9bdc06a7 (high 16 bits signed, then low 16 bits)
+    mul c1414, 65536
+    add c1414, 1703
+    mov c1415, -15973                               ; K[15] = 0xc19bf174 (high 16 bits signed, then low 16 bits)
+    mul c1415, 65536
+    add c1415, 61812
     mov c1416, -459576992                           ; K[16] = 0xe49b69c1
     add c1416, 97
     mov c1417, -272743008                           ; K[17] = 0xefbe4786
@@ -175,20 +188,27 @@ sha256:
     add c1419, -372
     mov c1420, 770256000                            ; K[20] = 0x2de92c6f
     add c1420, -17
-    mov c1421, 1249149952                           ; K[21] = 0x4a7484aa
-    add c1421, 170
-    mov c1422, 1555079936                           ; K[22] = 0x5cb0a9dc
-    add c1422, 1756
-    mov c1423, 1996070016                           ; K[23] = 0x76f988da
-    add c1423, -5030
-    mov c1424, -1740749952                          ; K[24] = 0x983e5152
-    add c1424, 3538
-    mov c1425, -1473129984                          ; K[25] = 0xa831c66d
-    add c1425, -2963
-    mov c1426, -1341970048                          ; K[26] = 0xb00327c8
-    add c1426, -440
-    mov c1427, -1084649984                          ; K[27] = 0xbf597fc7
-    add c1427, -3641
+    mov c1421, 19060                                ; K[21] = 0x4a7484aa (high 16 bits signed, then low 16 bits)
+    mul c1421, 65536
+    add c1421, 33962
+    mov c1422, 23728                                ; K[22] = 0x5cb0a9dc (high 16 bits signed, then low 16 bits)
+    mul c1422, 65536
+    add c1422, 43484
+    mov c1423, 30457                                ; K[23] = 0x76f988da (high 16 bits signed, then low 16 bits)
+    mul c1423, 65536
+    add c1423, 35034
+    mov c1424, -26562                               ; K[24] = 0x983e5152 (high 16 bits signed, then low 16 bits)
+    mul c1424, 65536
+    add c1424, 20818
+    mov c1425, -22479                               ; K[25] = 0xa831c66d (high 16 bits signed, then low 16 bits)
+    mul c1425, 65536
+    add c1425, 50797
+    mov c1426, -20477                               ; K[26] = 0xb00327c8 (high 16 bits signed, then low 16 bits)
+    mul c1426, 65536
+    add c1426, 10184
+    mov c1427, -16551                               ; K[27] = 0xbf597fc7 (high 16 bits signed, then low 16 bits)
+    mul c1427, 65536
+    add c1427, 32711
     mov c1428, -958395008                           ; K[28] = 0xc6e00bf3
     add c1428, -397
     mov c1429, -710438976                           ; K[29] = 0xd5a79147
@@ -201,24 +221,33 @@ sha256:
     add c1432, 197
     mov c1433, 773529984                            ; K[33] = 0x2e1b2138
     add c1433, -72
-    mov c1434, 1294759936                           ; K[34] = 0x4d2c6dfc
-    add c1434, -2564
-    mov c1435, 1396179968                           ; K[35] = 0x53380d13
-    add c1435, 2323
-    mov c1436, 1695180032                           ; K[36] = 0x650a7354
-    add c1436, 3668
-    mov c1437, 1986659968                           ; K[37] = 0x766a0abb
-    add c1437, 1083
-    mov c1438, -2117939968                          ; K[38] = 0x81c2c92e
-    add c1438, -978
-    mov c1439, -1838009984                          ; K[39] = 0x92722c85
-    add c1439, -1275
-    mov c1440, -1564480000                          ; K[40] = 0xa2bfe8a1
-    add c1440, -1375
-    mov c1441, -1474659968                          ; K[41] = 0xa81a664b
-    add c1441, -4917
-    mov c1442, -1035240000                          ; K[42] = 0xc24b8b70
-    add c1442, 3504
+    mov c1434, 19756                                ; K[34] = 0x4d2c6dfc (high 16 bits signed, then low 16 bits)
+    mul c1434, 65536
+    add c1434, 28156
+    mov c1435, 21304                                ; K[35] = 0x53380d13 (high 16 bits signed, then low 16 bits)
+    mul c1435, 65536
+    add c1435, 3347
+    mov c1436, 25866                                ; K[36] = 0x650a7354 (high 16 bits signed, then low 16 bits)
+    mul c1436, 65536
+    add c1436, 29524
+    mov c1437, 30314                                ; K[37] = 0x766a0abb (high 16 bits signed, then low 16 bits)
+    mul c1437, 65536
+    add c1437, 2747
+    mov c1438, -32318                               ; K[38] = 0x81c2c92e (high 16 bits signed, then low 16 bits)
+    mul c1438, 65536
+    add c1438, 51502
+    mov c1439, -28046                               ; K[39] = 0x92722c85 (high 16 bits signed, then low 16 bits)
+    mul c1439, 65536
+    add c1439, 11397
+    mov c1440, -23873                               ; K[40] = 0xa2bfe8a1 (high 16 bits signed, then low 16 bits)
+    mul c1440, 65536
+    add c1440, 59553
+    mov c1441, -22502                               ; K[41] = 0xa81a664b (high 16 bits signed, then low 16 bits)
+    mul c1441, 65536
+    add c1441, 26187
+    mov c1442, -15797                               ; K[42] = 0xc24b8b70 (high 16 bits signed, then low 16 bits)
+    mul c1442, 65536
+    add c1442, 35696
     mov c1443, -949203008                           ; K[43] = 0xc76c51a3
     add c1443, 483
     mov c1444, -778900992                           ; K[44] = 0xd192e819
@@ -239,26 +268,36 @@ sha256:
     add c1451, -139
     mov c1452, 958140032                            ; K[52] = 0x391c0cb3
     add c1452, -461
-    mov c1453, 1322819968                           ; K[53] = 0x4ed8aa4a
-    add c1453, 2250
-    mov c1454, 1536999936                           ; K[54] = 0x5b9cca4f
-    add c1454, 2127
-    mov c1455, 1747869952                           ; K[55] = 0x682e6ff3
-    add c1455, 3827
-    mov c1456, 1955559936                           ; K[56] = 0x748f82ee
-    add c1456, 2286
-    mov c1457, 2024099968                           ; K[57] = 0x78a5636f
-    add c1457, 4847
-    mov c1458, -2067239936                          ; K[58] = 0x84c87814
-    add c1458, 3092
-    mov c1459, -1933110016                          ; K[59] = 0x8cc70208
-    add c1459, -4856
-    mov c1460, -1866530048                          ; K[60] = 0x90befffa
-    add c1460, -774
-    mov c1461, -1538230016                          ; K[61] = 0xa4506ceb
-    add c1461, -3093
-    mov c1462, -1090940032                          ; K[62] = 0xbef9a3f7
-    add c1462, 4215
+    mov c1453, 20184                                ; K[53] = 0x4ed8aa4a (high 16 bits signed, then low 16 bits)
+    mul c1453, 65536
+    add c1453, 43594
+    mov c1454, 23452                                ; K[54] = 0x5b9cca4f (high 16 bits signed, then low 16 bits)
+    mul c1454, 65536
+    add c1454, 51791
+    mov c1455, 26670                                ; K[55] = 0x682e6ff3 (high 16 bits signed, then low 16 bits)
+    mul c1455, 65536
+    add c1455, 28659
+    mov c1456, 29839                                ; K[56] = 0x748f82ee (high 16 bits signed, then low 16 bits)
+    mul c1456, 65536
+    add c1456, 33518
+    mov c1457, 30885                                ; K[57] = 0x78a5636f (high 16 bits signed, then low 16 bits)
+    mul c1457, 65536
+    add c1457, 25455
+    mov c1458, -31544                               ; K[58] = 0x84c87814 (high 16 bits signed, then low 16 bits)
+    mul c1458, 65536
+    add c1458, 30740
+    mov c1459, -29497                               ; K[59] = 0x8cc70208 (high 16 bits signed, then low 16 bits)
+    mul c1459, 65536
+    add c1459, 520
+    mov c1460, -28482                               ; K[60] = 0x90befffa (high 16 bits signed, then low 16 bits)
+    mul c1460, 65536
+    add c1460, 65530
+    mov c1461, -23472                               ; K[61] = 0xa4506ceb (high 16 bits signed, then low 16 bits)
+    mul c1461, 65536
+    add c1461, 27883
+    mov c1462, -16647                               ; K[62] = 0xbef9a3f7 (high 16 bits signed, then low 16 bits)
+    mul c1462, 65536
+    add c1462, 41975
     mov c1463, -965641984                           ; K[63] = 0xc67178f2
     add c1463, -14
     spawn sha256_round      | ordered:false         ; the next tick
@@ -318,7 +357,7 @@ sha256_round:
     spawn shift8            | ordered:false delay:0 remap: { c3140 = c1448, c3141 = c1449, c3142 = c1450, c3143 = c1451, c3144 = c1452, c3145 = c1453, c3146 = c1454, c3147 = c1455, c3148 = c1456 }
     spawn shift8            | ordered:false delay:0 remap: { c3140 = c1456, c3141 = c1457, c3142 = c1458, c3143 = c1459, c3144 = c1460, c3145 = c1461, c3146 = c1462, c3147 = c1463, c3148 = c1464 }
     add c3029, 1
-    fl sha256_round, sha256_finish, c3029, 64 | ordered:false   ; loop :(
+    fl sha256_round, sha256_finish, c3029, 64 | tordered:false fordered:false   ; loop :(
 
 ; hash = initial hash values + a..h
 ; @0tick

@@ -297,6 +297,18 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
         "rmode" => FlagValueType::RoundSign,
         "lnoremap" => FlagValueType::Bool,
         "rnoremap" => FlagValueType::Bool,
+        // fork compares: t = branch for a true comparison, f = for a false one
+        "tordered" => FlagValueType::Bool,
+        "fordered" => FlagValueType::Bool,
+        "tnoremap" => FlagValueType::Bool,
+        "fnoremap" => FlagValueType::Bool,
+        "tdelay" => FlagValueType::Float,
+        "fdelay" => FlagValueType::Float,
+        // FRAND: l = first routine, r = second routine
+        "lordered" => FlagValueType::Bool,
+        "rordered" => FlagValueType::Bool,
+        "ldelay" => FlagValueType::Float,
+        "rdelay" => FlagValueType::Float,
         "tpaused" => FlagValueType::Bool,
         "tmod" => FlagValueType::Float,
         "tstop" => FlagValueType::Bool,

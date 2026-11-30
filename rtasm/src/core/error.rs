@@ -209,6 +209,14 @@ since external symbols are always written as `module::name`.",
 A routine that has no instructions is skipped: it gets no group and places no objects,
 so it can't be spawned, branched to or remapped. To use a routine as a target that does
 nothing, give it a single `nop`.",
+    "E0048 (warning): Modifier is larger than 1e9.
+
+Since GD 2.2091, the modifier of every Item Edit and Item Compare trigger is capped at
+-1,000,000,000 to 1,000,000,000 when the level is loaded. This affects number operands
+(`mov c1, 5000000000`, `div t1, 4294967296`), the `itemmod` flag, the number operand of
+compares and their `lmod`/`rmod` flags. The program still compiles, but GD uses +-1e9
+instead of the value written. Split the operation into several steps, for example divide
+by 65536 twice instead of by 4294967296 once.",
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -247,6 +255,7 @@ pub enum TasmErrorType {
     MultipleAliasDefinitions,
     AliasRoutineCollision,
     EmptyRoutineReference,
+    ModifierExceedsLimit,
     MultipleRoutineDefinitions,
     NonInitAliasDefinition,
     NonInitImport,

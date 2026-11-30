@@ -41,9 +41,11 @@ less_eq:
 ; @0tick
 and:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul c3, __a, __b
 
 ; Returns `c1` OR `c2` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
@@ -53,9 +55,11 @@ and:
 ; @0tick
 or:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add c3, __a, __b
     mul __t, __a, __b
     sub c3, __t                             ; a + b - ab
@@ -66,7 +70,8 @@ or:
 ; @0tick
 not:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov c3, __a                 | itemmod:-1                ; c3 = 1 - __a
     add c3, 1
 
@@ -77,9 +82,11 @@ not:
 ; @0tick
 nand:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul c3, __a, __b
     mul c3, -1
     add c3, 1
@@ -91,9 +98,11 @@ nand:
 ; @0tick
 nor:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add c3, __a, __b
     mul __t, __a, __b
     sub c3, __t                             ; a + b - ab
@@ -107,9 +116,11 @@ nor:
 ; @0tick
 xor:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     sub c3, __a, __b            | resmode:+                 ; |a - b|
 
 ; Returns NOT (`c1` XOR `c2`) as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
@@ -119,9 +130,11 @@ xor:
 ; @0tick
 xnor:
     mov __a, 0                              ; __a = c1 != 0
-    add __a, c1                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __b, 0                              ; __b = c2 != 0
-    add __b, c2                 | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     sub c3, __a, __b            | resmode:+                 ; |a - b|
     mul c3, -1
     add c3, 1

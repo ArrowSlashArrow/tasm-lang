@@ -116,18 +116,21 @@ fast_shift_left:
     mov __shift_a, c1           | resmode:+
     div __shift_sign, c1, __shift_a         ; sign of c1 (0 for 0)
     mov __shift_n, 0                        ; c2 > 0
-    add __shift_n, c2           | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_n, c2           | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_n, __shift_n    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __shift_n, c2                       ; n = max(c2, 0)
     mov __t, __shift_n
     sub __t, 30
     mov __shift_zero, 0                     ; n > 30: every bit is shifted out
-    add __shift_zero, __t       | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_zero, __t       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_zero, __shift_zero| itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __t, __shift_zero
     sub __shift_n, __t                      ; n = min(n, 30)
     ; drop the bits that would pass bit 30: keep |c1| mod 2^(31 - n). For n = 0, 2^31 doesn't
     ; fit in a counter, so 2^30 is used and the unshifted value is chosen at the end instead
     mov __shift_k, 0                        ; __shift_k = __shift_n != 0
-    add __shift_k, __shift_n    | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_k, __shift_n    | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_k, __shift_k    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __shift_k, __shift_k    | itemmod:-1                ; __shift_k = 1 - __shift_k
     add __shift_k, 1
     mov __shift_m, __shift_n    | itemmod:-1
@@ -219,12 +222,14 @@ fast_shift_right:
     mov __shift_a, c1           | resmode:+
     div __shift_sign, c1, __shift_a         ; sign of c1 (0 for 0)
     mov __shift_n, 0                        ; c2 > 0
-    add __shift_n, c2           | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_n, c2           | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_n, __shift_n    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __shift_n, c2                       ; n = max(c2, 0)
     mov __t, __shift_n
     sub __t, 30
     mov __shift_zero, 0                     ; n > 30: every bit is shifted out
-    add __shift_zero, __t       | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_zero, __t       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_zero, __shift_zero| itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __t, __shift_zero
     sub __shift_n, __t                      ; n = min(n, 30)
     mov __shift_m, __shift_n
@@ -274,16 +279,19 @@ fast_shift_right:
 ; @0tick
 raw_shift_left:
     mov __shift_n, 0                        ; c2 > 0
-    add __shift_n, c2           | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_n, c2           | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_n, __shift_n    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __shift_n, c2                       ; n = max(c2, 0)
     mov __t, __shift_n
     sub __t, 31
     mov __shift_zero, 0                     ; n > 31: every bit is shifted out
-    add __shift_zero, __t       | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_zero, __t       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_zero, __shift_zero| itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __t, __shift_zero
     sub __shift_n, __t                      ; n = min(n, 31)
     mov __shift_k, 0                        ; __shift_k = __shift_n != 0
-    add __shift_k, __shift_n    | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_k, __shift_n    | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_k, __shift_k    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __shift_k, __shift_k    | itemmod:-1                ; __shift_k = 1 - __shift_k
     add __shift_k, 1
     ; with k = 31 - n: the low k bits of c1 end up below the sign bit, bit k becomes the sign bit,
@@ -363,7 +371,10 @@ raw_shift_left:
     add __shift_fac, 1                      ; 2^1 if the bit is set, else 1
     mul __shift_p, __shift_fac
     mul __shift_r, __shift_p    | itemmod:2                 ; (c1 mod 2^k) * 2^n, below 2^31
-    sub __shift_r, __shift_x    | itemmod:2147483648        ; - 2^31 if bit k was set
+    sub __shift_r, __shift_x    | itemmod:536870912         ; - 2^31 if bit k was set, as 4 * 2^29
+    sub __shift_r, __shift_x    | itemmod:536870912         ; (GD caps itemmod at 1e9)
+    sub __shift_r, __shift_x    | itemmod:536870912
+    sub __shift_r, __shift_x    | itemmod:536870912
     mul __cs4, __shift_k, c1                ; n = 0: c1 unchanged
     mul __cs5, __shift_k, __shift_r
     sub __cs5, __shift_r, __cs5
@@ -382,22 +393,26 @@ raw_shift_left:
 ; @0tick
 raw_shift_right:
     mov __shift_n, 0                        ; c2 > 0
-    add __shift_n, c2           | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_n, c2           | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_n, __shift_n    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __shift_n, c2                       ; n = max(c2, 0)
     mov __t, __shift_n
     sub __t, 31
     mov __shift_zero, 0                     ; n > 31: every bit is shifted out
-    add __shift_zero, __t       | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_zero, __t       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_zero, __shift_zero| itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __t, __shift_zero
     sub __shift_n, __t                      ; n = min(n, 31)
     mov __shift_k, 0                        ; __shift_k = __shift_n != 0
-    add __shift_k, __shift_n    | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_k, __shift_n    | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_k, __shift_k    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __shift_k, __shift_k    | itemmod:-1                ; __shift_k = 1 - __shift_k
     add __shift_k, 1
     mov __t, __shift_n
     sub __t, 30
     mov __shift_h, 0                        ; n == 31
-    add __shift_h, __t          | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_h, __t          | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_h, __shift_h    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     sub __shift_m, __shift_n, __shift_h
     mov __shift_p, 1
     mov __shift_bit, __shift_m              ; bit 16 of the exponent
@@ -435,7 +450,8 @@ raw_shift_right:
     fldiv __shift_r, __shift_h              ; and by 2 more for n == 31
     ; as a 32-bit pattern, negative c1 is c1 + 2^32, so the result is floor(c1 / 2^n) + 2^(32 - n)
     mov __shift_neg, 0
-    add __shift_neg, c1         | itemmod:2147483648 divmod:true finmode:floor ; -1 if c1 < 0, else 0
+    add __shift_neg, c1         | itemmod:1000000000 divmod:true finmode:floor ; -1 if c1 < 0, else 0
+    mov __shift_neg, __shift_neg| itemmod:4 divmod:true finmode:floor ; -3 to -1 -> -1, 0 to 2 -> 0 (GD caps itemmod at 1e9)
     mov __shift_m, __shift_n    | itemmod:-1
     add __shift_m, 31
     sub __shift_m, __shift_k                ; 31 - n, or 30 for n = 0 (not used then)
@@ -492,23 +508,27 @@ raw_shift_right:
 ; @0tick
 raw_shift_right_signed:
     mov __shift_n, 0                        ; c2 > 0
-    add __shift_n, c2           | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_n, c2           | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_n, __shift_n    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __shift_n, c2                       ; n = max(c2, 0)
     mov __t, __shift_n
     sub __t, 31
     mov __shift_zero, 0                     ; n > 31: every bit is shifted out
-    add __shift_zero, __t       | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_zero, __t       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_zero, __shift_zero| itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __t, __shift_zero
     sub __shift_n, __t                      ; n = min(n, 31)
     mov __shift_k, 0                        ; __shift_k = __shift_n != 0
-    add __shift_k, __shift_n    | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_k, __shift_n    | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_k, __shift_k    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __shift_k, __shift_k    | itemmod:-1                ; __shift_k = 1 - __shift_k
     add __shift_k, 1
     ; n is at most 31 here, and floor(c1 / 2^31) is already 0 or -1, like any larger shift
     mov __t, __shift_n
     sub __t, 30
     mov __shift_h, 0                        ; n == 31
-    add __shift_h, __t          | itemmod:4294967296 divmod:true finmode:ceil
+    add __shift_h, __t          | itemmod:1000000000 divmod:true finmode:ceil
+    mov __shift_h, __shift_h    | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     sub __shift_m, __shift_n, __shift_h
     mov __shift_p, 1
     mov __shift_bit, __shift_m              ; bit 16 of the exponent
@@ -553,8 +573,10 @@ bitwise_not:
     mov c3, c1                  | resmode:+
     mul c3, -1
     sub c3, 1
-    add c3, 1073741824                      ; + 2^30 twice, so that no step leaves the counter range
-    add c3, 1073741824
+    add c3, 536870912                       ; + 2^31 as 4 * 2^29: GD caps modifiers at 1e9,
+    add c3, 536870912                       ; and no step leaves the counter range
+    add c3, 536870912
+    add c3, 536870912
 
 ; ---- internal routines; don't spawn these directly ----
 
@@ -568,14 +590,20 @@ __and:
     mov __a, __and_a            | resmode:+
     mov __b, __and_b            | resmode:+
     mov __and_y, 0
-    mov __bit_a, __a                        ; bit 30
-    fldiv __bit_a, 1073741824
-    sub __a, __bit_a            | itemmod:1073741824
+    ; bit 30: 2^30 is above the modifier cap of 1e9, so divide by 2^29 and 2, and use 2^29 twice
+    mov __bit_a, __a
+    fldiv __bit_a, 536870912
+    fldiv __bit_a, 2
+    sub __a, __bit_a            | itemmod:536870912
+    sub __a, __bit_a            | itemmod:536870912
     mov __bit_b, __b
-    fldiv __bit_b, 1073741824
-    sub __b, __bit_b            | itemmod:1073741824
+    fldiv __bit_b, 536870912
+    fldiv __bit_b, 2
+    sub __b, __bit_b            | itemmod:536870912
+    sub __b, __bit_b            | itemmod:536870912
     mul __p, __bit_a, __bit_b
-    add __and_y, __p            | itemmod:1073741824
+    add __and_y, __p            | itemmod:536870912
+    add __and_y, __p            | itemmod:536870912
     mov __bit_a, __a                        ; bit 29
     fldiv __bit_a, 536870912
     sub __a, __bit_a            | itemmod:536870912

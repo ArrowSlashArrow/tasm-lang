@@ -51,23 +51,33 @@ macro_rules! register_flag {
     };
 }
 
-register_flag!(FLAG_ITEMMOD itemmod:    "1, or the number argument", "Modifier applied to the operand.");
+register_flag!(FLAG_ITEMMOD itemmod:    "1, or the number argument", "Modifier applied to the operand. GD caps it at ±1e9 (E0048).");
 register_flag!(FLAG_DIVMOD divmod:      "false (true for `DIV`/`FLDIV` with `Item, Item, Number`)","Divide by the modifier instead of multiplying by it.");
 register_flag!(FLAG_OP op:              "the instruction's operation","Operation that combines the operands.");
 register_flag!(FLAG_ITER iter:          "the instruction's operation (`=` for three-operand forms)","Operation that writes the result into the target item.");
 register_flag!(FLAG_RESMODE resmode:    "none (`FLDIV` three-operand forms: floor)","Rounding/sign mode of the combined operands.");
 register_flag!(FLAG_FINMODE finmode:    "none (`FLDIV` two-operand forms: floor)","Rounding/sign mode of the final result.");
-register_flag!(FLAG_LMOD lmod:          "1",        "Modifier applied to the left operand.");
+register_flag!(FLAG_LMOD lmod:          "1",        "Modifier applied to the left operand. GD caps it at ±1e9 (E0048).");
 register_flag!(FLAG_LMODOP lmodop:      "*",        "Operation that applies `lmod` to the left operand.");
 register_flag!(FLAG_LMODE lmode:        "none",     "Rounding/sign mode of the left operand.");
-register_flag!(FLAG_RMOD rmod:          "1, or the number argument", "Modifier applied to the right operand.");
+register_flag!(FLAG_RMOD rmod:          "1, or the number argument", "Modifier applied to the right operand. GD caps it at ±1e9 (E0048).");
 register_flag!(FLAG_RMODOP rmodop:      "*",        "Operation that applies `rmod` to the right operand.");
 register_flag!(FLAG_RMODE rmode:        "none",     "Rounding/sign mode of the right operand.");
 register_flag!(FLAG_ORDERED ordered:    "true",     "Spawn the target group's triggers in order.");
 register_flag!(FLAG_NOREMAP noremap:    "false",    "Reset remaps when spawning the group.");
-register_flag!(FLAG_LNOREMAP lnoremap:  "false",    "Reset remaps when spawning the first (true) group.");
-register_flag!(FLAG_RNOREMAP rnoremap:  "false",    "Reset remaps when spawning the second (false) group.");
+register_flag!(FLAG_LNOREMAP lnoremap:  "false",    "Reset remaps when spawning the first group.");
+register_flag!(FLAG_RNOREMAP rnoremap:  "false",    "Reset remaps when spawning the second group.");
 register_flag!(FLAG_DELAY delay:        "0.0044 (one tick)", "Delay in seconds before the group is spawned.");
+register_flag!(FLAG_TORDERED tordered:  "true",     "Spawn the true routine's triggers in order.");
+register_flag!(FLAG_FORDERED fordered:  "true",     "Spawn the false routine's triggers in order.");
+register_flag!(FLAG_TNOREMAP tnoremap:  "false",    "Reset remaps when spawning the true routine.");
+register_flag!(FLAG_FNOREMAP fnoremap:  "false",    "Reset remaps when spawning the false routine.");
+register_flag!(FLAG_TDELAY tdelay:      "0.0044 (one tick)", "Delay in seconds before the true routine is spawned.");
+register_flag!(FLAG_FDELAY fdelay:      "0.0044 (one tick)", "Delay in seconds before the false routine is spawned.");
+register_flag!(FLAG_LORDERED lordered:  "true",     "Spawn the first routine's triggers in order.");
+register_flag!(FLAG_RORDERED rordered:  "true",     "Spawn the second routine's triggers in order.");
+register_flag!(FLAG_LDELAY ldelay:      "0.0044 (one tick)", "Delay in seconds before the first routine is spawned.");
+register_flag!(FLAG_RDELAY rdelay:      "0.0044 (one tick)", "Delay in seconds before the second routine is spawned.");
 register_flag!(FLAG_REMAP remap:        "{}",       "ID remaps for the spawned group: `{from = to, ...}`.");
 register_flag!(FLAG_TSTOP tstop:        "false",    "Pause the timer when it reaches the stop time.");
 register_flag!(FLAG_TMOD tmod:          "1",        "Timer speed modifier.");
@@ -76,10 +86,10 @@ register_flag!(FLAG_NOVER nover:        "false",    "Don't override the timer's 
 register_flag!(FLAG_EXTRA1 extra1:      "0",        "Extra ID of the event trigger.");
 register_flag!(FLAG_EXTRA2 extra2:      "0",        "Second extra ID of the event trigger.");
 // sx: ord, nor, lmo, lmp, lmd, rmo, rmp, rmd
-// fx: ord, lnr, rnr, lmo, lmp, lmd, rmo, rmp, rmd
+// fx: tor, for, tnr, fnr, tde, fde, lmo, lmp, lmd, rmo, rmp, rmd
 // ix: lmo, lmp, lmd, rmo, rmp, rmd
-// srand: ord, nor
-// frand: ord, lnr, rnr
+// srand: ord, nor, del
+// frand: lor, ror, lnr, rnr, lde, rde
 // spawn: del, nor, ord, rem
 // ioblock : ord
 // event: ex1, ex2
@@ -106,6 +116,16 @@ pub fn get_flag_info(flag: &str) -> &'static FlagInfo {
         "lnoremap" => &FLAG_LNOREMAP,
         "rnoremap" => &FLAG_RNOREMAP,
         "delay" => &FLAG_DELAY,
+        "tordered" => &FLAG_TORDERED,
+        "fordered" => &FLAG_FORDERED,
+        "tnoremap" => &FLAG_TNOREMAP,
+        "fnoremap" => &FLAG_FNOREMAP,
+        "tdelay" => &FLAG_TDELAY,
+        "fdelay" => &FLAG_FDELAY,
+        "lordered" => &FLAG_LORDERED,
+        "rordered" => &FLAG_RORDERED,
+        "ldelay" => &FLAG_LDELAY,
+        "rdelay" => &FLAG_RDELAY,
         "remap" => &FLAG_REMAP,
         "tstop" => &FLAG_TSTOP,
         "tmod" => &FLAG_TMOD,

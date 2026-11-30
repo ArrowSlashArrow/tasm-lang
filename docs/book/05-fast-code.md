@@ -456,7 +456,7 @@ clamp:
 
 
 Solution 3
-`check_factor` becomes the target of an instant branch, and the loop is closed by a fork with `ordered:false`, which keeps the tick between iterations:
+`check_factor` becomes the target of an instant branch, and the loop is closed by a fork with `tordered:false fordered:false`, which keeps the tick between iterations:
 
 ```nasm is_prime_fast.tasm
 ; Checks whether `n` is prime. Assumes n >= 3.
@@ -488,7 +488,7 @@ next_factor:
 check_factor:
     fldiv multiple, n, factor
     mul multiple, factor
-    fe not_prime, next_factor, multiple, n  | ordered:false
+    fe not_prime, next_factor, multiple, n  | tordered:false fordered:false
 
 not_prime:
     mov is_prime, 0

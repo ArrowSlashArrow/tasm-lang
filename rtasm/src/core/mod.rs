@@ -9,7 +9,7 @@ use crate::{
         error::{TasmError, TasmErrorType},
         structs::{HandlerArgs, HandlerData, InstrType, Instruction, Routine, Tasm, TasmValue},
     },
-    instr::{fns::ioblock, get_item_spec},
+    instr::{capped_modifier_warning, capped_modifiers, fns::ioblock, get_item_spec},
 };
 
 extern crate alloc;
@@ -19,6 +19,9 @@ pub mod consts {
     pub const ENTRY_POINT: &str = "_start";
     pub const INIT_ROUTINE: &str = "_init";
     pub const GROUP_LIMIT: i16 = 9_999;
+    /// Width of a space in units, in release and debug mode.
+    pub const RELEASE_SPACING: f32 = 1.0;
+    pub const DEBUG_SPACING: f32 = 30.0;
 }
 pub mod error;
 pub mod flags;
@@ -71,8 +74,8 @@ impl Tasm {
         unordered_start: bool,
     ) -> Result<GDLevel, Vec<TasmError>> {
         let spacing = match self.release_mode {
-            true => 1.0,
-            false => 30.0,
+            true => consts::RELEASE_SPACING,
+            false => consts::DEBUG_SPACING,
         };
 
         // setup state
@@ -258,6 +261,24 @@ impl Tasm {
                 return;
             }
         };
+        let capped = capped_modifiers(&data.objects);
+        if !capped.is_empty() {
+            // imported routines are mangled as `<canonical path>::<ident>`; their line numbers
+            // belong to that file
+            let file = match routine.ident.rsplit_once("::") {
+                Some((path, _)) => path.trim_start_matches(r"\\?\"),
+                None => self.fname.as_str(),
+            };
+            push_error(
+                &mut self.warnings,
+                file,
+                TasmErrorType::ModifierExceedsLimit,
+                instr.line_number,
+                display_name(&routine.ident),
+                capped_modifier_warning(&capped),
+                48,
+            );
+        }
         for obj in data.objects.into_iter() {
             level.add_object(obj);
         }
@@ -340,6 +361,25 @@ pub fn push_error_lineless(
         line: 0,
         details,
     })
+}
+
+/// Warnings are printed without the `[E00NN]` tag of errors, so tools that look for that tag
+/// (like the VS Code extension) don't take a successful compile for a failed one.
+pub fn print_warnings(ws: &[TasmError]) {
+    for w in ws {
+        if w.line != 0 {
+            eprintln!(
+                "warning: {} @ {}:{} (E{:0>4}): {}",
+                w.file,
+                w.routine,
+                w.line + 1,
+                w.errcode,
+                w.details
+            );
+        } else {
+            eprintln!("warning: {} (E{:0>4}): {}", w.file, w.errcode, w.details);
+        }
+    }
 }
 
 pub fn print_errors(es: Vec<TasmError>, err_msg: &str) {

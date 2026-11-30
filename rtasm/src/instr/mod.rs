@@ -1,4 +1,7 @@
-use gdlib::cclocallevels::gdobj::structs::{CompareOp, Item, Op};
+use gdlib::cclocallevels::gdobj::{
+    GDObject, ItemCompareTrigger, ItemEditTrigger, ObjectProperties,
+    structs::{CompareOp, Item, Op},
+};
 
 use phf::phf_map;
 
@@ -16,6 +19,38 @@ pub mod fns;
 
 /// Length of 1 game tick in seconds.
 pub const GROUP_SPAWN_DELAY: f32 = 0.0044;
+
+/// Largest modifier magnitude that GD keeps. Since GD 2.2091, the modifiers of Item Edit and
+/// Item Compare triggers are capped at +-1e9 when a level is loaded (they are still floats).
+pub const MODIFIER_LIMIT: f32 = 1_000_000_000.0;
+
+/// The modifiers of `objects` that GD would cap to [`MODIFIER_LIMIT`]: number operands and
+/// `itemmod` of arithmetic instructions, and number operands and `lmod`/`rmod` of compares.
+pub fn capped_modifiers(objects: &[GDObject]) -> Vec<f32> {
+    let mut mods = vec![];
+    for obj in objects {
+        if let Some(edit) = ItemEditTrigger::from_object(obj) {
+            mods.push(edit.modifier);
+        } else if let Some(compare) = ItemCompareTrigger::from_object(obj) {
+            mods.push(compare.lhs.modifier);
+            mods.push(compare.rhs.modifier);
+        }
+    }
+    mods.retain(|m| m.abs() > MODIFIER_LIMIT);
+    mods
+}
+
+/// Warning text for modifiers returned by [`capped_modifiers`].
+pub fn capped_modifier_warning(mods: &[f32]) -> String {
+    let list = mods
+        .iter()
+        .map(|&m| format!("{}", m as f64)) // the exact value, not the shortest f32 form
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "Modifier {list} is larger than 1e9 in magnitude. GD caps modifiers at +-1e9, so this instruction will not compute what it says."
+    )
+}
 
 // convert a list of type identifiers into a slice
 macro_rules! argset {
@@ -254,7 +289,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
     "FRAND" => (
         false,
         &[argset!((Group, Group, Number) => fork_random)],
-        InstrType::Process, &["tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap"]
+        InstrType::Process, &["lordered", "rordered", "ldelay", "rdelay", "lnoremap", "rnoremap"]
     ),
     "ISE" => (
         false,

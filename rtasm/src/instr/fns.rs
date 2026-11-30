@@ -18,6 +18,7 @@ use paste::paste;
 use crate::{
     core::{
         HandlerReturn,
+        consts::{DEBUG_SPACING, RELEASE_SPACING},
         error::{TasmError, TasmErrorType},
         flags::FlagValue,
         structs::{HandlerArgs, HandlerData, Hitbox, validate_hitboxes},
@@ -85,7 +86,7 @@ pub fn nop(_args: HandlerArgs) -> HandlerReturn {
 fn wait_internal(ticks: i32, line: usize) -> HandlerReturn {
     // skip specified amount of spaces
     if ticks >= 0 {
-        Ok(HandlerData::default().skip_spaces((ticks as f32 / SPAWN_ORDER) as i32))
+        Ok(HandlerData::default().skip_spaces(ticks))
     } else {
         Err(TasmError {
             etype: TasmErrorType::InvalidWaitAmount,
@@ -103,10 +104,15 @@ pub fn wait(args: HandlerArgs) -> HandlerReturn {
 }
 
 pub fn waits(args: HandlerArgs) -> HandlerReturn {
-    wait_internal(
-        (args.args[0].to_float().unwrap() * if args.is_release { 240.0 } else { 8.0 }) as i32,
-        args.line,
-    )
+    // spawn ordered triggers run when the (invisible) player would reach them, which moves
+    // SPAWN_ORDER units per second; a space is RELEASE_SPACING or DEBUG_SPACING units wide
+    let spacing = if args.is_release {
+        RELEASE_SPACING
+    } else {
+        DEBUG_SPACING
+    };
+    let seconds = args.args[0].to_float().unwrap();
+    wait_internal((seconds * SPAWN_ORDER / spacing).round() as i32, args.line)
 }
 
 /* ARITHMETIC */

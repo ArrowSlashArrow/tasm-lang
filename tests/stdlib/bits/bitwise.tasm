@@ -49,14 +49,19 @@ _start:
     mov c1, 1000000
     mov c2, 999999
     spawn bits::bitwise_xor     | ordered:false delay:0 remap: {c3 = bitwise_xor_2}
-    mov c1, 2147479552          ; 2147483647 doesn't fit in a 32-bit float constant,
-    add c1, 4095                ; so it is loaded in two parts
-    mov c2, 1431654400          ; 1431655765 doesn't fit in a 32-bit float constant,
-    add c2, 1365                ; so it is loaded in two parts
+    mov c1, 32767               ; numbers above 1e9 can't be modifiers (GD caps them),
+    mul c1, 65536               ; so they are loaded as hi * 65536 + lo
+    add c1, 65535               ; 2147483647
+    mov c2, 21845
+    mul c2, 65536
+    add c2, 21845               ; 1431655765
     spawn bits::bitwise_and     | ordered:false delay:0 remap: {c3 = bitwise_and_4}
-    mov c1, 2000000000
-    mov c2, 1999998976          ; 1999999999 doesn't fit in a 32-bit float constant,
-    add c2, 1023                ; so it is loaded in two parts
+    mov c1, 30517
+    mul c1, 65536
+    add c1, 37888               ; 2000000000
+    mov c2, 30517
+    mul c2, 65536
+    add c2, 37887               ; 1999999999
     spawn bits::bitwise_xor     | ordered:false delay:0 remap: {c3 = bitwise_xor_3}
     mov c1, 1000000000
     spawn bits::bitwise_not     | ordered:false delay:0 remap: {c3 = bitwise_not_1}

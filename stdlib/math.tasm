@@ -273,7 +273,8 @@ log2:
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
     mov __k, 2710552                        ; 1 / ln(2)
-    mul __kt, __ln_y, __k       | itemmod:140737488355328 divmod:true
+    mul __kt, __ln_y, __k       | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
     mov __k, 12102203
     mul t2, __ln_y, __k         | itemmod:8388608 divmod:true
     add t2, __kt
@@ -286,7 +287,8 @@ log10:
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
     mov __k, -5687512                       ; 1 / ln(10)
-    mul __kt, __ln_y, __k       | itemmod:562949953421312 divmod:true
+    mul __kt, __ln_y, __k       | itemmod:536870912 divmod:true
+    div __kt, 1048576                                        ; / 2^49 in all (GD caps itemmod at 1e9)
     mov __k, 14572505
     mul t2, __ln_y, __k         | itemmod:33554432 divmod:true
     add t2, __kt
@@ -504,7 +506,9 @@ acot:
     mov __k, 13176795                       ; t2 = 1.5707963267949
     mov t2, __k                 | itemmod:8388608 divmod:true
     mov __k, -6151831
-    add t2, __k                 | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add t2, __kt
     sub t2, __atan_y
 
 ; Returns the hyperbolic sine of `t1`. Results are limited like `exp` (|`t1`| up to about 16.8).
@@ -630,7 +634,8 @@ atanh:
 ; @0tick
 deg_to_rad:
     mov __k, 1217770                        ; pi / 180
-    mul __kt, t1, __k           | itemmod:9007199254740992 divmod:true
+    mul __kt, t1, __k           | itemmod:536870912 divmod:true
+    div __kt, 16777216                                       ; / 2^53 in all (GD caps itemmod at 1e9)
     mov __k, 9370165
     mul t2, t1, __k             | itemmod:536870912 divmod:true
     add t2, __kt
@@ -641,7 +646,8 @@ deg_to_rad:
 ; @0tick
 rad_to_deg:
     mov __k, -2941424                       ; 180 / pi
-    mul __kt, t1, __k           | itemmod:4398046511104 divmod:true
+    mul __kt, t1, __k           | itemmod:536870912 divmod:true
+    div __kt, 8192                                           ; / 2^42 in all (GD caps itemmod at 1e9)
     mov __k, 15019745
     mul t2, t1, __k             | itemmod:262144 divmod:true
     add t2, __kt
@@ -680,7 +686,8 @@ sign_int:
 ; @0tick
 min_int:
     mov __minmax_int_f, 0                   ; c1 > c2
-    sub __minmax_int_f, c1, c2  | iter:+ itemmod:4294967296 divmod:true finmode:ceil
+    sub __minmax_int_f, c1, c2  | iter:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __minmax_int_f, __minmax_int_f| itemmod:8 divmod:true finmode:ceil ; 1 to 5 -> 1, -4 to 0 -> 0 (GD caps itemmod at 1e9)
     mul __cs4, __minmax_int_f, c2           ; c3 = __minmax_int_f ? c2 : c1
     mul __cs5, __minmax_int_f, c1
     sub __cs5, c1, __cs5
@@ -693,7 +700,8 @@ min_int:
 ; @0tick
 max_int:
     mov __minmax_int_f, 0                   ; c1 > c2
-    sub __minmax_int_f, c1, c2  | iter:+ itemmod:4294967296 divmod:true finmode:ceil
+    sub __minmax_int_f, c1, c2  | iter:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __minmax_int_f, __minmax_int_f| itemmod:8 divmod:true finmode:ceil ; 1 to 5 -> 1, -4 to 0 -> 0 (GD caps itemmod at 1e9)
     mul __cs4, __minmax_int_f, c1           ; c3 = __minmax_int_f ? c1 : c2
     mul __cs5, __minmax_int_f, c2
     sub __cs5, c2, __cs5
@@ -707,13 +715,15 @@ max_int:
 ; @0tick
 clamp_int:
     mov __minmax_int_f, 0                   ; __minmax_int_f = c1 < c2
-    sub __minmax_int_f, c2, c1  | iter:+ itemmod:4294967296 divmod:true finmode:ceil
+    sub __minmax_int_f, c2, c1  | iter:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __minmax_int_f, __minmax_int_f| itemmod:8 divmod:true finmode:ceil ; 1 to 5 -> 1, -4 to 0 -> 0 (GD caps itemmod at 1e9)
     mul __cs4, __minmax_int_f, c2           ; c4 = __minmax_int_f ? c2 : c1
     mul __cs5, __minmax_int_f, c1
     sub __cs5, c1, __cs5
     add c4, __cs4, __cs5
     mov __minmax_int_f, 0                   ; result > c3
-    sub __minmax_int_f, c4, c3  | iter:+ itemmod:4294967296 divmod:true finmode:ceil
+    sub __minmax_int_f, c4, c3  | iter:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __minmax_int_f, __minmax_int_f| itemmod:8 divmod:true finmode:ceil ; 1 to 5 -> 1, -4 to 0 -> 0 (GD caps itemmod at 1e9)
     mul __cs4, __minmax_int_f, c3           ; c4 = __minmax_int_f ? c3 : c4
     mul __cs5, __minmax_int_f, c4
     sub __cs5, c4, __cs5
@@ -826,7 +836,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -835,7 +846,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -844,7 +856,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -853,7 +866,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -862,7 +876,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -871,7 +886,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -880,7 +896,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -889,7 +906,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -898,7 +916,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -907,7 +926,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -916,7 +936,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -925,7 +946,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -934,7 +956,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -943,7 +966,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -952,7 +976,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -961,7 +986,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -970,7 +996,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -979,7 +1006,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -988,7 +1016,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -997,7 +1026,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1006,7 +1036,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1015,7 +1046,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1024,7 +1056,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1033,7 +1066,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1042,7 +1076,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1051,7 +1086,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1060,7 +1096,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1069,7 +1106,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1078,7 +1116,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1087,7 +1126,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1096,7 +1136,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1105,7 +1146,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1114,7 +1156,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1123,7 +1166,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1132,7 +1176,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1141,7 +1186,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1150,7 +1196,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1159,7 +1206,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1168,7 +1216,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1177,7 +1226,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1186,7 +1236,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1195,7 +1246,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1204,7 +1256,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1213,7 +1266,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1222,7 +1276,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1231,7 +1286,8 @@ gcd:
     mul __gcd_q, __gcd_b
     sub __gcd_r, __gcd_a, __gcd_q           ; r = a mod b (a if b is 0)
     mov __gcd_f, 0                          ; f = b != 0
-    add __gcd_f, __gcd_b        | resmode:+ itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __gcd_b        | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __gcd_t, __gcd_f, __gcd_a
     sub __gcd_a, __gcd_t
     add __gcd_a, __gcd_b                    ; a = f ? b : a
@@ -1260,13 +1316,15 @@ lcm:
 ; @0tick
 ipow:
     mov __gcd_f, 0                          ; c2 > 0
-    add __gcd_f, c2             | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, c2             | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __ipow_e, __gcd_f, c2               ; e = max(c2, 0)
     ; only bases -1, 0 and 1 allow exponents above 31, and for them only the parity matters: use 30 or 31
     mov __gcd_t, __ipow_e
     sub __gcd_t, 31
     mov __ipow_big, 0                       ; e > 31
-    add __ipow_big, __gcd_t     | itemmod:4294967296 divmod:true finmode:ceil
+    add __ipow_big, __gcd_t     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __ipow_big, __ipow_big  | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mov __ipow_parity, __ipow_e
     fldiv __ipow_parity, 2
     mul __ipow_parity, -2
@@ -1337,7 +1395,8 @@ modpow:
     fldiv __modpow_q, __modpow_base, c3
     mul __modpow_base, __modpow_q, c3 | iter:-              ; __modpow_base -= floor(__modpow_base / c3) * c3, without storing the product
     mov __gcd_f, 0                          ; c2 > 0
-    add __gcd_f, c2             | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, c2             | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __modpow_e, __gcd_f, c2
     mov __modpow_res, 1
     fldiv __modpow_q, __modpow_res, c3
@@ -1347,8 +1406,10 @@ modpow:
     fldiv __modpow_q, __modpow_res, c3
     mul __modpow_res, __modpow_q, c3 | iter:-               ; __modpow_res -= floor(__modpow_res / c3) * c3, without storing the product
     mov __modpow_bit, __modpow_e
-    fldiv __modpow_bit, 1073741824
-    sub __modpow_e, __modpow_bit | itemmod:1073741824
+    fldiv __modpow_bit, 536870912           ; floor(e / 2^30) in two steps (GD caps modifiers at 1e9)
+    fldiv __modpow_bit, 2
+    sub __modpow_e, __modpow_bit | itemmod:536870912
+    sub __modpow_e, __modpow_bit | itemmod:536870912
     mov __modpow_fac, __modpow_base
     sub __modpow_fac, 1
     mul __modpow_fac, __modpow_bit
@@ -1755,7 +1816,8 @@ modpow:
 ; @0tick
 isqrt:
     mov __gcd_f, 0                          ; c1 > 0
-    add __gcd_f, c1             | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, c1             | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __isqrt_n, __gcd_f, c1              ; n = max(c1, 0)
     mov __isqrt_res, 0
     mov __isqrt_cand, __isqrt_res
@@ -1764,7 +1826,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:32768
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 16384                 ; try adding 2^14
@@ -1772,7 +1835,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:16384
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 8192                  ; try adding 2^13
@@ -1780,7 +1844,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:8192
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 4096                  ; try adding 2^12
@@ -1788,7 +1853,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:4096
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 2048                  ; try adding 2^11
@@ -1796,7 +1862,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:2048
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 1024                  ; try adding 2^10
@@ -1804,7 +1871,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:1024
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 512                   ; try adding 2^9
@@ -1812,7 +1880,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:512
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 256                   ; try adding 2^8
@@ -1820,7 +1889,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:256
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 128                   ; try adding 2^7
@@ -1828,7 +1898,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:128
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 64                    ; try adding 2^6
@@ -1836,7 +1907,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:64
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 32                    ; try adding 2^5
@@ -1844,7 +1916,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:32
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 16                    ; try adding 2^4
@@ -1852,7 +1925,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:16
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 8                     ; try adding 2^3
@@ -1860,7 +1934,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:8
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 4                     ; try adding 2^2
@@ -1868,7 +1943,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:4
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 2                     ; try adding 2^1
@@ -1876,7 +1952,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:2
     mov __isqrt_cand, __isqrt_res
     add __isqrt_cand, 1                     ; try adding 2^0
@@ -1884,7 +1961,8 @@ isqrt:
     sub __isqrt_q, __isqrt_cand
     add __isqrt_q, 1                        ; > 0 exactly when cand^2 <= n
     mov __gcd_f, 0                          ; __gcd_f = __isqrt_q > 0
-    add __gcd_f, __isqrt_q      | itemmod:4294967296 divmod:true finmode:ceil
+    add __gcd_f, __isqrt_q      | itemmod:1000000000 divmod:true finmode:ceil
+    mov __gcd_f, __gcd_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     add __isqrt_res, __gcd_f    | itemmod:1
     mov c2, __isqrt_res
 
@@ -1919,7 +1997,8 @@ __exp:
     add __exp_t, __exp_g                    ; x = max(x, -87)
     ; k = round(x / ln 2)
     mov __k, 2710552                        ; * 1.44269504088896
-    mul __kt, __exp_t, __k      | itemmod:140737488355328 divmod:true
+    mul __kt, __exp_t, __k      | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
     mov __k, 12102203
     mul __exp_kt, __exp_t, __k  | itemmod:8388608 divmod:true
     add __exp_kt, __kt
@@ -1930,9 +2009,12 @@ __exp:
     mul __exp_g, __exp_k, __k   | itemmod:32768 divmod:true ; k * 0.693145751953125
     sub __exp_r, __exp_t, __exp_g
     mov __k, 8110080                        ; k * 1.428607e-06
-    mul __kt, __exp_k, __k      | itemmod:147573952589676412928 divmod:true
+    mul __kt, __exp_k, __k      | itemmod:536870912 divmod:true
+    div __kt, 536870912                                      ; / 2^67 in all (GD caps itemmod at 1e9)
+    div __kt, 512
     mov __k, 12566158
-    mul __exp_g, __exp_k, __k   | itemmod:8796093022208 divmod:true
+    mul __exp_g, __exp_k, __k   | itemmod:536870912 divmod:true
+    div __exp_g, 16384                                       ; / 2^43 in all (GD caps itemmod at 1e9)
     add __exp_g, __kt
     sub __exp_r, __exp_g
     ; e^r = 1 + r(1 + r/2(1 + r/3(... (1 + r/8)))), error below 2e-10
@@ -1954,7 +2036,8 @@ __exp:
     add __exp_p, 1
     ; multiply by 2^k one bit of k at a time, so that no step stores a value above the result
     mov __exp_f, 0                          ; __exp_f = __exp_k > 0
-    add __exp_f, __exp_k        | itemmod:4294967296 divmod:true finmode:ceil
+    add __exp_f, __exp_k        | itemmod:1000000000 divmod:true finmode:ceil
+    mov __exp_f, __exp_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __exp_kp, __exp_f, __exp_k          ; kp = max(k, 0), at most 24
     mov __exp_b, __exp_kp                   ; bit 16 of kp
     fldiv __exp_b, 16
@@ -1988,21 +2071,27 @@ __exp:
     mul __exp_p, __exp_ifac
     mov __exp_kn, __exp_k       | itemmod:-1
     mov __exp_f, 0                          ; __exp_f = __exp_kn > 0
-    add __exp_f, __exp_kn       | itemmod:4294967296 divmod:true finmode:ceil
+    add __exp_f, __exp_kn       | itemmod:1000000000 divmod:true finmode:ceil
+    mov __exp_f, __exp_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __exp_kn, __exp_f                   ; kn = max(-k, 0), at most 126
     mov __exp_b, __exp_kn                   ; bit 64 of kn
     fldiv __exp_b, 64
     sub __exp_kn, __exp_b       | itemmod:64
     mov __exp_fac, __exp_b      | itemmod:-1                ; __exp_fac = 1 - __exp_b
     add __exp_fac, 1
-    add __exp_fac, __exp_b      | itemmod:18446744073709551616 divmod:true ; 2^-64 if the bit is set, else 1
+    mov __ts1, __exp_b          | itemmod:536870912 divmod:true ; b / 2^64, in steps (GD caps itemmod at 1e9)
+    div __ts1, 536870912
+    div __ts1, 64
+    add __exp_fac, __ts1                    ; 2^-64 if the bit is set, else 1
     mul __exp_p, __exp_fac
     mov __exp_b, __exp_kn                   ; bit 32 of kn
     fldiv __exp_b, 32
     sub __exp_kn, __exp_b       | itemmod:32
     mov __exp_fac, __exp_b      | itemmod:-1                ; __exp_fac = 1 - __exp_b
     add __exp_fac, 1
-    add __exp_fac, __exp_b      | itemmod:4294967296 divmod:true ; 2^-32 if the bit is set, else 1
+    mov __ts1, __exp_b          | itemmod:536870912 divmod:true ; b / 2^32, in steps (GD caps itemmod at 1e9)
+    div __ts1, 8
+    add __exp_fac, __ts1                    ; 2^-32 if the bit is set, else 1
     mul __exp_p, __exp_fac
     mov __exp_b, __exp_kn                   ; bit 16 of kn
     fldiv __exp_b, 16
@@ -2107,7 +2196,8 @@ __ln:
     add __ln_k, __ln_f          | itemmod:1
     ; multiply m by 2^v while m < 2^-v, so that m >= 1/2
     mov __ln_lo, 1
-    div __ln_lo, 4294967296
+    div __ln_lo, 65536                      ; 2^-32, in two steps (GD caps modifiers at 1e9)
+    div __ln_lo, 65536
     sub __ln_d, __ln_lo, __ln_m
     mov __ts1, __ln_d           | resmode:+                 ; m < 2^-32
     add __ts2, __ln_d, __ts1    | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -2115,8 +2205,10 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
-    add __ln_m, __ln_g          | itemmod:4294967296
-    sub __ln_m, __ln_g                      ; m = m * 2^32 if the flag is set
+    sub __ln_m, __ln_g                      ; m = m * 2^32 if the flag is set: m - g + g * 2^32,
+    mul __ln_g, 65536                       ; with 2^32 in two steps (GD caps modifiers at 1e9)
+    mul __ln_g, 65536
+    add __ln_m, __ln_g
     sub __ln_k, __ln_f          | itemmod:32
     mov __ln_lo, 1
     div __ln_lo, 65536
@@ -2182,7 +2274,9 @@ __ln:
     mov __k, 11863283                       ; __ln_c = 1.4142135623731
     mov __ln_c, __k             | itemmod:8388608 divmod:true
     mov __k, 3406302
-    add __ln_c, __k             | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add __ln_c, __kt
     sub __ln_d, __ln_m, __ln_c
     mov __ts1, __ln_d           | resmode:+                 ; m > sqrt(2)
     add __ts2, __ln_d, __ts1    | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -2196,7 +2290,9 @@ __ln:
     mov __k, 11863283                       ; __ln_c = 0.707106781186548
     mov __ln_c, __k             | itemmod:16777216 divmod:true
     mov __k, 3406302
-    add __ln_c, __k             | itemmod:281474976710656 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
+    add __ln_c, __kt
     sub __ln_d, __ln_c, __ln_m
     mov __ts1, __ln_d           | resmode:+                 ; m < 1/sqrt(2)
     add __ts2, __ln_d, __ts1    | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -2231,9 +2327,12 @@ __ln:
     mul __ln_p, 2
     ; ln(x) = k * ln 2 + ln(m), with ln 2 in two parts
     mov __k, 8110080                        ; k * 1.428607e-06
-    mul __kt, __ln_k, __k       | itemmod:147573952589676412928 divmod:true
+    mul __kt, __ln_k, __k       | itemmod:536870912 divmod:true
+    div __kt, 536870912                                      ; / 2^67 in all (GD caps itemmod at 1e9)
+    div __kt, 512
     mov __k, 12566158
-    mul __ln_g, __ln_k, __k     | itemmod:8796093022208 divmod:true
+    mul __ln_g, __ln_k, __k     | itemmod:536870912 divmod:true
+    div __ln_g, 16384                                        ; / 2^43 in all (GD caps itemmod at 1e9)
     add __ln_g, __kt
     add __ln_p, __ln_g
     mov __k, 22713
@@ -2356,7 +2455,8 @@ __sqrt:
 __sincos:
     ; j = round(x / (pi/2))
     mov __k, 7228996                        ; * 0.636619772367581
-    mul __kt, __sincos_x, __k   | itemmod:281474976710656 divmod:true
+    mul __kt, __sincos_x, __k   | itemmod:536870912 divmod:true
+    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
     mov __k, 10680707
     mul __sincos_jt, __sincos_x, __k | itemmod:16777216 divmod:true
     add __sincos_jt, __kt
@@ -2370,9 +2470,12 @@ __sincos:
     mul __sincos_g, __sincos_j, __k | itemmod:8388608 divmod:true ; j * 4.837512969970703125e-4
     sub __sincos_r, __sincos_g
     mov __k, -4194304                       ; j * 7.549790e-08
-    mul __kt, __sincos_j, __k   | itemmod:2361183241434822606848 divmod:true
+    mul __kt, __sincos_j, __k   | itemmod:536870912 divmod:true
+    div __kt, 536870912                                      ; / 2^71 in all (GD caps itemmod at 1e9)
+    div __kt, 8192
     mov __k, 10625385
-    mul __sincos_g, __sincos_j, __k | itemmod:140737488355328 divmod:true
+    mul __sincos_g, __sincos_j, __k | itemmod:536870912 divmod:true
+    div __sincos_g, 262144                                   ; / 2^47 in all (GD caps itemmod at 1e9)
     add __sincos_g, __kt
     sub __sincos_r, __sincos_g
     mul __sincos_r2, __sincos_r, __sincos_r
@@ -2451,7 +2554,9 @@ __atan:
     mov __k, 8990883                        ; tan(pi/12)
     mov __atan_const, __k       | itemmod:33554432 divmod:true
     mov __k, -723349
-    add __atan_const, __k       | itemmod:562949953421312 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 1048576                                        ; / 2^49 in all (GD caps itemmod at 1e9)
+    add __atan_const, __kt
     sub __atan_d, __atan_b, __atan_const
     mov __ts1, __atan_d         | resmode:+                 ; b > tan(pi/12)
     add __ts2, __atan_d, __ts1  | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -2461,7 +2566,9 @@ __atan:
     mov __k, 14529495                       ; __atan_const = 1.73205080756888
     mov __atan_const, __k       | itemmod:8388608 divmod:true
     mov __k, 4375141
-    add __atan_const, __k       | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add __atan_const, __kt
     mul __atan_num, __atan_b, __atan_const
     sub __atan_num, 1
     add __atan_den, __atan_b, __atan_const
@@ -2492,13 +2599,17 @@ __atan:
     mov __k, 8784530                        ; __atan_const = 0.523598775598299
     mov __atan_const, __k       | itemmod:16777216 divmod:true
     mov __k, -4101221
-    add __atan_const, __k       | itemmod:281474976710656 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
+    add __atan_const, __kt
     mul __atan_z, __atan_red, __atan_const
     add __atan_p, __atan_z
     mov __k, 13176795                       ; __atan_const = 1.5707963267949
     mov __atan_const, __k       | itemmod:8388608 divmod:true
     mov __k, -6151831
-    add __atan_const, __k       | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add __atan_const, __kt
     sub __atan_z, __atan_const, __atan_p
     mul __ts4, __atan_inv, __atan_z         ; __atan_p = __atan_inv ? __atan_z : __atan_p
     mul __ts5, __atan_inv, __atan_p
@@ -2534,7 +2645,9 @@ __atan2:
     mov __k, 13176795                       ; __atan2_const = 1.5707963267949
     mov __atan2_const, __k      | itemmod:8388608 divmod:true
     mov __k, -6151831
-    add __atan2_const, __k      | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add __atan2_const, __kt
     sub __atan2_z, __atan2_const, __atan_y
     mul __ts4, __atan2_big, __atan2_z       ; atan(|y| / |x|)
     mul __ts5, __atan2_big, __atan_y
@@ -2572,7 +2685,9 @@ __atan2:
     mov __k, 13176795                       ; __atan2_const = 3.14159265358979
     mov __atan2_const, __k      | itemmod:4194304 divmod:true
     mov __k, -6151831
-    add __atan2_const, __k      | itemmod:70368744177664 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 131072                                         ; / 2^46 in all (GD caps itemmod at 1e9)
+    add __atan2_const, __kt
     mul __atan2_z, __atan2_ys, __atan2_const
     add __atan2_z, __atan2_base
     mul __atan2_z, __atan2_xneg
@@ -2581,7 +2696,9 @@ __atan2:
     mov __k, 13176795                       ; __atan2_const = 1.5707963267949
     mov __atan2_const, __k      | itemmod:8388608 divmod:true
     mov __k, -6151831
-    add __atan2_const, __k      | itemmod:140737488355328 divmod:true
+    mov __kt, __k               | itemmod:536870912 divmod:true
+    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
+    add __atan2_const, __kt
     mul __atan2_z, __atan2_sy, __atan2_const
     mul __atan2_z, __atan2_xzero
     add __atan2_out, __atan2_z

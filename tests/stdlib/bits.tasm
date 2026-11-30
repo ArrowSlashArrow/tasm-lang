@@ -24,16 +24,16 @@ _start:
     mov c1, 587432    
     mov c2, 3
     mov c3, 73429
-    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c4 }
+    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c4 } delay:0
 
     mov c1, 2    
     mov c2, 16
-    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c5 }
+    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c5 } delay:0
 
     mov c1, 3    
     mov c2, 2
-    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c6 }
+    spawn bits::raw_shift_right     | ordered:false remap: { c3 = c6 } delay:0
 
     mov c1, 0
     mov c2, 30
-    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c7 }
+    spawn bits::raw_shift_left      | ordered:false remap: { c3 = c7 } delay:0

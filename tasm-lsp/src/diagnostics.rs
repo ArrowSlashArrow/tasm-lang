@@ -13,7 +13,9 @@ use tasmc::{
         flags::{FlagValue, UnparsedDictFlagEntry},
         structs::{HandlerArgs, InstrType, Instruction, TasmValue, fits_arg_signature},
     },
-    instr::{INSTR_SPEC, get_item_spec, placeholder_panic_fn},
+    instr::{
+        INSTR_SPEC, capped_modifier_warning, capped_modifiers, get_item_spec, placeholder_panic_fn,
+    },
 };
 
 use crate::{
@@ -31,6 +33,14 @@ struct Sink<'a> {
 
 impl Sink<'_> {
     fn push(&mut self, line: usize, code: i32, details: &str) {
+        self.push_with(line, code, details, DiagnosticSeverity::ERROR);
+    }
+
+    fn warn(&mut self, line: usize, code: i32, details: &str) {
+        self.push_with(line, code, details, DiagnosticSeverity::WARNING);
+    }
+
+    fn push_with(&mut self, line: usize, code: i32, details: &str, severity: DiagnosticSeverity) {
         let text = self.lines.get(line).copied().unwrap_or_default();
         let (start, end) = trimmed_span(text);
         let message = if code > 0 {
@@ -40,7 +50,7 @@ impl Sink<'_> {
         };
         let diag = Diagnostic {
             range: range(line, text, start, end),
-            severity: Some(DiagnosticSeverity::ERROR),
+            severity: Some(severity),
             source: Some("tasm".into()),
             message,
             ..Default::default()
@@ -131,8 +141,10 @@ pub fn diagnostics(world: &World, uri: &Url, text: &str) -> Vec<Diagnostic> {
 
     for routine in &tasm.routines {
         for instr in &routine.instructions {
-            if let Err((code, msg)) = check_instruction(world, &index, instr) {
-                sink.push(instr.line_number, code, &msg);
+            match check_instruction(world, &index, instr) {
+                Ok(Some(warning)) => sink.warn(instr.line_number, 48, &warning),
+                Ok(None) => {}
+                Err((code, msg)) => sink.push(instr.line_number, code, &msg),
             }
         }
     }
@@ -142,11 +154,12 @@ pub fn diagnostics(world: &World, uri: &Url, text: &str) -> Vec<Diagnostic> {
 
 /// Links an instruction's external references and runs its handler, mirroring
 /// `linker::post_link_processing` and `Tasm::handle_instruction`.
+/// Returns the text of a warning (E0048) if the instruction compiles but GD would change it.
 fn check_instruction(
     world: &World,
     index: &DocIndex,
     instr: &Instruction,
-) -> Result<(), CodedError> {
+) -> Result<Option<String>, CodedError> {
     let mut args = instr.args.clone();
     for arg in args.iter_mut() {
         if let TasmValue::RoutineRef(symbol) = arg {
@@ -224,7 +237,10 @@ fn check_instruction(
         is_release: false,
     };
     match catch_unwind(AssertUnwindSafe(|| handler(handler_args))) {
-        Ok(Ok(_)) => Ok(()),
+        Ok(Ok(data)) => {
+            let capped = capped_modifiers(&data.objects);
+            Ok((!capped.is_empty()).then(|| capped_modifier_warning(&capped)))
+        }
         Ok(Err(e)) => Err((e.errcode, e.details)),
         // handlers unwrap flag values of the wrong type, e.g. `delay:{...}`
         Err(_) => Err((
@@ -245,5 +261,30 @@ fn dict_entry(
             None => Ok(p.get_group().unwrap_or(1) as i32),
             Some(module) => world.resolve_dict_entry(index, &format!("{module}::{}", p.ident)),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn large_modifiers_are_warnings() {
+        let world = World::new(std::path::PathBuf::new(), false);
+        let path = std::env::temp_dir().join("tasm_lsp_modifier_limit.tasm");
+        let uri = Url::from_file_path(&path).unwrap();
+        let text = "_start:\n    mov c1, 1000000000\n    div t1, 4294967296\n    se done, c1, c2 | rmod:2000000000\n\ndone:\n    nop\n";
+        let diags = diagnostics(&world, &uri, text);
+        let found = diags
+            .iter()
+            .map(|d| (d.range.start.line, d.severity))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            found,
+            vec![
+                (2, Some(DiagnosticSeverity::WARNING)),
+                (3, Some(DiagnosticSeverity::WARNING)),
+            ]
+        );
     }
 }

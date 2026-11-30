@@ -1,0 +1,11 @@
+; Modifiers larger than 1e9 in magnitude compile, but GD caps them (warning E0048).
+_start:
+    mov c1, 1000000000                  ; at the limit: no warning
+    mov c1, -1000000000                 ; at the limit: no warning
+    div t1, 4294967296                  ; number operand
+    mov t1, t2      | itemmod:2000000000 divmod:true
+    se done, c1, 5000000000             ; number operand of a compare
+    se done, c1, c2 | lmod:-3000000000
+
+done:
+    nop

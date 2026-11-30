@@ -17,7 +17,7 @@ use tasmc::core::consts::GROUP_LIMIT;
 use tasmc::lexer::stdlib_dir;
 use tungstenite::{Message, connect};
 
-use crate::core::{error::ERROR_DOCS, print_errors, structs::Tasm};
+use crate::core::{error::ERROR_DOCS, print_errors, print_warnings, structs::Tasm};
 
 use crate::linker::{parse_module, post_link_processing};
 
@@ -286,12 +286,16 @@ fn main() -> Result<()> {
 
     log!(!args.no_log, "Encoding level...");
 
-    let mut level = match main_module.handle_routines_inner(
+    let compiled = main_module.handle_routines_inner(
         &level_name,
         curr_group,
         args.skip_init,
         args.unordered_start,
-    ) {
+    );
+    if !args.no_log {
+        print_warnings(&main_module.warnings);
+    }
+    let mut level = match compiled {
         Err(e) => {
             if !args.no_log {
                 print_errors(e, "Unable to compile to level");

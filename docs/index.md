@@ -154,7 +154,8 @@ abs_value:
 ```
 
 ##### 3.1.2.1.1. Caveats with using large/precise numbers
-A modifier (the number literal in an instruction, like the `5` in `add c1, 5`, or an `itemmod`) has these limits:
+A modifier (the number literal in an instruction, like the `5` in `add c1, 5`, or an `itemmod`; for compares, the number operand and `lmod`/`rmod`) has these limits:
+- **It is capped at ±1,000,000,000.** Since GD 2.2091, GD replaces a modifier larger than 1e9 in magnitude with ±1e9 when it loads the level. It is still a float, so fractions and small values are not affected. `div t1, 4294967296` divides by 1,000,000,000, and `| itemmod:2147483648 divmod:true` divides by 1e9 instead of 2^31. The compiler warns about this (warning E0048), but still compiles the program. Split such an operation into steps, for example `div t1, 65536` twice. See [edge case 3](book/edge_cases/03-high-modifiers.md).
 - **It is a 32-bit float.** A modifier above 2^24 (16,777,216) that a 32-bit float can't hold exactly is rounded.
 - **At most 3 decimals.** GD drops the rest, so `0.1234` acts as `0.123`. It does this with 32-bit floats (in effect `round(x * 1000) / 1000`), so `x * 1000` gets rounded too, and large integers can change: `113927000` acts as `113926992`, and `166251` as `166251.015625`.
 - **At most 6 significant digits.** GD writes modifiers to the level's save data with 6 significant digits. A longer number works when the level is first loaded from `tasmc`, but changes as soon as the level is saved and loaded again: `-965672960` is saved as `-9.65673e+08` and comes back as `-965673024`.
@@ -162,7 +163,8 @@ A modifier (the number literal in an instruction, like the `5` in `add c1, 5`, o
 Limits for modifiers:
 - Integers in the range ±1,000,000 (`stdlib/consts::MAX_SAFE_INT`) are preserved correctly.
 - Integers `n` such that `1 000 000 < |n| < 16 777 216` are preserved with only 6 significant digits but with no accuracy loss -- that is, integers like 12,345,678 will be truncated to 6 signification digits, but the remaining digits will be filled with zeros, and it will be saved as 12,345,700.
-- Integers `n` such that `|n| > 16,777,216` will not be saved at full precision and will be decreasingly precise the larger the modifier. Numbers such as 1,234,500,000 will not be saved as 1.2345 billion; they will be saved as `1.23450e+9` with a little bit of precision loss. This example value will be read back as `1234499968`, 32 less than the original value.
+- Integers `n` such that `16,777,216 < |n| <= 1,000,000,000` will not be saved at full precision and will be decreasingly precise the larger the modifier. Numbers such as 123,456,789 will not be saved exactly; they will be saved as `1.23457e+08`.
+- Modifiers outside of the range ±1,000,000,000 act as ±1,000,000,000.
 - Modifiers outside of the range ±9,999,999 will assign their value clamped to that range if the target of the operation is a timer. 
 
 Together, these leave every integer from -134,217 to 134,217 safe (`consts::MAX_SAFE_INT`), and all powers of two up to 2^17 (131,072). Some larger numbers are safe too, but it's easier to stay in that range.
@@ -189,7 +191,7 @@ _start:
 
 Loading a number like this is 0-tickable, since there are no spawns. The standard library has a routine that loads each of the values in `consts.tasm` this way: `load_const_<CONST_NAME>`.
 
-**To be clear:** GD *does not* make counters imprecise above any "maximum safe integer": the limits above only apply to modifiers. Though you can't see the value of a counter if it is above 999,999,999, it still retains its original value.
+**To be clear:** GD *does not* make counters imprecise above any "maximum safe integer", and it does not cap item values at 1e9: the limits above only apply to modifiers. Though you can't see the value of a counter if it is above 999,999,999, it still retains its original value.
 
 #### 3.1.2.2. Compare
 Spawning a group does not automatically pause the parent group.  
@@ -218,21 +220,24 @@ All compare instructions (base and instant) can modify each side of the comparis
 > [!NOTE]
 > When the right-hand side is a number literal, GD stores that number as the right side's modifier. Passing `rmod` therefore **replaces** the number: `SE g5, C1, 10 | rmod:2` compares `C1` against `2`.
 
+> [!WARNING]
+> Compare modifiers have the [same limits as arithmetic modifiers](#31211-caveats-with-using-largeprecise-numbers), including the cap at ±1,000,000,000: `SE g5, C1, 2000000000` compares `C1` with 1,000,000,000. To compare with a larger number, load it into an item first.
+
 Base (non-instant) compares additionally read the flags for their intermediate spawn triggers:
 
 | Flag | Applies to | Effect | Default |
 | ---- | ---------- | ------ | ------- |
-| `ordered` | Spawn and fork compares, `SRAND`, `FRAND` | Whether the spawned routine(s) are spawned with spawn ordered. | `true` |
-| `lordered` | Fork compares, `FRAND` | Whether the first (truthy) routine is spawned with spawn ordered. | `true` |
-| `rordered` | Fork compares, `FRAND` | Whether the second (falsy) routine is spawned with spawn ordered. | `true` |
+| `ordered` | Spawn compares, `SRAND` | Whether the routine is spawned with spawn ordered. | `true` |
 | `noremap` | Spawn compares, `SRAND` | Enables `reset remap` on the spawn trigger. | `false` |
-| `lnoremap` | Fork compares, `FRAND` | Enables `reset remap` on the spawn trigger of the first (truthy) routine. | `false` |
-| `rnoremap` | Fork compares, `FRAND` | Enables `reset remap` on the spawn trigger of the second (falsy) routine. | `false` |
-| `delay` | Spawn compares, `SRAND` | Delays spawning the target routine. | `0` |
-| `lnoremap` | Fork compares, `FRAND` | Delays spawning the first (truthy) routine. | `0` |
-| `rnoremap` | Fork compares, `FRAND` | Delays spawning the second (falsy) routine. | `0` |
+| `delay` | Spawn compares, `SRAND` | Delay in seconds before the routine is spawned. | `0.0044` (one tick) |
+| `tordered` / `fordered` | Fork compares | Whether the routine for a true (`t`) / false (`f`) comparison is spawned with spawn ordered. | `true` |
+| `tnoremap` / `fnoremap` | Fork compares | Enables `reset remap` on the spawn trigger of the true / false routine. | `false` |
+| `tdelay` / `fdelay` | Fork compares | Delay in seconds before the true / false routine is spawned. | `0.0044` (one tick) |
+| `lordered` / `rordered` | `FRAND` | Whether the first (`l`) / second (`r`) routine is spawned with spawn ordered. | `true` |
+| `lnoremap` / `rnoremap` | `FRAND` | Enables `reset remap` on the spawn trigger of the first / second routine. | `false` |
+| `ldelay` / `rdelay` | `FRAND` | Delay in seconds before the first / second routine is spawned. | `0.0044` (one tick) |
 
-Instant compares do not have intermediate spawn triggers, so they ignore `ordered`, `noremap`, `lnoremap` and `rnoremap`.
+Instant compares do not have intermediate spawn triggers, so they don't accept any of these flags.
 ##### Spawn if
 `SE`, `SNE`, `SL`, `SLE`, `SG`, `SGE` all accept: `<routine> <item> <number>`, `<routine> <item> <item>`
 
@@ -272,7 +277,7 @@ The first routine is spawned if the two arguments meet the condition. Otherwise,
 
 > Here, a and b refer to the first and second operands respectively.
 
-Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `lordered`, `rordered`, `lnoremap`, `rnoremap`, `ldelay`, `rdelay`.  
+Flags: `lmod`, `rmod`, `lmodop`, `rmodop`, `lmode`, `rmode`, `tordered`, `fordered`, `tnoremap`, `fnoremap`, `tdelay`, `fdelay`.  
 Objects: 1 Item Compare trigger and 2 spawn triggers.  
 Groups: 2.  
 Execution time: 1 tick.
@@ -436,8 +441,8 @@ Execution time: n ticks.
 ##### WAITS
 Arguments: `WAITS <number>`
 
-Waits the specified number of seconds, where the amount of time is converted to ticks using `floor(seconds * 240)`. Effectively the same as `WAIT`.  
-Unlike `NOP` and `WAIT`, `WAITS` waits the same real-world time in both release and debug mode (in debug mode, it is converted to `floor(seconds * 8)` spaces of 30 ticks each).  
+Waits the specified number of seconds. Spawn ordered triggers run when an invisible player moving at 311.58 units per second (normal speed) reaches them, so the wait is converted to `round(seconds * 311.58)` spaces in release mode (1 unit each) and `round(seconds * 311.58 / 30)` spaces in debug mode (30 units each). Effectively the same as `WAIT` with that many spaces.  
+Unlike `NOP` and `WAIT`, `WAITS` waits the same real-world time in both release and debug mode. A negative wait time is an error (E0006).  
 Execution time: variable.
 #### 3.1.2.6. Time
 Timer arguments must be timer literals (e.g. `T5`). Built-in items such as `MAINTIME` are not accepted.
@@ -754,25 +759,30 @@ Flags are written as `flag:value`. The TASM flag parser is very particular, so b
 | -------- | ----------------------------------------------------------------------------------------------------- | ------------ | ---------- |
 | resmode  | Rounding and sign config for the item result. This is invoked before `finmode`.                       | Arithmetic   | Round/Sign |
 | finmode  | Round and sign config for final computed result. Only applied when the assignment operator is not `=`. | Arithmetic   | Round/Sign |
-| itemmod  | Modifier in arithmetic instructions. Item result is multiplied by it by default.                      | Arithmetic   | Float      |
+| itemmod  | Modifier in arithmetic instructions. Item result is multiplied by it by default. Capped at ±1e9 by GD. | Arithmetic   | Float      |
 | divmod   | Divides item result by modifier rather than multiplying it.                                           | Arithmetic   | Boolean    |
 | iter     | Compound assignment operator to target item. In the case of `+`, it functions like `+=`.              | Arithmetic   | Operator   |
 | op       | Arithmetic operator between items. Does nothing if there are less than 2 input operands.              | Arithmetic   | Operator   |
 | lmodop   | Operator between the left-hand side value and its associated modifier.                                | Compares     | Operator   |
 | rmodop   | Operator between the right-hand side value and its associated modifier.                               | Compares     | Operator   |
-| lmod     | Modifier of the left-hand side value.                                                                 | Compares     | Float      |
-| rmod     | Modifier of the right-hand side value. Replaces the number if the right-hand side is a number literal. | Compares     | Float      |
+| lmod     | Modifier of the left-hand side value. Capped at ±1e9 by GD.                                           | Compares     | Float      |
+| rmod     | Modifier of the right-hand side value. Replaces the number if the right-hand side is a number literal. Capped at ±1e9 by GD. | Compares     | Float      |
 | lmode    | Rounding and signing mode of the final left-hand side value.                                          | Compares     | Round/Sign |
 | rmode    | Rounding and signing mode of the final right-hand side value.                                         | Compares     | Round/Sign |
-| delay    | Spawn delay in seconds. Default `0.0044`.                                                             | `SPAWN`      | Float      |
+| delay    | Spawn delay in seconds. Default `0.0044`.                                                             | `SPAWN`, spawn compares, `SRAND` | Float |
 | remap    | ID remap descriptor. Each key-value pair represents the old ID and the new ID respectively.           | `SPAWN`      | Dict       |
 | ordered  | Use spawn ordered if true, don't use spawn ordered if false. On by default.                           | `SPAWN`      | Boolean    |
-| ordered  | Like the `ordered` flag for `SPAWN`, but only for non-instant compares (including `SRAND`/`FRAND`). Applies to all supplementary spawn triggers. | Compares | Boolean |
+| ordered  | Like the `ordered` flag for `SPAWN`, for the spawn trigger of non-instant spawn compares and `SRAND`.  | Spawn compares, `SRAND` | Boolean |
 | ordered  | Functions exactly like `ordered` for spawn; affects the spawn trigger in the IOBlock.                 | `IOBLOCK`    | Boolean    |
 | noremap  | Enables `reset remap` option in the trigger if true.                                                  | `SPAWN`      | Boolean    |
 | noremap  | Like the `noremap` flag for `SPAWN`, but only for non-instant spawn compares (including `SRAND`).     | Spawn Compares | Boolean  |
-| lnoremap | Like the `noremap` flag for compares, but only applies to the first (truthy) branch's spawn trigger.  | Fork Compares, `FRAND` | Boolean |
-| rnoremap | Like the `noremap` flag for compares, but only applies to the second (falsy) branch's spawn trigger.  | Fork Compares, `FRAND` | Boolean |
+| tordered / fordered | Like `ordered`, for the spawn trigger of the true / false routine.                       | Fork compares | Boolean |
+| tnoremap / fnoremap | Like `noremap`, for the spawn trigger of the true / false routine.                       | Fork compares | Boolean |
+| tdelay / fdelay | Like `delay`, for the spawn trigger of the true / false routine.                             | Fork compares | Float |
+| lordered / rordered | Like `ordered`, for the spawn trigger of the first / second routine.                     | `FRAND` | Boolean |
+| lnoremap | Like `noremap`, for the spawn trigger of the first routine.                                           | `FRAND` | Boolean |
+| rnoremap | Like `noremap`, for the spawn trigger of the second routine.                                          | `FRAND` | Boolean |
+| ldelay / rdelay | Like `delay`, for the spawn trigger of the first / second routine.                             | `FRAND` | Float |
 | tpaused  | Starts target timer paused.                                                                           | `TSPAWN`     | Boolean    |
 | tstop    | Stops target timer once the target time has been reached.                                             | `TSPAWN`     | Boolean    |
 | tmod     | Time multiplier for timer. Can be negative.                                                           | `TSPAWN`     | Float      |
@@ -957,7 +967,7 @@ User-defined [aliases](#3128-the-alias-instruction) are substituted before any o
 ### 3.3.1. Number literals
 A number literal is any string that may be parsed as a float. Unless specified to be strictly an integer, all numbers are parsed as double-precision floats (f64).  
 It is important to make the distinction between number literals and numbers stored in items. While both are numbers, number literals are used more as specific values, while items represent containers for values in the actual program/level.  
-It is also important to recognize that GD stores the modifier of an item edit trigger (the number literal in instructions like `add c1, 5`) as a 32-bit float, rounds it to 3 decimals using 32-bit floats, and saves it with only 6 significant digits. This means that integer literals outside -134,217 to 134,217, while correctly parsed by the compiler, may be changed by GD itself, either right away or when the level is saved. See [caveats with using large/precise numbers](#31211-caveats-with-using-largeprecise-numbers). Arithmetic on the values stored in items is not affected.
+It is also important to recognize that GD stores the modifier of an item edit trigger (the number literal in instructions like `add c1, 5`) as a 32-bit float, caps it at ±1,000,000,000, rounds it to 3 decimals using 32-bit floats, and saves it with only 6 significant digits. This means that integer literals outside -134,217 to 134,217, while correctly parsed by the compiler, may be changed by GD itself, either right away or when the level is saved. See [caveats with using large/precise numbers](#31211-caveats-with-using-largeprecise-numbers). Arithmetic on the values stored in items is not affected.
 
 Where an instruction requires an `<int>`, the number must have no fractional part (`5` and `5.0` are both accepted, `5.5` is not).
 

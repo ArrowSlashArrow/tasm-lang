@@ -167,6 +167,9 @@ tasm_test!("empty_routines", true);
 tasm_test!("empty_routine_reference", false);
 tasm_test!("noarg_flags", false);
 tasm_test!("group_compression", true);
+tasm_test!("modifier_limit", true);
+tasm_test!("fork_flags", true);
+tasm_test!("fork_old_flags", false);
 tasm_test!("unlinked_alias_routine", false);
 tasm_test!("concurrent", true);
 tasm_test!("correct", true);
@@ -425,4 +428,40 @@ fn linked_library_groups_are_compressed() {
     let used_a = instrs("compression_lib::used_a");
     assert!(matches!(used_a[0].args[0], TasmValue::Group(4)));
     assert_eq!(remap(&used_a[0]), vec![(9001, 5)]);
+}
+
+#[test]
+fn large_modifiers_warn() {
+    let (mut res, last_group) = crate::parse_main(&crate::Args::test_args(
+        "../tests/modifier_limit.tasm".into(),
+        true,
+    ))
+    .unwrap();
+    res.handle_routines_inner("test", last_group, false, false)
+        .unwrap();
+    let lines = res
+        .warnings
+        .iter()
+        .map(|w| (w.errcode, w.line + 1))
+        .collect::<Vec<_>>();
+    assert_eq!(lines, vec![(48, 5), (48, 6), (48, 7), (48, 8)]);
+}
+
+#[test]
+fn waits_uses_spawn_order_speed() {
+    use crate::core::structs::{HandlerArgs, TasmValue};
+    let spaces = |seconds: f32, is_release: bool| {
+        crate::instr::fns::waits(HandlerArgs {
+            args: &[TasmValue::Number(seconds)],
+            is_release,
+            ..Default::default()
+        })
+        .unwrap()
+        .skip_spaces
+    };
+    // 311.58 units per second; spaces are 1 unit (release) or 30 units (debug) wide
+    assert_eq!(spaces(1.0, true), 312);
+    assert_eq!(spaces(1.0, false), 10);
+    assert_eq!(spaces(0.5, true), 156);
+    assert_eq!(spaces(0.0, true), 0);
 }

@@ -107,6 +107,8 @@ The last line checks whether `c1` is even: `c1 / 2` equals `floor(c1 / 2)` exact
 
 > [!WARNING]
 > When the right-hand side is a number, GD stores that number *as* the right side's modifier. So `rmod` replaces it: `se r, c1, 10 | rmod:2` compares `c1` with 2. Use `rmod` only when the right side is an item.
+>
+> Like the constants in chapter 2, these numbers are capped at ±1,000,000,000: `se r, c1, 2000000000` compares `c1` with 1,000,000,000. Load bigger numbers into an item and compare with the item.
 
 ## 4.5. Example: Collatz
 The [Collatz sequence](https://en.wikipedia.org/wiki/Collatz_conjecture) starts with a number `n` and repeats one rule: if `n` is even, halve it; if it is odd, triple it and add 1. It seems to always reach 1 eventually. This program counts the steps it takes:
