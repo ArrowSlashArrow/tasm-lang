@@ -121,7 +121,7 @@ pub fn scan_referenced_symbols(
                     e.iter()
                         .flat_map(|(a, b)| [a, b])
                         .filter_map(|entry| match entry {
-                            UnparsedDictFlagEntry::Int(_) => None,
+                            UnparsedDictFlagEntry::Int(_) | UnparsedDictFlagEntry::Item(_) => None,
                             UnparsedDictFlagEntry::Path(p) => Some((p.clone(), true)),
                         })
                         .collect::<Vec<_>>(),
@@ -711,12 +711,15 @@ pub fn post_link_processing(
                     }
                 }
             }
-            UnparsedDictFlagEntry::Int(i) => *i as i32,
+            UnparsedDictFlagEntry::Int(i) | UnparsedDictFlagEntry::Item(i) => *i,
         }
     };
 
-    for routine in &mut module.routines {
-        'instrs: for instr in &mut routine.instructions {
+    // (routine index, instruction index, remap keys written as items) of every remapping spawn
+    let mut item_remaps: Vec<(usize, usize, Vec<i32>)> = vec![];
+
+    for (routine_idx, routine) in module.routines.iter_mut().enumerate() {
+        'instrs: for (instr_idx, instr) in routine.instructions.iter_mut().enumerate() {
             // replace old symbol references before searching for handler fn
             for arg in instr.args.iter_mut() {
                 if let TasmValue::RoutineRef(symbol) = arg {
@@ -788,6 +791,16 @@ pub fn post_link_processing(
             // replace all ExternRefsDict flags with Dicts since they are now linked and ready to be used in trigger constructors
             for flag in &mut instr.flags {
                 if let ExternRefsDict(unparsed) = &flag.value {
+                    let item_keys = unparsed
+                        .iter()
+                        .filter_map(|(key, _)| match key {
+                            UnparsedDictFlagEntry::Item(id) => Some(*id),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    if flag.ident == "remap" && !item_keys.is_empty() {
+                        item_remaps.push((routine_idx, instr_idx, item_keys));
+                    }
                     flag.value = FlagValue::Dict(
                         unparsed
                             .iter()
@@ -805,9 +818,113 @@ pub fn post_link_processing(
     }
 
     if errors.is_empty() {
+        let warnings = remapped_group_warnings(&module.routines, &item_remaps, &module.fname);
+        module.warnings.extend(warnings);
         Ok(last_group)
     } else {
         Err(errors)
+    }
+}
+
+/// Whether an instruction spawns its target routine(s) with `reset remap`, so remaps from the
+/// spawn that started it don't reach them.
+fn resets_remaps(instr: &Instruction) -> bool {
+    instr
+        .flags
+        .iter()
+        .any(|f| f.ident.ends_with("noremap") && matches!(f.value, FlagValue::Bool(true)))
+}
+
+/// Warnings (E0049) for spawns whose `remap` maps an ID written as an item (`t3`) that is also
+/// a group used by the code it spawns.
+///
+/// GD applies a remap to every ID type, so `remap: {t3 = t10}` also turns every reference to
+/// group 3 into group 10. This is easy to hit after group compression, since linked library
+/// routines get small groups that often match the low IDs used for arguments.
+///
+/// `item_remaps` holds (routine index, instruction index, remap keys written as items). Routines
+/// must have their linked groups, and routine arguments must be resolved to groups.
+pub fn remapped_group_warnings(
+    routines: &[Routine],
+    item_remaps: &[(usize, usize, Vec<i32>)],
+    main_file: &str,
+) -> Vec<TasmError> {
+    let routine_by_group = routines
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.group > 0)
+        .map(|(i, r)| (r.group, i))
+        .collect::<HashMap<_, _>>();
+    let name = |idx: usize| crate::core::display_name(&routines[idx].ident);
+
+    let mut warnings = vec![];
+    for (routine_idx, instr_idx, keys) in item_remaps {
+        let spawn = &routines[*routine_idx].instructions[*instr_idx];
+        let Some(TasmValue::Group(target)) = spawn.args.first() else {
+            continue;
+        };
+        let Some(&target_idx) = routine_by_group.get(target) else {
+            continue;
+        };
+
+        // walk every routine the remap reaches; report the first use of each remapped group
+        let mut reported = vec![];
+        let mut visited = vec![target_idx];
+        let mut queue = vec![target_idx];
+        while let Some(idx) = queue.pop() {
+            for instr in &routines[idx].instructions {
+                for arg in &instr.args {
+                    let TasmValue::Group(g) = arg else { continue };
+                    let g = *g as i32;
+                    if keys.contains(&g) && !reported.contains(&g) {
+                        reported.push(g);
+                        let used_as = match routine_by_group.get(&(g as i16)) {
+                            Some(&r) => format!("routine {}", name(r)),
+                            None => format!("g{g}"),
+                        };
+                        warnings.push(remap_warning(
+                            &routines[*routine_idx].ident,
+                            main_file,
+                            spawn.line_number,
+                            format!(
+                                "Remapping ID {g} also remaps group {g} ({used_as}, used by {}), \
+                                 since GD remaps every ID type. Use an ID that isn't a group of \
+                                 the spawned code (see `tasmc -l`), or copy the result after the \
+                                 spawn instead.",
+                                name(idx),
+                            ),
+                        ));
+                    }
+                    if resets_remaps(instr) {
+                        continue;
+                    }
+                    if let Some(&next) = routine_by_group.get(&(g as i16))
+                        && !visited.contains(&next)
+                    {
+                        visited.push(next);
+                        queue.push(next);
+                    }
+                }
+            }
+        }
+    }
+    warnings
+}
+
+fn remap_warning(routine_ident: &str, main_file: &str, line: usize, details: String) -> TasmError {
+    // imported routines are mangled as `<canonical path>::<ident>`; their line numbers belong
+    // to that file
+    let file = match routine_ident.rsplit_once("::") {
+        Some((path, _)) => path.trim_start_matches(r"\\?\"),
+        None => main_file,
+    };
+    TasmError {
+        etype: TasmErrorType::RemappedGroup,
+        file: file.to_string(),
+        routine: crate::core::display_name(routine_ident),
+        line,
+        details,
+        errcode: 49,
     }
 }
 

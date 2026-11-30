@@ -11,3 +11,4 @@ This page contains a collection of known edge cases in TASM that can be frustrat
 | [Multiple routine spawns](01-multiple-routine-spawns.md) | Mistake that is easy to make when calling a routine multiple times in one tick. |
 | [Group literals in the routine range](02-group-literals-and-routine-groups.md) | A group literal such as `g3` can end up shared with a routine, and which routine depends on the library routines a program uses. |
 | [High itemmod values](03-high-modifiers.md) | Since GD 2.2091, modifiers (number operands, `itemmod`, `lmod`, `rmod`) larger than 1e9 in magnitude act as exactly ±1e9. |
+| [Counter overflow](04-counter-overflow.md) | Counters don't wrap around on overflow, and the value they get instead depends on the device's processor (x86_64 or ARM). |

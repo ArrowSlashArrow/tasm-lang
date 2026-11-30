@@ -821,10 +821,10 @@ The book links to `../index.md` anchors that only exist in `updated_docs_v1.md`.
   - glibc builds are made on `ubuntu-latest`, which ties them to a new glibc.
   - The musl build includes `cli-clipboard`, which may not link (not verified).
 
-### 12.4 🟡 `.gitattributes` and `.gitignore`
+<!-- ### 12.4 🟡 `.gitattributes` and `.gitignore`
 **Files:** `.gitattributes`, `.gitignore`
 
-**Problem:** Shell scripts aren't forced to LF (`*.sh text eol=lf`), so `linux.sh` can get CRLF on Windows checkouts. `.gitignore` still lists `pytasm/namespace.json`.
+**Problem:** Shell scripts aren't forced to LF (`*.sh text eol=lf`), so `linux.sh` can get CRLF on Windows checkouts. `.gitignore` still lists `pytasm/namespace.json`. -->
 
 <!-- ### 12.5 🟡 `scripts/stdlib_memory.py` no longer matches the stdlib
 **File:** `scripts/stdlib_memory.py`

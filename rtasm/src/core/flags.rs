@@ -184,7 +184,16 @@ impl FlagValue {
                                     ident: s.to_owned(),
                                     assigned_value: SymbolValue::Group(*routine),
                                 }),
-                                None => UnparsedDictFlagEntry::Int(parse_int(s, invalid_dict)),
+                                None => {
+                                    let id = parse_int(s, invalid_dict);
+                                    let written_as_item = is_item_literal(s)
+                                        || aliases.get(s).is_some_and(|a| is_item_literal(a));
+                                    if written_as_item {
+                                        UnparsedDictFlagEntry::Item(id)
+                                    } else {
+                                        UnparsedDictFlagEntry::Int(id)
+                                    }
+                                }
                             },
                         }
                     };
@@ -324,5 +333,16 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
 #[derive(Debug, Clone)]
 pub enum UnparsedDictFlagEntry {
     Int(i32),
+    /// An ID written as an item (`c1`, `t3`, or an alias of one). GD remaps every ID type, so
+    /// the linker warns when it would also remap a group (E0049).
+    Item(i32),
     Path(SymbolPath),
+}
+
+/// Whether `s` is written as an item (counter, timer or built-in item).
+fn is_item_literal(s: &str) -> bool {
+    matches!(
+        TasmValue::to_value(s),
+        Ok(TasmValue::Counter(_) | TasmValue::Timer(_) | TasmValue::GDItem(_))
+    )
 }

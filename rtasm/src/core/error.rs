@@ -217,6 +217,20 @@ Since GD 2.2091, the modifier of every Item Edit and Item Compare trigger is cap
 compares and their `lmod`/`rmod` flags. The program still compiles, but GD uses +-1e9
 instead of the value written. Split the operation into several steps, for example divide
 by 65536 twice instead of by 4294967296 once.",
+    "E0049 (warning): Remap also remaps a group used by the spawned routine.
+
+GD applies a spawn trigger's remap to every type of ID: `remap: {t3 = t10}` remaps timer 3,
+but also counter 3 and group 3. This warning is emitted when a remap key is written as an
+item (like `t3` or `c1`) and the same number is a group that the spawned routine, or a
+routine it spawns, uses. That group is then replaced by the remap's target, so a routine
+is never spawned or a different object is affected.
+
+This is easy to hit with library routines: after unused routines are dropped, the linked
+routines get consecutive groups right after the main module's, which often match the low
+IDs used to pass arguments. Check the groups with `tasmc -l`, and pass arguments through
+IDs that no spawned routine uses as a group, or copy the result after the spawn instead
+of remapping it. Remap keys written as plain numbers or groups are not checked, since
+those are often meant to remap groups.",
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -256,6 +270,7 @@ pub enum TasmErrorType {
     AliasRoutineCollision,
     EmptyRoutineReference,
     ModifierExceedsLimit,
+    RemappedGroup,
     MultipleRoutineDefinitions,
     NonInitAliasDefinition,
     NonInitImport,

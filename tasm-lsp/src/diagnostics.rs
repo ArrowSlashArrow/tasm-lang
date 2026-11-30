@@ -256,7 +256,7 @@ fn dict_entry(
     entry: &UnparsedDictFlagEntry,
 ) -> Result<i32, CodedError> {
     match entry {
-        UnparsedDictFlagEntry::Int(i) => Ok(*i as i32),
+        UnparsedDictFlagEntry::Int(i) | UnparsedDictFlagEntry::Item(i) => Ok(*i),
         UnparsedDictFlagEntry::Path(p) => match &p.root {
             None => Ok(p.get_group().unwrap_or(1) as i32),
             Some(module) => world.resolve_dict_entry(index, &format!("{module}::{}", p.ident)),

@@ -22,27 +22,38 @@ _init:
 
 
 _start:
+    ; pow's result (t3) is copied after each call instead of remapped: remapping t3 would also remap
+    ; group 3, which is math::__exp after linking (warning E0049). Each call gets its own dummy remap
+    ; so GD spawns pow again within the same tick.
     mov t1, 2
     mov t2, 10
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_1}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1001}
+    mov pow_1, t3
     mov t1, 2
     mov t2, 0.5
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_2}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1002}
+    mov pow_2, t3
     mov t1, -2
     mov t2, 3
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_3}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1003}
+    mov pow_3, t3
     mov t1, -2
     mov t2, 2
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_4}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1004}
+    mov pow_4, t3
     mov t1, 10
     mov t2, -2
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_5}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1005}
+    mov pow_5, t3
     mov t1, 0
     mov t2, 0
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_6}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1006}
+    mov pow_6, t3
     mov t1, 0
     mov t2, 5
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_7}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1007}
+    mov pow_7, t3
     mov t1, 1.5
     mov t2, 2.5
-    spawn math::pow             | ordered:false delay:0 remap: {t3 = pow_8}
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1008}
+    mov pow_8, t3

@@ -193,6 +193,15 @@ Loading a number like this is 0-tickable, since there are no spawns. The standar
 
 **To be clear:** GD *does not* make counters imprecise above any "maximum safe integer", and it does not cap item values at 1e9: the limits above only apply to modifiers. Though you can't see the value of a counter if it is above 999,999,999, it still retains its original value.
 
+**Counters don't wrap around when they overflow.** If the result of an instruction doesn't fit in a 32-bit integer (above 2,147,483,647 or below -2,147,483,648), what ends up in the counter depends on the processor of the device running the level:
+
+| Result | x86_64 (most Windows PCs) | ARM (Apple silicon Macs, most phones) |
+|---|---|---|
+| Above 2,147,483,647 | -2,147,483,648 | 2,147,483,647 |
+| Below -2,147,483,648 | -2,147,483,648 | -2,147,483,648 |
+
+So `2147483647 + 1` is -2,147,483,648 on one device and 2,147,483,647 on another, and neither is the wrapped value a real 32-bit integer would have for most overflows (`2147483647 + 2` is -2,147,483,647 when wrapped). Only the value written to the counter matters: values computed along the way may leave the 32-bit range, as long as the final result fits. If you need wrapping arithmetic, keep each value in 16-bit halves and carry between them, as `tests/sha256.tasm` does. See [edge case 4](book/edge_cases/04-counter-overflow.md).
+
 #### 3.1.2.2. Compare
 Spawning a group does not automatically pause the parent group.  
 All compare instructions are 1-tick.  
@@ -370,6 +379,9 @@ _start:
     SPAWN worker | delay:0.5 ordered:false
     SPAWN mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread}
 ```
+
+> [!WARNING]
+> GD applies a remap to **every** type of ID: `remap: {t3 = t10}` remaps timer 3, but also counter 3 and group 3. If the spawned routine (or a routine it spawns) uses group 3, that group is replaced too, so the routine in it is never spawned. This is easy to hit when calling library routines, since the routines that get linked receive consecutive groups right after the main module's (check them with `tasmc -l`). The compiler warns when a remap key written as an item (`t3`, `c1`) is also a group of the spawned code (warning E0049). Keys written as plain numbers or groups are not checked. To avoid it, pass arguments through IDs that are not groups of the spawned code, or copy the result after the spawn.
 
 Execution time: 1 tick.  
 

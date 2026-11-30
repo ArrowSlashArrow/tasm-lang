@@ -167,6 +167,7 @@ tasm_test!("empty_routines", true);
 tasm_test!("empty_routine_reference", false);
 tasm_test!("noarg_flags", false);
 tasm_test!("group_compression", true);
+tasm_test!("remap_group_collision", true);
 tasm_test!("modifier_limit", true);
 tasm_test!("fork_flags", true);
 tasm_test!("fork_old_flags", false);
@@ -445,6 +446,21 @@ fn large_modifiers_warn() {
         .map(|w| (w.errcode, w.line + 1))
         .collect::<Vec<_>>();
     assert_eq!(lines, vec![(48, 5), (48, 6), (48, 7), (48, 8)]);
+}
+
+#[test]
+fn item_remaps_of_groups_warn() {
+    let (res, _) = crate::parse_main(&crate::Args::test_args(
+        "../tests/remap_group_collision.tasm".into(),
+        true,
+    ))
+    .unwrap();
+    let lines = res
+        .warnings
+        .iter()
+        .map(|w| (w.errcode, w.line + 1))
+        .collect::<Vec<_>>();
+    assert_eq!(lines, vec![(49, 4), (49, 8)]);
 }
 
 #[test]

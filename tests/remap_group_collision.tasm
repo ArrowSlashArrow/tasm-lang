@@ -1,0 +1,18 @@
+; Remap keys written as items that are also groups of the spawned code (warning E0049).
+; Groups: _start = 1, work = 2, helper = 3, deep = 4.
+_start:
+    spawn work      | remap: {t3 = t10}     ; warns: `work` spawns `helper` (group 3)
+    spawn work      | remap: {3 = 10}       ; no warning: plain numbers may be meant as groups
+    spawn deep      | remap: {t3 = t10}     ; no warning: `deep` spawns `work` with reset remap
+    spawn work      | remap: {c4 = c10}     ; no warning: `deep` (group 4) isn't reached from `work`
+    spawn deep      | remap: {t2 = t10}     ; warns: `deep` spawns `work` (group 2)
+
+work:
+    spawn helper
+    add t3, 1
+
+helper:
+    add t3, 1
+
+deep:
+    spawn work      | noremap:true
