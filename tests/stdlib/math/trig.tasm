@@ -1,3 +1,5 @@
+; Latest working version: 2.2091
+
 ; Tests for math::sin, cos, tan, cot, sec and csc.
 ; Each display shows one result; the expected value is in the comment next to it.
 _init:
@@ -22,23 +24,23 @@ _init:
     alias csc_3, t27
 
     display sin_1    ; expected: 0.84   (sin(1))
-    display cos_1    ; expected: 0.54   (cos(1))    <-- fails on 2.2091 (real: 0.55)
-    display tan_1    ; expected: 1.56   (tan(1))    <-- fails on 2.2091 (real: 1.54)
-    display cot_1    ; expected: 0.64   (cot(1))    <-- fails on 2.2091 (real: 0.65)
-    display sec_1    ; expected: 1.85   (sec(1))    <-- fails on 2.2091 (real: 1.83)
+    display cos_1    ; expected: 0.54   (cos(1))
+    display tan_1    ; expected: 1.56   (tan(1))
+    display cot_1    ; expected: 0.64   (cot(1))
+    display sec_1    ; expected: 1.85   (sec(1))
     display csc_1    ; expected: 1.19   (csc(1))
     display sin_2    ; expected: -0.91   (sin(-2))
-    display cos_2    ; expected: -0.42   (cos(-2))  <-- fails on 2.2091 (real: -0.41)
-    display tan_2    ; expected: 2.19   (tan(-2))   <-- fails on 2.2091 (real: 2.22)
-    display cot_2    ; expected: 0.46   (cot(-2))   <-- fails on 2.2091 (real: 0.45)
-    display sec_2    ; expected: -2.40   (sec(-2))  <-- fails on 2.2091 (real: -2.44)
+    display cos_2    ; expected: -0.42   (cos(-2))
+    display tan_2    ; expected: 2.19   (tan(-2))
+    display cot_2    ; expected: 0.46   (cot(-2))
+    display sec_2    ; expected: -2.40   (sec(-2))
     display csc_2    ; expected: -1.10   (csc(-2))
-    display sin_3    ; expected: -0.51   (sin(100)) <-- fails on 2.2091 (real: -0.81)
-    display cos_3    ; expected: 0.86   (cos(100))  <-- fails on 2.2091 (real: 0.59)
-    display tan_3    ; expected: -0.59   (tan(100)) <-- fails on 2.2091 (real: -1.38)
-    display cot_3    ; expected: -1.70   (cot(100)) <-- fails on 2.2091 (real: -0.73)
-    display sec_3    ; expected: 1.16   (sec(100))  <-- fails on 2.2091 (real: 1.70)
-    display csc_3    ; expected: -1.97   (csc(100)) <-- fails on 2.2091 (real: -1.24)
+    display sin_3    ; expected: -0.51   (sin(100))
+    display cos_3    ; expected: 0.86   (cos(100))
+    display tan_3    ; expected: -0.59   (tan(100))
+    display cot_3    ; expected: -1.70   (cot(100))
+    display sec_3    ; expected: 1.16   (sec(100))
+    display csc_3    ; expected: -1.97   (csc(100))
 
 
 _start:

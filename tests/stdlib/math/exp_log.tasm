@@ -1,4 +1,4 @@
-; Latest working version = 2.2082
+; Latest working version = 2.2091
 
 ; Tests for math::exp, expm1, ln, log2, log10 and log1p.
 ; Each display shows one result; the expected value is in the comment next to it.
