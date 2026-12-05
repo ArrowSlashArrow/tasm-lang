@@ -26,6 +26,7 @@ pub mod consts {
 pub mod error;
 pub mod flags;
 pub mod structs;
+pub mod watcher;
 
 pub type HandlerReturn = Result<HandlerData, TasmError>;
 pub type HandlerFn = for<'a> fn(HandlerArgs<'a>) -> HandlerReturn;

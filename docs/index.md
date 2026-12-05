@@ -1257,6 +1257,7 @@ By default, the compiled level is added to your local Geometry Dash savefile as 
 | `--no-entry-point` | Do not require a `_start` routine. Useful for compiling libraries and utility programs. |
 | `--skip-init` | Parse, but do not place, the triggers of the `_init` routine. Useful when they are already in the level. |
 | `-u`, `--unordered-start` | Disable spawn ordered on the spawn trigger of the `start` IOBlock. |
+| `-w`, `--watcher` | Add a group watcher to the level: every routine group `n` below 1000 (not the auxiliary groups of compares) gets a pulse trigger at its first trigger that pulses colour channel `n`, and a text object `n` with detail colour `n` (left of the item displays) lights up whenever the group runs. Groups 1000 and up have no colour channel and aren't watched. Remaps also apply to colour channels, so a routine spawned with a remap of its group's ID pulses the remapped channel. |
 | `-l`, `--linker-output` | Print the program after linking (all routines, their groups, instructions and flags). Used primarily for debugging. |
 | `-D`, `--dependencies` | Print the paths of all modules that the program depends on. |
 | `-v`, `--verbose-logs` | Enable verbose logging from the compiler. |

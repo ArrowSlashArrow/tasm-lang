@@ -17,6 +17,10 @@ TASM (Trigger Assembly) is a language with assembly-like syntax made specificall
 > [!NOTE]
 > Currently, the language is geared more towards traditional programming, which means that the instruction set is currently made mostly of arithmetic, control flow, and memory. There are plans to expand it in the future to a broader instruction set which covers more of the triggers available in the level editor.
 
+<!-- For when this compiler will support MacOS and if GDLib still doesn't
+> [!NOTE]
+> The TASM compiler uses GDLib to interact with GD files, which does not currently support MacOS. While the compiler still works on MacOS, it will not be able to edit your savefile directly. -->
+
 Features:
 * Turing-complete instruction set
 * Optimised trigger placement and group usage
@@ -28,9 +32,17 @@ Features:
 
 # Quick Start and Tutorial
 ## Quick Install
-The TASM compiler (tasmc) now has an installer script for windows [here](https://tasm.mntpoint.org/install.ps1) and for linux [here](https://tasm.mntpoint.org/linux.sh). This is a powershell script that must be ran from the command line.
+Installation scripts are available for Windows and Linux:
+  * Powershell script [here](https://tasm.mntpoint.org/install.ps1)
+  * ```powershell
+    iwr https://tasm.mntpoint.org/install.ps1 | iex
+    ```
+  * Bash script [here](https://tasm.mntpoint.org/linux.sh)
+  * ```sh
+    curl -fsSL https://tasm.mntpoint.org/linux.sh | bash
+    ```
 ## SDK Usage Instructions
-To use the current up-to-date SDK, you may do the following:
+To use the most recent SDK, you may do the following:
 1. Refer to the releases in this repo for pre-built executables
     ```bash
     # In the extracted folder with the compiler,

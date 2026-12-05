@@ -17,7 +17,12 @@ use tasmc::core::consts::GROUP_LIMIT;
 use tasmc::lexer::stdlib_dir;
 use tungstenite::{Message, connect};
 
-use crate::core::{error::ERROR_DOCS, print_errors, print_warnings, structs::Tasm};
+use crate::core::{
+    error::ERROR_DOCS,
+    print_errors, print_warnings,
+    structs::Tasm,
+    watcher::{FIRST_UNWATCHABLE_GROUP, add_group_watcher},
+};
 
 use crate::linker::{parse_module, post_link_processing};
 
@@ -104,7 +109,12 @@ struct Args {
     #[arg(long, short)]
     unordered_start: bool,
 
-    /// Directory of the standard library. By default, %APPDATA%/tasm/stdlib on windows, and ~/.local/bin/tasm/stdlib on another OS.
+    /// Adds a group watcher to the level: each group n below 1000 pulses colour channel n when it
+    /// runs, and a text object "n" with detail colour n shows it. Useful for seeing what groups activate and when for debugging.
+    #[arg(long, short)]
+    watcher: bool,
+
+    /// Directory of the standard library. By default, %APPDATA%/tasm/stdlib on windows, and ~/.local/bin/tasm/stdlib on linux/mac.
     #[arg(long, short)]
     stdlib: Option<String>,
 }
@@ -311,6 +321,22 @@ fn main() -> Result<()> {
         args.group_offset + 1,
         curr_group
     );
+
+    if args.watcher {
+        // routine groups only: auxiliary groups (from compares) aren't watched
+        let routine_groups: Vec<i16> = main_module.routines.iter().map(|r| r.group).collect();
+        let summary = add_group_watcher(&mut level, &routine_groups);
+        log!(!args.no_log, "Watching {} groups", summary.watched);
+        if !summary.unwatchable.is_empty() && !args.no_log {
+            eprintln!(
+                "warning: the group watcher can't watch groups {FIRST_UNWATCHABLE_GROUP} and up \
+                 (they have no colour channel): {} groups not watched, from {} to {}",
+                summary.unwatchable.len(),
+                summary.unwatchable[0],
+                summary.unwatchable[summary.unwatchable.len() - 1]
+            );
+        }
+    }
 
     if args.no_export {
         return Ok(());
