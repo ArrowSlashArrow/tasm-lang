@@ -120,19 +120,19 @@ So:
 
 **Possibly linked bugs:** The slicing mismatch in `args_string[..pos]` vs `args_string.trim().find(" ")` would also break if `args_string` ever had leading whitespace. -->
 
-### 2.4 🟠 Unterminated dict flags are silently dropped (verified)
+<!-- ### 2.4 🟠 Unterminated dict flags are silently dropped (verified)
 **File:** `rtasm/src/lexer.rs:717-783`
 
 **Problem:** If a dict never closes (`remap: {1=2`), `in_dict` stays true when the loop ends, and the flag is discarded with no error. The `SPAWN` compiles without the remap.
 
-**Potential fixes:** After the loop, emit E0030/E0032 if `in_dict` is still true.
+**Potential fixes:** After the loop, emit E0030/E0032 if `in_dict` is still true. -->
 
-### 2.5 🟠 Malformed dicts can panic or give unhelpful errors
+<!-- ### 2.5 🟠 Malformed dicts can panic or give unhelpful errors
 **File:** `rtasm/src/core/flags.rs:200-201`
 
 **Problem:** The dict body is taken as `value[1..value.len() - 1]` without checking that it starts with `{` and ends with `}`. A value of `}` (length 1) slices `[1..0]` and panics. Missing braces give a generic E0032.
 
-**Potential fixes:** Use `strip_prefix('{')` / `strip_suffix('}')` and return a specific error.
+**Potential fixes:** Use `strip_prefix('{')` / `strip_suffix('}')` and return a specific error. -->
 
 <!-- ### 2.6 🟠 Routine names are not validated
 **File:** `rtasm/src/lexer.rs:618-654`

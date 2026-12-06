@@ -18,8 +18,8 @@ impl Flag {
         t: FlagValueType,
         gm: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
-    ) -> Option<Self> {
-        Some(Self {
+    ) -> Result<Self, String> {
+        Ok(Self {
             value: FlagValue::try_from(val, &t, gm, aliases)?,
             ident,
             _ftype: t,
@@ -145,31 +145,35 @@ impl FlagValue {
         t: &FlagValueType,
         group_map: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
-    ) -> Option<Self> {
+    ) -> Result<Self, String> {
         match t {
-            FlagValueType::RoundSign => Some(string_to_roundsign(value)),
-            FlagValueType::Float => value.parse::<f32>().ok().map(|f| Self::Float(f)),
+            FlagValueType::RoundSign => Ok(string_to_roundsign(value)),
+            FlagValueType::Float => value
+                .parse::<f32>()
+                .map(|f| Self::Float(f))
+                .map_err(|e| e.to_string()),
             FlagValueType::Op => match value {
-                "+" => Some(Self::Op(Op::Add)),
-                "-" => Some(Self::Op(Op::Sub)),
-                "*" => Some(Self::Op(Op::Mul)),
-                "/" => Some(Self::Op(Op::Div)),
-                _ => None,
+                "+" => Ok(Self::Op(Op::Add)),
+                "-" => Ok(Self::Op(Op::Sub)),
+                "*" => Ok(Self::Op(Op::Mul)),
+                "/" => Ok(Self::Op(Op::Div)),
+                invalid => Err(format!("Invalid arithmetic operator: {invalid}")),
             },
             FlagValueType::Dict => {
-                let mut invalid_dict = false;
+                // empty: not invalid
+                let mut invalid_dict = String::new();
 
-                let parse_int = |s: &str, invalid_dict: &mut bool| -> i32 {
+                let parse_int = |s: &str, invalid_dict: &mut String| -> i32 {
                     resolve_flag_int(s)
                         .or_else(|| aliases.get(s).and_then(|a| resolve_flag_int(a)))
                         .unwrap_or_else(|| {
-                            *invalid_dict = true;
+                            *invalid_dict = format!("{s} is not a valid integer or ID");
                             0
                         })
                 };
 
                 let resolve_unparsed_entry =
-                    |s: &str, invalid_dict: &mut bool| -> UnparsedDictFlagEntry {
+                    |s: &str, invalid_dict: &mut String| -> UnparsedDictFlagEntry {
                         match split_at_str_once(s, "::") {
                             Some((left, right)) => {
                                 UnparsedDictFlagEntry::Path(SymbolPath {
@@ -199,13 +203,15 @@ impl FlagValue {
                     };
 
                 let unparsed_pairs: Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)> = value
-                    [1..value.len() - 1]
+                    .trim_start_matches("{")
+                    .trim_end_matches("}")
                     .split(',')
                     .map(|kv| {
                         let (key, v) = match split_at_str_once(kv, "=") {
                             Some(p) => p,
                             None => {
-                                invalid_dict = true;
+                                invalid_dict =
+                                    format!("couldn't parse invalid key-value pair: {kv}");
                                 ("", "")
                             }
                         };
@@ -217,16 +223,18 @@ impl FlagValue {
                     })
                     .collect::<Vec<_>>();
 
-                if invalid_dict {
-                    None
+                if invalid_dict.is_empty() {
+                    Ok(Self::ExternRefsDict(unparsed_pairs))
                 } else {
-                    Some(Self::ExternRefsDict(unparsed_pairs))
+                    Err(invalid_dict)
                 }
             }
             FlagValueType::Bool => match value {
-                "true" => Some(Self::Bool(true)),
-                "false" => Some(Self::Bool(false)),
-                _ => None,
+                "true" => Ok(Self::Bool(true)),
+                "false" => Ok(Self::Bool(false)),
+                what => Err(format!(
+                    "idk what planet you live on but `{what}` is not a valid boolean value (true or false)"
+                )),
             },
         }
     }

@@ -14,7 +14,13 @@ As of GD 2.2091, this limit is 9,999 groups.",
     
 This instruction was not found in the instruction definition table, so it is an invalid
 instruction identifier. Very similar to E0025",
-    "E0003: ---",
+    "E0003: Dict flag was not closed
+    
+This error is emitted when a flag of the dictionary type was used with a closing brace.
+
+Example:
+
+    spawn group     | remap: { 50 = 51      ; error: missing {",
 "E0004: Cannot overwrite value of counter.
 
 This error is emitted when there is an instruction in the program that tries to write to 

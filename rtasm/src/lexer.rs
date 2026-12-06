@@ -1,7 +1,10 @@
 use crate::{
     core::{
         consts::{ENTRY_POINT, INIT_ROUTINE},
-        error::{ParseErrorType, TasmError, TasmErrorType},
+        error::{
+            ParseErrorType, TasmError,
+            TasmErrorType::{self, BadFlag},
+        },
         flags::{Flag, FlagValueType, get_flag_type},
         push_error, push_error_lineless,
         structs::{
@@ -171,6 +174,19 @@ impl Tasm {
                     INIT_ROUTINE.into(),
                     "Instruction ALIAS must only have two arguments: [String, Any]".to_string(),
                     12,
+                );
+                continue;
+            }
+
+            if let Some(_) = TasmValue::get_alias_value(trimmed[0]) {
+                push_error(
+                    &mut self.errors,
+                    &self.fname,
+                    TasmErrorType::MultipleAliasDefinitions,
+                    *line,
+                    INIT_ROUTINE.into(),
+                    format!("Cannot override existing alias `{}`", trimmed[0]),
+                    14,
                 );
                 continue;
             }
@@ -837,19 +853,30 @@ fn parse_flags_str(
         }
     }
 
+    if in_dict {
+        return Err(TasmError {
+            etype: BadFlag,
+            file: file.to_owned(),
+            routine: routine.to_owned(),
+            line: curr_line,
+            details: format!("Dict flag was not closed"),
+            errcode: 3,
+        });
+    }
+
     let mut parsed_flags = vec![];
 
     for (ident, raw_value, t) in preprocessed {
         match Flag::from(ident.clone(), &raw_value, t.clone(), gm, aliases) {
-            Some(flag) => parsed_flags.push(flag),
-            None => {
+            Ok(flag) => parsed_flags.push(flag),
+            Err(msg) => {
                 return Err(TasmError {
                     etype: TasmErrorType::BadFlag,
                     file: file.to_owned(),
                     routine: routine.to_owned(),
                     line: curr_line,
                     details: format!(
-                        "Unable to parse {ident} with value of {raw_value} and type {t:?}"
+                        "Unable to parse {ident} with value of {raw_value} and type {t:?}: {msg}"
                     ),
                     errcode: 32,
                 });

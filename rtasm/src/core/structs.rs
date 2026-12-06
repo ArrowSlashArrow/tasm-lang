@@ -191,19 +191,8 @@ impl TasmValue {
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
             }))
-        } else if matches!(
-            s,
-            "ATTEMPTS" | "MAINTIME" | "POINTS" | "COLL_P_ANY" | "COLL_P1" | "COLL_P2"
-        ) {
-            match s {
-                "ATTEMPTS" => Ok(Self::GDItem(Item::Attempts)),
-                "MAINTIME" => Ok(Self::GDItem(Item::MainTime)),
-                "POINTS" => Ok(Self::GDItem(Item::Points)),
-                "COLL_P_ANY" => Ok(Self::CollBlock(Hitbox::EitherPlayer)),
-                "COLL_P1" => Ok(Self::CollBlock(Hitbox::Player1)),
-                "COLL_P2" => Ok(Self::CollBlock(Hitbox::Player2)),
-                _ => unsafe { unreachable_unchecked() },
-            }
+        } else if let Some(v) = Self::get_alias_value(s) {
+            Ok(v)
         } else if matches!(pref.to_ascii_lowercase(), 't' | 'c' | 'g' | 'b') {
             // the only possible value here is an item or a string
             let id = if let Ok(id) = remaining_i16 {
@@ -380,6 +369,18 @@ impl TasmValue {
     pub fn to_collblock(&self) -> Option<Hitbox> {
         match self {
             Self::CollBlock(h) => Some(*h),
+            _ => None,
+        }
+    }
+
+    pub fn get_alias_value(s: &str) -> Option<Self> {
+        match s {
+            "ATTEMPTS" => Some(Self::GDItem(Item::Attempts)),
+            "POINTS" => Some(Self::GDItem(Item::Points)),
+            "MAINTIME" => Some(Self::GDItem(Item::MainTime)),
+            "COLL_P1" => Some(Self::CollBlock(Hitbox::Player1)),
+            "COLL_P2" => Some(Self::CollBlock(Hitbox::Player2)),
+            "COLL_P_ANY" => Some(Self::CollBlock(Hitbox::EitherPlayer)),
             _ => None,
         }
     }
