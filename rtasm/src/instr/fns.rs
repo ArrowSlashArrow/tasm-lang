@@ -95,6 +95,7 @@ fn wait_internal(ticks: i32, line: usize) -> HandlerReturn {
             line,
             details: "Cannot wait a negative number of ticks.".to_string(),
             errcode: 6,
+            is_warn: false,
         })
     }
 }
@@ -1002,6 +1003,7 @@ pub fn instcoll(args: HandlerArgs) -> HandlerReturn {
             line: args.line,
             details: format!("Cannot detect collision between {c1:?} and {c2:?}"),
             errcode: 48,
+            is_warn: false,
         });
     }
 
@@ -1044,6 +1046,7 @@ pub fn coll(args: HandlerArgs) -> HandlerReturn {
             line: args.line,
             details: format!("Cannot detect collision between {c1:?} and {c2:?}"),
             errcode: 48,
+            is_warn: false,
         });
     }
 
@@ -1088,6 +1091,7 @@ pub fn event(args: HandlerArgs) -> HandlerReturn {
                 line: args.line,
                 details: format!("Event ID {e} is not a valid event ID."),
                 errcode: 19,
+                is_warn: false,
             });
         }
         e => e,

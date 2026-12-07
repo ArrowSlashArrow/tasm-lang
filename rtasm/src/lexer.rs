@@ -304,6 +304,7 @@ impl Tasm {
                 line: curr_line,
                 details: "Bad flag arguments: more than one | in line".into(),
                 errcode: 21,
+                is_warn: false,
             },
         ) {
             Ok((left, right)) => {
@@ -774,6 +775,7 @@ fn parse_flags_str(
                 line: curr_line,
                 details: format!("Bad flag: {flag_segment}"),
                 errcode: 30,
+                is_warn: false,
             },
         ) {
             Ok((ident, value)) => match get_flag_type(ident) {
@@ -804,6 +806,7 @@ fn parse_flags_str(
                         line: curr_line,
                         details: format!("Unrecognized flag {flag_segment}"),
                         errcode: 31,
+                        is_warn: false,
                     });
                 }
             },
@@ -819,6 +822,7 @@ fn parse_flags_str(
             line: curr_line,
             details: format!("Dict flag was not closed"),
             errcode: 3,
+            is_warn: false,
         });
     }
 
@@ -837,6 +841,7 @@ fn parse_flags_str(
                         "Unable to parse {ident} with value of {raw_value} and type {t:?}: {msg}"
                     ),
                     errcode: 32,
+                    is_warn: false,
                 });
             }
         }
@@ -876,6 +881,7 @@ pub fn validate_tasm_value(
                         line: curr_line,
                         details: "Cannot spawn init routine.".to_string(),
                         errcode: 33,
+                        is_warn: false,
                     });
                     None
                 }
@@ -890,6 +896,7 @@ pub fn validate_tasm_value(
                         "Routine {s} has no instructions, so it has no group. Add a `nop` to it to use it as a target that does nothing."
                     ),
                     errcode: 47,
+                    is_warn: false,
                 });
                 None
             }

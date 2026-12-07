@@ -190,10 +190,10 @@ So:
 
 **Potential fixes:** Add a separate `TasmValue::Literal` (or a flag) for escaped strings that skips routine resolution. -->
 
-### 2.13 🟡 Nested `::` paths silently become strings (verified)
+<!-- ### 2.13 🟡 Nested `::` paths silently become strings (verified)
 **File:** `rtasm/src/core/structs.rs:182-189, 374-390`
 
-**Problem:** `a::b::c` fails `split_at_str_once` and falls through to `String`, giving E0027 `[String]` instead of "nested module paths are not supported".
+**Problem:** `a::b::c` fails `split_at_str_once` and falls through to `String`, giving E0027 `[String]` instead of "nested module paths are not supported". -->
 
 ### 2.14 🟡 `IMPORT` failures are partly silent and lose `_init`
 **File:** `rtasm/src/lexer.rs:121-181`
@@ -201,7 +201,6 @@ So:
 **Problem:**
 - If `TasmValue::to_value` fails (e.g. `IMPORT c0`), the import is silently skipped.
 - On a non-path argument the function `return`s early **without restoring** `routine_data[0].lines`, which were taken with `mem::take`. The rest of `_init` disappears.
-- Flags on `IMPORT`/`ALIAS` lines are silently ignored.
 
 **Potential fixes:** Use `continue` instead of `return`, report every failure, and reject flags on directives.
 

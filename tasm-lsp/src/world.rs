@@ -361,5 +361,6 @@ pub fn lex(text: &str, fname: &str, require_entry_point: bool) -> Result<Tasm, T
         line: 0,
         details: "The compiler crashed while parsing this file.".into(),
         errcode: -1,
+        is_warn: false,
     })
 }

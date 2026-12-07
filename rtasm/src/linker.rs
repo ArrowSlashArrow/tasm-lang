@@ -819,7 +819,7 @@ pub fn post_link_processing(
 
     if errors.is_empty() {
         let warnings = remapped_group_warnings(&module.routines, &item_remaps, &module.fname);
-        module.warnings.extend(warnings);
+        module.errors.extend(warnings);
         Ok(last_group)
     } else {
         Err(errors)
@@ -925,6 +925,7 @@ fn remap_warning(routine_ident: &str, main_file: &str, line: usize, details: Str
         line,
         details,
         errcode: 49,
+        is_warn: true,
     }
 }
 
@@ -954,6 +955,7 @@ fn find_handler_for_instr(
                     instr.ident
                 ),
                 errcode: 42,
+                is_warn: false,
             })
         }
     }

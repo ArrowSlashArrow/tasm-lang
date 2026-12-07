@@ -303,7 +303,10 @@ fn main() -> Result<()> {
         args.unordered_start,
     );
     if !args.no_log {
-        print_warnings(&main_module.warnings);
+        print_warnings(main_module.errors.iter().filter_map(|w| match w.is_warn {
+            true => Some(w),
+            false => None,
+        }));
     }
     let mut level = match compiled {
         Err(e) => {

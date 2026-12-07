@@ -267,6 +267,7 @@ impl Tasm {
                 line: instr.line_number,
                 details: capped_modifier_warning(&capped),
                 errcode: 48,
+                is_warn: true,
             });
         }
         for obj in data.objects.into_iter() {
@@ -298,6 +299,7 @@ impl Tasm {
             errcode,
             line,
             details,
+            is_warn: false,
         })
     }
 
@@ -309,6 +311,7 @@ impl Tasm {
             errcode,
             line: 0,
             details,
+            is_warn: false,
         })
     }
 }
@@ -348,8 +351,8 @@ mod display_name_tests {
 
 /// Warnings are printed without the `[E00NN]` tag of errors, so tools that look for that tag
 /// (like the VS Code extension) don't take a successful compile for a failed one.
-pub fn print_warnings(ws: &[TasmError]) {
-    for w in ws {
+pub fn print_warnings<'a, I: IntoIterator<Item = &'a TasmError>>(ws: I) {
+    for w in ws.into_iter() {
         if w.line != 0 {
             eprintln!(
                 "warning: {} @ {}:{} (E{:0>4}): {}",

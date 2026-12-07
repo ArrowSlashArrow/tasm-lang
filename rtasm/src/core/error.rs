@@ -264,7 +264,8 @@ pub struct TasmError {
     pub line: usize,     // 0 if doesnt use a line (like ExceedsGroupLimit)
     pub details: String, // details msg
     // this is necessary to differentiate between different kinds of the same error type
-    pub errcode: i32, // unique code for a specific error
+    pub errcode: i32,  // unique code for a specific error
+    pub is_warn: bool, // type of err that does not prevent compilation
 }
 
 #[derive(Debug, Clone, Copy)]

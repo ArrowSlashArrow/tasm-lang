@@ -443,7 +443,7 @@ fn large_modifiers_warn() {
     res.handle_routines_inner("test", last_group, false, false)
         .unwrap();
     let lines = res
-        .warnings
+        .errors
         .iter()
         .map(|w| (w.errcode, w.line + 1))
         .collect::<Vec<_>>();
@@ -458,7 +458,7 @@ fn item_remaps_of_groups_warn() {
     ))
     .unwrap();
     let lines = res
-        .warnings
+        .errors
         .iter()
         .map(|w| (w.errcode, w.line + 1))
         .collect::<Vec<_>>();
