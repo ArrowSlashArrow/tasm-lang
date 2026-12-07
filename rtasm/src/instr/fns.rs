@@ -981,7 +981,9 @@ pub fn raw_trigger(args: HandlerArgs) -> HandlerReturn {
                 .with_pos(x, y)
                 .with_spawnable(true)
                 .with_multitrigger(true);
-            o.config.add_group(*group);
+            if *group != 0 {
+                o.config.add_group(*group);
+            }
             o
         })
         .collect::<Vec<GDObject>>();

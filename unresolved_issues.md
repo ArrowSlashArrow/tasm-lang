@@ -330,12 +330,12 @@ So:
 
 **Potential fixes:** Error or warn on position ≤ 0 and duplicates.
 
-### 4.6 🟡 `RAWTRG` in `_init` adds group 0
+<!-- ### 4.6 🟡 `RAWTRG` in `_init` adds group 0
 **File:** `rtasm/src/instr/fns.rs:878-901`
 
 **Problem:** `args.cfg.groups.get(0).unwrap_or(&Group::Regular(0))` adds group 0 to the objects when used in `_init`.
 
-**Potential fixes:** Skip `add_group` when there is no routine group.
+**Potential fixes:** Skip `add_group` when there is no routine group. -->
 
 ### 4.7 🟡 `RAW`/`RAWTRG` can't contain `;` or `|`, and tabs are rewritten
 **Files:** `rtasm/src/lexer.rs:858-863`, `rtasm/src/instr/fns.rs:866-901`
