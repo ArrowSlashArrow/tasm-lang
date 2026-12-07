@@ -22,178 +22,72 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 
 ---
 
+<!--
+## Fixed issues
+- 1.1. Auxiliary groups no longer collide with routine groups or with each other
+- 1.2. An empty `_init` no longer gives the next routine group 0
+- 1.3. Empty routines get no group, and referencing one is an error (E0047)
+- 1.4. The group limit (E0001) is checked after auxiliary groups are allocated
+- 1.5. Imported modules no longer leave gaps in the group range
+- 1.6. `Using groups X - Y` includes auxiliary groups
+- 1.7. `--group-offset` rejects negative values and values above the group limit
+- 2.1. `ALIAS` with one argument reports E0012 instead of panicking
+- 2.2. Non-ASCII characters after `C`/`T`/`G`/`b` no longer panic
+- 2.3. Instructions without arguments accept flags
+- 2.4. Unterminated dict flags are reported as errors
+- 2.5. Dict flags emit useful errors
+- 2.6. Routine names are validated
+- 2.7. Aliases can't shadow routines (E0046) or built-ins
+- 2.8. Indented lines before the first routine are an error
+- 2.9. Item, group and collision block IDs are range-checked
+- 2.11. Hex syntax is consistent
+- 2.12. `\`-escaped strings are literals and never resolve to routines
+- 2.17. The module docs in `lexer.rs` are up to date
+- 3.2. `COLL`'s `nospawn` and `onexit` flags are registered
+- 4.1. 3-argument `DIV`/`FLDIV` with a number divides
+- 4.2. References to the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` are gone
+- 4.3. `WAITS` follows the spawn-order speed and rounds instead of truncating
+- 4.6. `RAWTRG` in `_init` no longer adds group 0
+- 5.1. Level labels show `module::name` instead of absolute file paths
+- 6.1. `tasmc` exits with a non-zero status on errors
+- 7.1. A missing savefile is reported as an error
+- 7.2. `--clipboard` no longer panics
+- 7.6. The WSLive payload is valid JSON
+- 7.7. The `-e` flag is no longer misused
+- 9.1. `math::modulo_fork` no longer remaps its own inputs
+- 9.2. `consts::NEG_INT_LIMIT` is -2147483648
+- 9.6. Stdlib naming follows CONTRIBUTING.md
+- 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
+- 10.4. Stale test infrastructure is removed
+- 11.1. There is one reference page
+- 11.4. The Retype config has the real site URL
+- 12.1. Installers validate input and download before removing the existing install
+- 12.4. `.gitattributes` forces LF for shell scripts, and `.gitignore` is cleaned up
+- 12.5. `scripts/stdlib_memory.py` matches the stdlib
+- 12.6. The VS Code extension's metadata, README and grammar are fixed
+-->
+
 ## 1. Compiler: group allocation
 
-<!-- ### 1.1 🔴 Auxiliary groups collide with routine groups and with each other
-**Files:** `rtasm/src/core/mod.rs:237`, `rtasm/src/instr/fns.rs:364-371, 467-487, 541, 579-580`, `rtasm/src/main.rs` (`parse_main` return value)
-
-**Problem:** Base compares and `SRAND`/`FRAND` put their intermediate spawn triggers in "auxiliary" groups that start at `self.curr_group`. That value is the group of the **last routine** (the counter is not advanced past it), and handlers don't agree on how to use it:
-- Spawn compares and `SRAND` use `curr_group` (and `+1` for `FRAND`), then advance by 1 or 2.
-- Fork compares use `curr_group + 1` and `curr_group + 2`, then advance by 2. The *next* instruction's first aux group is therefore the fork's `+2` group.
-
-So:
-- The first spawn compare in a program shares a group with the last routine. Spawning that routine also fires the compare's spawn trigger.
-- A fork followed by any other base compare shares a group. For example, after `FE a, b, ...` then `SE c, ...`, FE's "true" spawn trigger and SE's spawn trigger end up in the same group, so either branch fires both.
-
-**Potential fixes:**
-- Start auxiliary allocation at `last_routine_group + 1`.
-- Make every handler use the half-open range `[curr_group, curr_group + n)` and advance by `n`. Better still, have handlers *request* groups from an allocator instead of computing offsets themselves.
-- Add a test that compiles a program with consecutive compares and asserts that every aux group is unique and distinct from the routine groups.
-
-**Possibly linked bugs:** Spurious spawns, double execution, and "random" misbehaviour in programs with many branches. It may explain some race-like behaviour noted in comments (e.g. `example_programs/list_search.tasm`, which needs `kill` twice). The routine-group collision was observed in an earlier session: the SE spawn trigger was given the same group as routine `a`. -->
-
-<!-- ### 1.2 🔴 An empty `_init` routine gives the next routine group 0 (verified)
-**File:** `rtasm/src/lexer.rs:597-615`
-
-**Problem:** `index_routines` decrements `curr_group` once because the routine is `_init`, and again because it is empty. With `_init:` followed by a blank line and `_start:`, `_start` gets group **0** and the compiler prints `Using groups 1 - 0`. `post_link_processing` then dedups routines by group (`linker.rs:661-662`), so a group-0 routine can silently replace another one.
-
-**Potential fixes:** Restructure the "commit previous routine" logic so that each routine is decided once (init → no group; empty → no group; else → next group). Don't do it with paired decrements. Assert `group >= 1` for non-init routines.
-
-**Possibly linked bugs:** 2.2, 5.6. -->
-
-<!-- ### 1.3 🔴 Spawning an empty routine spawns the *next* routine (verified)
-**File:** `rtasm/src/lexer.rs:604-615`
-
-**Problem:** An empty routine's name is inserted into `routine_group_map` *before* its group is given back to the counter. The next routine then reuses that group. So for `empty:` (no body) followed by `b: ...`, `SPAWN empty` compiles to `SPAWN g<b>`. The docs say empty routines are skipped, and the book recommends empty routines as "do nothing" branch targets, so this is actively dangerous.
-
-**Potential fixes:**
-- Either don't register empty routines and emit an error ("routine `x` has no instructions") when they are referenced,
-- or give them a group and place nothing (a cheap, valid "do nothing" target).
-- `stdlib/mem_8bit.tasm::mem_end` relies on a placeholder routine. Check that it still works after the fix (it currently contains `nop`, which avoids the bug).
-
-**Possibly linked bugs:** Any `IFE x, nothing, ...` pattern where `nothing:` is empty. -->
-
-<!-- ### 1.4 🟠 Group limit is checked before, not after, auxiliary groups
-**File:** `rtasm/src/core/mod.rs:93-102`
-
-**Problem:** `curr_group > GROUP_LIMIT` is only checked at the start of each routine. Auxiliary groups allocated by the last routine's instructions can exceed 9,999 without E0001. The check also happens during placement, so it can't account for all groups up front.
-
-**Potential fixes:** Check after allocating groups for every instruction, or compute the total before placement. -->
-
-<!-- ### 1.5 🟠 Imported modules reserve groups for routines that are never linked
-**File:** `rtasm/src/linker.rs:154-156`
-
-**Problem:** `start_using_this_group` is advanced by *every* routine in an imported module, but only the referenced routines (and their dependencies) are copied in. This leaves holes in the group range. For example, `example_programs/stdlib_modulo.tasm` reports `Using groups 1 - 12` but only uses 7 routine groups.
-
-**Potential fixes:** Assign groups lazily, after reachability is known (a separate "assign groups" pass after linking).
-
-**Possibly linked bugs:** 5.2 (unreferenced routines are also linked). -->
-
-<!-- ### 1.6 🟠 `Using groups X - Y` excludes auxiliary groups
-**File:** `rtasm/src/main.rs:264-269`
-
-**Problem:** The printed range only covers routine groups. Users choosing `--group-offset` or placing their own objects can't tell which groups the program really uses.
-
-**Potential fixes:** Print the true final range, e.g. `Using groups 1 - 5 (routines), 6 - 11 (compare helpers)`.
-
-### 1.7 🟠 `--group-offset` accepts negative values (verified)
-**File:** `rtasm/src/main.rs` (`group_offset: i16`)
-
-**Problem:** `--group-offset=-5` compiles and prints `Using groups -4 - -4`. Negative and zero group IDs are invalid in GD.
-
-**Potential fixes:** Use `clap::value_parser!(i16).range(0..GROUP_LIMIT)`. -->
+All issues in this section are fixed.
 
 ---
 
 ## 2. Compiler: lexer and value parsing
 
-<!-- ### 2.1 🔴 `ALIAS` with one argument panics (verified)
-**File:** `rtasm/src/lexer.rs:201-232`
-
-**Problem:** E0012 is pushed when the argument count is wrong, but execution continues and indexes `trimmed[1]`. The input `ALIAS foo` crashes with `index out of bounds`. The same pattern exists for `IMPORT` (`lexer.rs:135-148`), which keeps using `trimmed[0]` after the error.
-
-**Potential fixes:** `continue` after pushing the error. -->
-<!-- 
-### 2.2 🔴 Panic on a non-ASCII character after `C`/`T`/`G`/`b` (verified)
-**File:** `rtasm/src/core/structs.rs:167-177`
-
-**Problem:** `&remaining[0..1]` and `&remaining[1..]` slice by byte. Any token whose first character is `c`, `t`, `g` or `b` and whose second character is multi-byte panics. For example, the IOBlock label `té` gives `byte index 1 is not a char boundary`. These slices are computed eagerly for every token.
-
-**Potential fixes:** Use `remaining.chars().next()` and `char_indices`, or only compute the hex path when `remaining.starts_with('x')`. -->
-
-<!-- ### 2.3 🔴 Instructions with no arguments can't take flags (verified)
-**File:** `rtasm/src/lexer.rs:378, 471-480`
-
-**Problem:** For `RPERSALL | ordered:false`, the left side is `"RPERSALL "` with a trailing space. `args_string.trim().find(" ")` finds nothing, and the untrimmed string is uppercased into `"RPERSALL "`. That fails with `E0025 Unrecognized instruction RPERSALL ` (note the trailing space). This affects `NOP`, `BREAKPOINT`, `RPERSALL` and `UNPERSALL`.
-
-**Potential fixes:** Trim `args_string` once at the start and use the trimmed value everywhere (including the slicing at line 392, which currently indexes the untrimmed string with a position from the trimmed one).
-
-**Possibly linked bugs:** The slicing mismatch in `args_string[..pos]` vs `args_string.trim().find(" ")` would also break if `args_string` ever had leading whitespace. -->
-
-<!-- ### 2.4 🟠 Unterminated dict flags are silently dropped (verified)
-**File:** `rtasm/src/lexer.rs:717-783`
-
-**Problem:** If a dict never closes (`remap: {1=2`), `in_dict` stays true when the loop ends, and the flag is discarded with no error. The `SPAWN` compiles without the remap.
-
-**Potential fixes:** After the loop, emit E0030/E0032 if `in_dict` is still true. -->
-
-<!-- ### 2.5 🟠 Malformed dicts can panic or give unhelpful errors
-**File:** `rtasm/src/core/flags.rs:200-201`
-
-**Problem:** The dict body is taken as `value[1..value.len() - 1]` without checking that it starts with `{` and ends with `}`. A value of `}` (length 1) slices `[1..0]` and panics. Missing braces give a generic E0032.
-
-**Potential fixes:** Use `strip_prefix('{')` / `strip_suffix('}')` and return a specific error. -->
-
-<!-- ### 2.6 🟠 Routine names are not validated
-**File:** `rtasm/src/lexer.rs:618-654`
-
-**Problem:** Any unindented token ending in `:` becomes a routine: `c5:`, `g2:`, `inf:`, `nan:`, `a::b:`, `123:`. When referenced, these names parse as a counter, group, number or external symbol instead of the routine. A label with an instruction on the same line (`loop: ADD C1, 1`) gives a bare `E0029 Bad token.` with no line number (see 6.3).
-
-**Potential fixes:**
-- Validate routine names at declaration (`[A-Za-z_][A-Za-z0-9_]*`, and not parseable as another value), with a clear error.
-- Give `label: instr` a specific error, or support it. -->
-
-<!-- ### 2.7 🟠 Aliases silently shadow routines and built-ins
-**File:** `rtasm/src/lexer.rs:184-251, 444-450`
-
-**Problem:** Alias substitution happens before routine lookup, so `ALIAS a, C5` plus a routine `a:` makes `SPAWN a` fail with a confusing E0027 `[Item]`. E0014 ("alias identifier is a built-in") is documented but never emitted, so `ALIAS POINTS, C5` is accepted and silently rewrites every later use of `POINTS`.
-
-**Potential fixes:** Reject alias names that collide with routine names or built-ins (emit E0014), and validate alias names with the same rules as routine names. -->
-
-<!-- ### 2.8 🟠 Indented lines before the first routine are silently ignored (verified)
-**File:** `rtasm/src/lexer.rs:668-674`
-
-**Problem:** An indented instruction at the top of a file (before any label) is dropped with no warning.
-
-**Potential fixes:** Emit an error ("instruction outside of a routine"). -->
-
-<!-- ### 2.9 🟠 Item and group IDs above 9,999 are accepted; out-of-range `i16` IDs become strings (verified)
-**File:** `rtasm/src/core/structs.rs:209-226`
-
-**Problem:**
-- Only `id <= 0` is rejected, yet the message says the range is `[1, GROUP_LIMIT]`. `C20000` compiles.
-- `C40000` overflows `i16`, falls back to `String`, and produces a confusing E0027 (`[String, Number]`).
-- `b0` and `b-3` are accepted as collision blocks with no range check (verified).
-
-**Potential fixes:** Parse the ID as a wider integer, then range-check to `[1, 9999]` with E0017 for every prefix, including `b`.
-
-**Possibly linked bugs:** Docs say IDs above 9,999 are unsupported, but the compiler is silent about them.
-
-### 2.10 🟠 Non-finite numbers are accepted as arguments (verified)
+<!-- ### 2.10 🟠 Non-finite numbers are accepted as arguments (verified)
 **File:** `rtasm/src/core/structs.rs:240-242`
 
 **Problem:** `nan`, `inf` and `infinity` parse as numbers (`MOV C1, nan` compiles). Float *flags* reject non-finite values (`flags.rs:152`), so arguments and flags are inconsistent.
 
 **Potential fixes:** Reject non-finite numbers in `to_value`, or document them. -->
-<!-- 
-### 2.11 🟡 Inconsistent hex syntax
-**File:** `rtasm/src/core/structs.rs:173-177, 243-253`
-
-**Problem:** Numbers use `0x1F`, but IDs use `Cx1F` (and `C0x1F` is a string). `0X1F` (uppercase X) isn't supported, negative hex isn't supported, and `bx5` isn't supported for collision blocks.
-
-**Potential fixes:** Accept `C0x1F` (and drop or deprecate `Cx1F`), and allow `0X`. -->
-
-<!-- ### 2.12 🟡 `\` escape doesn't stop routine resolution
-**File:** `rtasm/src/lexer.rs:817-843`
-
-**Problem:** `\foo` becomes `String("foo")`, and `validate_tasm_value` then turns any string that matches a routine name into a `RoutineRef`. An escaped IOBlock label that matches a routine name therefore fails to compile.
-
-**Potential fixes:** Add a separate `TasmValue::Literal` (or a flag) for escaped strings that skips routine resolution. -->
 
 <!-- ### 2.13 🟡 Nested `::` paths silently become strings (verified)
 **File:** `rtasm/src/core/structs.rs:182-189, 374-390`
 
-**Problem:** `a::b::c` fails `split_at_str_once` and falls through to `String`, giving E0027 `[String]` instead of "nested module paths are not supported". -->
+**Problem:** `a::b::c` fails `split_at_str_once` and falls through to `String`, giving E0027 `[String]` instead of "nested module paths are not supported". 
+
+wontfix -->
 
 ### 2.14 🟡 `IMPORT` failures are partly silent and lose `_init`
 **File:** `rtasm/src/lexer.rs:121-181`
@@ -222,12 +116,7 @@ So:
 
 **Potential fixes:** Return an error instead of panicking. Look in `$TASM_STDLIB`, then next to `current_exe()`, then the install directory.
 
-<!-- ### 2.17 ⚪ Outdated module docs in `lexer.rs`
-**File:** `rtasm/src/lexer.rs:1-38`
-
-**Problem:** The doc comment mentions `MALLOC` and memory cells (removed), says instructions are "separated by 1 unit" (only in release mode), and says `_start` is "assigned group 1" (it's assigned in declaration order). It also says to indent "by at least 2 or 4 spaces" (any indentation works).
-
-### 2.18 ⚪ Dead or misleading code in `structs.rs`
+<!-- ### 2.18 ⚪ Dead or misleading code in `structs.rs`
 **File:** `rtasm/src/core/structs.rs`
 
 **Problem:**
@@ -248,13 +137,6 @@ So:
 **Problem:** `get_flag_type` is one global registry, so a flag that an instruction doesn't read is silently ignored (e.g. `MOV C1, 2 | ordered:false`, or `delay` on a compare). Typos in valid-looking positions go unnoticed.
 
 **Potential fixes:** Add the accepted flags to each `INSTR_SPEC` entry and emit an error (or warning) for unused flags. This also documents flags in code.
-
-<!-- ### 3.2 🔴 `COLL` reads unregistered flags
-**File:** `rtasm/src/instr/fns.rs:964-969`, `rtasm/src/core/flags.rs:288-316`
-
-**Problem:** `coll` reads `nospawn` and `onexit`, but they are missing from `get_flag_type`, so using them gives E0031. `docs/index.md:204, 562-563` advertises them.
-
-**Potential fixes:** Add `"nospawn" | "onexit" => Bool` to `get_flag_type`. -->
 
 ### 3.3 🟠 Duplicate flags are silently accepted (verified)
 **File:** `rtasm/src/core/mod.rs:223-227`
@@ -300,42 +182,12 @@ So:
 
 ## 4. Compiler: instruction handlers
 
-<!-- ### 4.1 🔴 3-argument `DIV`/`FLDIV` with a number multiplies 
-**File:** `rtasm/src/instr/fns.rs:226-261`
-
-**Problem:** `arithmetic_2items_num` always sets `multiply_mod = !divmod` (default `true`). `DIV C1, C2, 4` compiles to `C1 = C2 * 4`. The workaround is `| divmod:true`.
-
-**Potential fixes:** Default `divmod` to `op == Op::Div`.
-
-**Possibly linked bugs:** `stdlib/compare.tasm` (`div c3, c3, 2 | resmode:+ iter:/`) may depend on the current multiply behaviour (`d / (|d|*2)`). Check and adjust it when fixing.-->
-
-<!-- ### 4.2 🟠 `ADDM`/`SUBM`/`ADDD`/`SUBD` removed but still referenced (uncommitted change)
-**Files:** `rtasm/src/instr/mod.rs`, `rtasm/src/instr/fns.rs` (working tree), `tests/all_instructions.tasm:19-22`, `docs/index.md:100-115`, `docs/updated_docs_v1.md` §3.1.2.1.2, `docs/book/09-debugging.md` §9.5, `vscode-ext/syntaxes/tasm.tmLanguage.json`
-
-**Problem:** The instructions are gone from `INSTR_SPEC`, so `cargo test` fails (`compile_success_all_instructions`). The docs, book and syntax highlighting still describe them, including the old "modifier swapped" bug.
-
-**Potential fixes:** Remove them from the test, docs, book and grammar, and mention the replacement (`ADD ... | itemmod:x [divmod:true]`). Or restore them with the modifier fixed (they previously compiled with the multiply/divide modifier swapped). -->
-
-<!-- ### 4.3 🟡 `WAITS` is scaled by the build mode but `WAIT`/`NOP` aren't
-**File:** `rtasm/src/instr/fns.rs:99-108`
-
-**Problem:** `WAIT n` means "n spaces" (n ticks in release, 30n in debug), while `WAITS s` means real time in both modes. The same program can have different relative timing between debug and release. `WAITS` also truncates (`as i32`), so `WAITS 0.003` is 0 ticks with no warning.
-
-**Potential fixes:** Pick one model (spaces or real time) and document it, or add a separate debug-mode time-scale flag. Warn when `WAITS` rounds to 0. -->
-
 ### 4.4 🟡 IOBlock positions aren't validated
 **File:** `rtasm/src/instr/fns.rs:763-790`
 
 **Problem:** Negative positions, position 0 (which overlaps the automatic `start` block) and duplicate positions are accepted silently.
 
 **Potential fixes:** Error or warn on position ≤ 0 and duplicates.
-
-<!-- ### 4.6 🟡 `RAWTRG` in `_init` adds group 0
-**File:** `rtasm/src/instr/fns.rs:878-901`
-
-**Problem:** `args.cfg.groups.get(0).unwrap_or(&Group::Regular(0))` adds group 0 to the objects when used in `_init`.
-
-**Potential fixes:** Skip `add_group` when there is no routine group. -->
 
 ### 4.7 🟡 `RAW`/`RAWTRG` can't contain `;` or `|`, and tabs are rewritten
 **Files:** `rtasm/src/lexer.rs:858-863`, `rtasm/src/instr/fns.rs:866-901`
@@ -353,14 +205,16 @@ So:
 - Only one event per trigger is supported, although GD event triggers accept several.
 - E0019 is reused here while `structs.rs:241` says "errcode 18 and 19 are defunct".
 
-### 4.9 ⚪ Misleading internal names
+<!-- ### 4.9 ⚪ Misleading internal names
 **File:** `rtasm/src/instr/mod.rs:477-497`, `rtasm/src/instr/fns.rs`
 
 **Problem:**
 - `LowerCompOp::le` means **less than** and `leq` means less-or-equal (likewise `ge`/`geq`). `le` conventionally means `<=`.
 - `KILL` maps to `stop`, and `TOGGLEON`/`TOGGLEOFF` map to `ton`/`toff`.
 - `GROUP_SPAWN_DELAY` (0.0044 s) is documented as "length of 1 game tick", but a tick is 1/240 ≈ 0.004167 s.
-- `placeholder_panic_fn` doesn't panic (it returns an error with code `-1`, which prints as `[E-001]`).
+- `placeholder_panic_fn` doesn't panic (it returns an error with code `-1`, which prints as `[E-001]`). 
+
+wontfix -->
 
 ### 4.10 🟡 Inconsistent argument order across instructions
 **File:** `rtasm/src/instr/mod.rs:353-357`
@@ -372,13 +226,6 @@ So:
 ---
 
 ## 5. Compiler: linker and modules
-
-<!-- ### 5.1 🔴 Absolute file paths are written into the level
-**Files:** `rtasm/src/linker.rs:329-337`, `rtasm/src/core/mod.rs:109-118`
-
-**Problem:** Imported routines are renamed to `<canonical path>::<ident>`. That name is used for the routine label text in the level, e.g. `2: \\?\C:\Users\<name>\...\math.tasm::modulo`. This leaks the author's username and directory layout into shared levels, and makes labels very long.
-
-**Potential fixes:** Keep the mangled name for internal uniqueness, but display `module::ident` (stem plus identifier) in labels and messages. -->
 
 ### 5.2 🟠 Linking is not lazy for references inside unused routines
 **File:** `rtasm/src/linker.rs:165-171`
@@ -446,13 +293,6 @@ So:
 
 ## 6. Compiler: errors and diagnostics
 
-<!-- ### 6.1 🔴 `tasmc` exits with status 0 on compile errors (verified)
-**File:** `rtasm/src/main.rs:192-311`
-
-**Problem:** `main` returns `()` on every path, so scripts and CI can't detect failures.
-
-**Potential fixes:** Return `std::process::ExitCode` (1 on any error). -->
-
 ### 6.2 🟠 Errors on the first line of a file lose their location (verified)
 **File:** `rtasm/src/core/error.rs:223-245`
 
@@ -514,20 +354,6 @@ So:
 
 ## 7. Compiler: CLI and export
 
-<!-- ### 7.1 🟠 Savefile not found is reported as success
-**File:** `rtasm/src/main.rs:131-142`
-
-**Problem:** If the savefile can't be found, the compiler logs a hint and returns `Ok(())`. Combined with 6.1, scripts can't tell that nothing was exported. Writing to the savefile while GD is running is also not detected.
-
-**Potential fixes:** Return an error. Optionally detect a running GD process and refuse or warn. -->
-
-<!-- ### 7.2 🟠 `--clipboard` can panic
-**File:** `rtasm/src/main.rs:282-291`
-
-**Problem:** `ClipboardContext::new().unwrap()` panic on headless or unsupported systems. The docs say the flag is Windows-only, but `cli-clipboard` is cross-platform, and on musl/X11-less builds it may not link or work.
-
-**Potential fixes:** Handle the errors, and clarify the platform support. -->
-
 ### 7.3 🟡 Export options are mutually exclusive but not declared as such
 **File:** `rtasm/src/main.rs` (`Args`)
 
@@ -548,20 +374,6 @@ So:
 **Files:** `rtasm/src/main.rs:275-280`, `rtasm/src/core/mod.rs:74`
 
 **Problem:** Every level is forced into platformer mode, and the version is fixed to `GD22081`. Neither is configurable.
-
-<!-- ### 7.6 🟡 WSLive payload is built by string formatting
-**File:** `rtasm/src/main.rs:116-123`
-
-**Problem:** The JSON is assembled with `format!` and no escaping. Object strings containing `"` or `\` (possible in text objects or `RAW` input) would produce invalid JSON.
-
-**Potential fixes:** Use `serde_json`. -->
-
-<!-- ### 7.7 ⚪ `-e` short flag is ambiguous
-**File:** `rtasm/src/main.rs:82-84`
-
-**Problem:** `-e` is `--error-help`, which takes a number. `rtasm/profile.ps1` passes a bare `-e`, which is a CLI error. `error_help: usize` with a default of `0` doubles as "not set".
-
-**Potential fixes:** Use `Option<usize>`, and consider a subcommand (`tasmc explain E0027`) that accepts the `E0027` form as well as `27`. -->
 
 ---
 
@@ -613,18 +425,6 @@ So:
 
 Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and read. All stdlib files compile with `--no-entry-point`.
 
-<!-- ### 9.1 🟠 `math::modulo_fork` remaps collide with its own inputs
-**File:** `stdlib/math.tasm` (`modulo_fork`)
-
-**Problem:** The routine takes its branch targets as `g1`/`g2` (passed by remap) and its inputs as `C1`/`C2`. Remapping IDs 1 and 2 also remaps `C1` and `C2` (see 8.3). Its doc comment also names the targets `g3`/`g4`.
-
-**Potential fixes:** Use high reserved IDs for the targets (as `vec.tasm` does with 9991–9994), and fix the comment. -->
-<!-- 
-### 9.2 🟡 `consts::NEG_INT_LIMIT` is wrong
-**File:** `stdlib/consts.tasm`
-
-**Problem:** The value is `-21247483648` and should be `-2147483648`. -->
-
 ### 9.3 🟡 Programs that need `--group-offset` don't say so
 **Files:** `example_programs/fib_in_memory.tasm`, `example_programs/list_search.tasm`
 
@@ -643,13 +443,6 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 **Problem:** They use the removed `LMALLOC`/`INITMEM`/`LM*`/`MEMREG`/`PTRPOS` instructions. Their tests are commented out, but the files remain in the "valid examples" folder.
 
 **Potential fixes:** Port them to `mem_8bit`, or move them to `old/`.
-
-<!-- ### 9.6 🟡 Stdlib naming doesn't follow CONTRIBUTING.md
-**Files:** `stdlib/*.tasm`, `CONTRIBUTING.md`
-
-**Problem:** CONTRIBUTING requires internal routines to be prefixed `_std_{filename}_`, but the stdlib uses `__name` (e.g. `__ok`, `__wait_until_other`, `__check_bounds`) or no prefix (`bit_8_on`, `temp`). Magic numbers also remain (e.g. `128`, `8200` in `mem_8bit`).
-
-**Potential fixes:** Update either the rule or the code so that they agree. -->
 
 ### 9.7 🟡 Unfinished stdlib modules
 **Files:** `stdlib/math.tasm` (`exponent:` has no body; "TODO: implement these in branchless"), `stdlib/compare.tasm` (todo list; only `greater`, `less`, `less_eq`), `stdlib/bits.tasm` (todo: shifts), `stdlib/vec.tasm` ("not verified to work")
@@ -719,11 +512,6 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 ## 10. Tests
 
-<!-- ### 10.1 🔴 `cargo test` fails on the current working tree (verified)
-**File:** `tests/all_instructions.tasm:19-22`
-
-**Problem:** It uses the removed `ADDM`/`ADDD`/`SUBM`/`SUBD` (see 4.2). -->
-
 ### 10.2 🟡 Tests only check whether compilation succeeds or fails
 **File:** `rtasm/src/tests.rs`
 
@@ -742,26 +530,9 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Potential fixes:** Add a test for every file in `stdlib/` and `example_programs/` (or a glob-driven test), and assert the expected error codes.
 
-<!-- ### 10.4 ⚪ Stale and duplicate test infrastructure
-**Files:** `rtasm/src/tests.rs`, `rtasm/profile.ps1`
-
-**Problem:** The commented-out benchmark and `example_no_entry_point` macro arm are dead code. `profile.ps1` references a nonexistent `tests/big_malloc.tasm` and passes a bare `-e`. -->
-
 ---
 
 ## 11. Documentation
-
-<!-- ### 11.1 🟠 Two "Home" pages and divergent references
-**Files:** `docs/index.md`, `docs/updated_docs_v1.md`, `docs/book/*`
-
-**Problem:** Both reference files have `label: Home`. `index.md` still documents:
-- the `=` flag syntax and `nospawn`/`onexit`;
-- `ADDM`/`SUBM`/`ADDD`/`SUBD`;
-- old init-only rules and merge-conflict markers.
-
-The book links to `../index.md` anchors that only exist in `updated_docs_v1.md`.
-
-**Potential fixes:** Replace `index.md` with `updated_docs_v1.md` once reviewed, then update it for the uncommitted changes (`ADDM` removal, `IMPORTSTD` fix). -->
 
 ### 11.2 🟠 Docs describe bugs that have been fixed, and vice versa
 **Files:** `docs/updated_docs_v1.md` §3.1.2.11, `docs/book/07-modules.md` §7.6, `docs/book/09-debugging.md` §9.5
@@ -779,22 +550,9 @@ The book links to `../index.md` anchors that only exist in `updated_docs_v1.md`.
 
 **Potential fixes:** Replace the tutorial with a link to `docs/book/`, or port it to `mem_8bit`.
 
-<!-- ### 11.4 ⚪ Retype config placeholders
-**File:** `docs/retype.yml`
-
-**Problem:** `url: 127.0.0.1` is a placeholder; README says the site is `https://tasm.mntpoint.org/docs/`.
-
--->
 ---
 
 ## 12. Install scripts, CI and tooling
-
-<!-- ### 12.1 🔴 Installers remove the existing install before validating input or downloading
-**Files:** `install/windows.ps1:51-60, 56-107`, `install/linux.sh:50-60, 80-96`
-
-**Problem:** The "replace existing install?" step runs before the version argument is checked. Running `install` with no version deletes TASM and then prints "Specify a version". A failed download or bad archive also leaves no installation.
-
-**Potential fixes:** Validate arguments, then download and extract to a temp directory, then swap. -->
 
 ### 12.2 🟠 Installer UX and robustness
 **Files:** `install/windows.ps1`, `install/linux.sh`
@@ -820,26 +578,3 @@ The book links to `../index.md` anchors that only exist in `updated_docs_v1.md`.
   - glibc builds are made on `ubuntu-latest`, which ties them to a new glibc.
   - The musl build includes `cli-clipboard`, which may not link (not verified).
 
-<!-- ### 12.4 🟡 `.gitattributes` and `.gitignore`
-**Files:** `.gitattributes`, `.gitignore`
-
-**Problem:** Shell scripts aren't forced to LF (`*.sh text eol=lf`), so `linux.sh` can get CRLF on Windows checkouts. `.gitignore` still lists `pytasm/namespace.json`. -->
-
-<!-- ### 12.5 🟡 `scripts/stdlib_memory.py` no longer matches the stdlib
-**File:** `scripts/stdlib_memory.py`
-
-**Problem:**
-- It emits `_std_mem_temp`, but `mem_8bit` uses `temp`.
-- It only generates bits 8..2 (not `bit_1`).
-- It claims 14-bit support but has no 14-bit mode.
-- It appends to `bits.txt` on every run without closing the file.
-- Template substitution via chained `.replace("M"/"N"/...)` is fragile. -->
-
-<!-- ### 12.6 🟡 VS Code extension is early-stage
-**Files:** `vscode-ext/package.json`, `vscode-ext/README.md`, `vscode-ext/syntaxes/tasm.tmLanguage.json`
-
-**Problem:**
-- `package.json`: `name` is `TASM` (Marketplace names must be lowercase), and it lacks `publisher`, `repository`, `license` and `icon`.
-- README is a placeholder ("Features: none yet").
-- The grammar is missing `BREAKPOINT` and still lists the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` (see 4.2).
-- `language-configuration.json` has a never-matching `decreaseIndentPattern`. -->
