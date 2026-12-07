@@ -143,19 +143,19 @@ So:
 - Validate routine names at declaration (`[A-Za-z_][A-Za-z0-9_]*`, and not parseable as another value), with a clear error.
 - Give `label: instr` a specific error, or support it. -->
 
-### 2.7 🟠 Aliases silently shadow routines and built-ins
+<!-- ### 2.7 🟠 Aliases silently shadow routines and built-ins
 **File:** `rtasm/src/lexer.rs:184-251, 444-450`
 
 **Problem:** Alias substitution happens before routine lookup, so `ALIAS a, C5` plus a routine `a:` makes `SPAWN a` fail with a confusing E0027 `[Item]`. E0014 ("alias identifier is a built-in") is documented but never emitted, so `ALIAS POINTS, C5` is accepted and silently rewrites every later use of `POINTS`.
 
-**Potential fixes:** Reject alias names that collide with routine names or built-ins (emit E0014), and validate alias names with the same rules as routine names.
+**Potential fixes:** Reject alias names that collide with routine names or built-ins (emit E0014), and validate alias names with the same rules as routine names. -->
 
-### 2.8 🟠 Indented lines before the first routine are silently ignored (verified)
+<!-- ### 2.8 🟠 Indented lines before the first routine are silently ignored (verified)
 **File:** `rtasm/src/lexer.rs:668-674`
 
 **Problem:** An indented instruction at the top of a file (before any label) is dropped with no warning.
 
-**Potential fixes:** Emit an error ("instruction outside of a routine").
+**Potential fixes:** Emit an error ("instruction outside of a routine"). -->
 
 <!-- ### 2.9 🟠 Item and group IDs above 9,999 are accepted; out-of-range `i16` IDs become strings (verified)
 **File:** `rtasm/src/core/structs.rs:209-226`

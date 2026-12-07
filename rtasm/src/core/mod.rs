@@ -32,13 +32,7 @@ pub type HandlerReturn = Result<HandlerData, TasmError>;
 pub type HandlerFn = for<'a> fn(HandlerArgs<'a>) -> HandlerReturn;
 
 #[macro_export]
-macro_rules! verbose_log {
-    ($this:expr, $($arg:tt)*) => {
-        if $this.logs_enabled {
-            println!($($arg)*);
-        }
-    };
-}
+macro_rules!verbose_log{($this:expr,$($arg:tt)*)=>{if$this.logs_enabled{println!($($arg)*);}};}
 
 #[macro_export]
 macro_rules! log {
@@ -132,9 +126,7 @@ impl Tasm {
                     &mut level,
                 );
                 if self.curr_group > GROUP_LIMIT {
-                    push_error_lineless(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error_lineless(
                         TasmErrorType::ExceedsGroupLimit,
                         format!("Program uses more than {GROUP_LIMIT} groups."),
                         1,
@@ -190,9 +182,7 @@ impl Tasm {
             // arithmetic instructions always write back to first argument
             let counter_type = get_item_spec(&instr.args[0]).unwrap().get_type();
             if counter_type == ItemType::Attempts || counter_type == ItemType::MainTime {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidAssignment,
                     instr.line_number,
                     routine.ident.clone(),
@@ -266,19 +256,18 @@ impl Tasm {
         if !capped.is_empty() {
             // imported routines are mangled as `<canonical path>::<ident>`; their line numbers
             // belong to that file
-            let file = match routine.ident.rsplit_once("::") {
-                Some((path, _)) => path.trim_start_matches(r"\\?\"),
-                None => self.fname.as_str(),
-            };
-            push_error(
-                &mut self.warnings,
-                file,
-                TasmErrorType::ModifierExceedsLimit,
-                instr.line_number,
-                display_name(&routine.ident),
-                capped_modifier_warning(&capped),
-                48,
-            );
+
+            self.errors.push(TasmError {
+                etype: TasmErrorType::ModifierExceedsLimit,
+                file: match routine.ident.rsplit_once("::") {
+                    Some((path, _)) => path.trim_start_matches(r"\\?\").to_string(),
+                    None => self.fname.clone(),
+                },
+                routine: display_name(&routine.ident),
+                line: instr.line_number,
+                details: capped_modifier_warning(&capped),
+                errcode: 48,
+            });
         }
         for obj in data.objects.into_iter() {
             level.add_object(obj);
@@ -292,6 +281,35 @@ impl Tasm {
         if data.added_item_display {
             self.displayed_items += 1;
         }
+    }
+
+    pub fn push_error(
+        &mut self,
+        etype: TasmErrorType,
+        line: usize,
+        rtn: String,
+        details: String,
+        errcode: i32,
+    ) {
+        self.errors.push(TasmError {
+            etype,
+            file: self.fname.clone(),
+            routine: rtn,
+            errcode,
+            line,
+            details,
+        })
+    }
+
+    pub fn push_error_lineless(&mut self, etype: TasmErrorType, details: String, errcode: i32) {
+        self.errors.push(TasmError {
+            etype,
+            file: self.fname.clone(),
+            routine: String::new(),
+            errcode,
+            line: 0,
+            details,
+        })
     }
 }
 
@@ -326,42 +344,6 @@ mod display_name_tests {
             "vec::push"
         );
     }
-}
-
-pub fn push_error(
-    errors: &mut Vec<TasmError>,
-    file: &str,
-    etype: TasmErrorType,
-    line: usize,
-    rtn: String,
-    details: String,
-    errcode: i32,
-) {
-    errors.push(TasmError {
-        etype,
-        file: file.to_string(),
-        routine: rtn,
-        errcode,
-        line,
-        details,
-    })
-}
-
-pub fn push_error_lineless(
-    errors: &mut Vec<TasmError>,
-    file: &str,
-    etype: TasmErrorType,
-    details: String,
-    errcode: i32,
-) {
-    errors.push(TasmError {
-        etype,
-        file: file.to_string(),
-        routine: String::new(),
-        errcode,
-        line: 0,
-        details,
-    })
 }
 
 /// Warnings are printed without the `[E00NN]` tag of errors, so tools that look for that tag

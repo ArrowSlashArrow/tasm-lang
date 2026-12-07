@@ -37,7 +37,16 @@ The following code will throw an error:
 routine:
     WAIT -10    ; error: cannot wait -10 ticks
     WAITS -10   ; error: cannot wait -10 seconds",
-    "E0007: ---",
+    "E0007: Token not in routine
+    
+Token is not in a routine and will be ignored by the lexer.
+
+Any lines not under a routine is not part of any routine and is skipped anyway.
+Example:
+
+    add c1, 1   ; ignored
+_start:
+    add c1, 1   ; not ignored",
     "E0008: Routine cannot be named ...: not a string
 
 This routine has an invalid name and cannot be called it. If this were allowed,
@@ -319,4 +328,14 @@ pub enum ParseErrorType {
     BadID,
     TrailingComma,
     BadHexLiteral,
+}
+
+impl From<ParseErrorType> for TasmErrorType {
+    fn from(value: ParseErrorType) -> Self {
+        match value {
+            ParseErrorType::BadID => TasmErrorType::BadID,
+            ParseErrorType::BadHexLiteral => TasmErrorType::BadHexLiteral,
+            ParseErrorType::TrailingComma => TasmErrorType::TrailingComma,
+        }
+    }
 }

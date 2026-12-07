@@ -2,11 +2,10 @@ use crate::{
     core::{
         consts::{ENTRY_POINT, INIT_ROUTINE},
         error::{
-            ParseErrorType, TasmError,
+            TasmError,
             TasmErrorType::{self, BadFlag},
         },
         flags::{Flag, FlagValueType, get_flag_type},
-        push_error, push_error_lineless,
         structs::{
             Instruction, Routine, RoutineData, SymbolPath, SymbolValue, Tasm, TasmValue,
             fits_arg_signature,
@@ -37,9 +36,7 @@ impl Tasm {
 
         // error if no entry point
         if !self.has_entry_point && !disable_entry_point_check {
-            push_error_lineless(
-                &mut self.errors,
-                &self.fname,
+            self.push_error_lineless(
                 TasmErrorType::NoEntryPoint,
                 "No entry point found in file.".into(),
                 11,
@@ -100,9 +97,7 @@ impl Tasm {
                 .collect::<Vec<_>>();
             if trimmed.len() != 1 {
                 // otherwise, error
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidInstruction,
                     *line,
                     INIT_ROUTINE.into(),
@@ -115,9 +110,7 @@ impl Tasm {
                 v.parse_to_pathbuf();
                 let maybe_path = v.to_module_path();
                 if let None = maybe_path {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::InvalidInstruction,
                         *line,
                         INIT_ROUTINE.into(),
@@ -166,9 +159,7 @@ impl Tasm {
                 .collect::<Vec<_>>();
             if trimmed.len() != 2 {
                 // otherwise, error
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidInstruction,
                     *line,
                     INIT_ROUTINE.into(),
@@ -179,9 +170,7 @@ impl Tasm {
             }
 
             if let Some(_) = TasmValue::get_alias_value(trimmed[0]) {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::MultipleAliasDefinitions,
                     *line,
                     INIT_ROUTINE.into(),
@@ -198,9 +187,7 @@ impl Tasm {
                 // routines take precedence: the alias is not defined, so the name keeps
                 // referring to the routine everywhere (arguments, dict flags, `module::name`).
                 if self.routine_group_map.contains_key(&s) || self.empty_routines.contains(&s) {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::AliasRoutineCollision,
                         *line,
                         INIT_ROUTINE.into(),
@@ -211,9 +198,7 @@ impl Tasm {
                 }
                 match aliases.entry(s) {
                     hash_map::Entry::Occupied(entry) => {
-                        push_error(
-                            &mut self.errors,
-                            &self.fname,
+                        self.push_error(
                             TasmErrorType::MultipleAliasDefinitions,
                             *line,
                             INIT_ROUTINE.into(),
@@ -226,9 +211,7 @@ impl Tasm {
                     }
                 };
             } else {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidInstruction,
                     *line,
                     INIT_ROUTINE.into(),
@@ -293,20 +276,7 @@ impl Tasm {
             Ok(t) => self.parse_tasm_value(t, curr_line, routine),
             Err((etype, msg, errcode)) => {
                 // error if unable to parse argument value
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
-                    match etype {
-                        ParseErrorType::BadID => TasmErrorType::BadID,
-                        // ParseErrorType::InvalidNumber => TasmErrorType::InvalidNumber,
-                        ParseErrorType::TrailingComma => TasmErrorType::TrailingComma,
-                        ParseErrorType::BadHexLiteral => TasmErrorType::BadHexLiteral,
-                    },
-                    curr_line,
-                    routine.to_string(),
-                    msg,
-                    errcode,
-                );
+                self.push_error(etype.into(), curr_line, routine.to_string(), msg, errcode);
 
                 None
             }
@@ -375,9 +345,7 @@ impl Tasm {
 
         if let Some(pos) = args_string.find(" ") {
             if args_string.ends_with(',') {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::TrailingComma,
                     curr_line,
                     curr_routine.ident.clone(),
@@ -399,9 +367,7 @@ impl Tasm {
             // exclude alias instructions (parsed first thing after lexing)
             if instr.as_str() == "ALIAS" {
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::NonInitAliasDefinition,
                         curr_line,
                         curr_routine.ident.clone(),
@@ -415,9 +381,7 @@ impl Tasm {
             if instr.as_str() == "IMPORT" || instr.as_str() == "IMPORTSTD" {
                 // can't import stuff at runtime (that would be very goofy)
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::NonInitImport,
                         curr_line,
                         curr_routine.ident.clone(),
@@ -434,9 +398,7 @@ impl Tasm {
             } else {
                 // validate flags
                 let Some(ispec) = INSTR_SPEC.get(&instr) else {
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::InvalidInstruction,
                         curr_line,
                         curr_routine.ident.clone(),
@@ -469,10 +431,8 @@ impl Tasm {
                     }
                 }
                 if erroneous_instr {
-                    verbose_log!(self, "Got bad args.");
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    verbose_log!(self, "Got bad args on line {curr_line}.");
+                    self.push_error(
                         TasmErrorType::InvalidInstruction,
                         curr_line,
                         curr_routine.ident.clone(),
@@ -501,9 +461,7 @@ impl Tasm {
         let (init_exclusive, handlers, itype, _) = match INSTR_SPEC.get(&instr) {
             Some(spec) => spec,
             None => {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidInstruction,
                     curr_line,
                     curr_routine.ident.clone(),
@@ -516,9 +474,7 @@ impl Tasm {
 
         // check if this isntruction is allowed in the routine
         if *init_exclusive && curr_routine.ident != INIT_ROUTINE {
-            push_error(
-                &mut self.errors,
-                &self.fname,
+            self.push_error(
                 TasmErrorType::InvalidInstruction,
                 curr_line,
                 curr_routine.ident.clone(),
@@ -569,9 +525,7 @@ impl Tasm {
             None => {
                 let argtypes = &args.iter().map(|a| a.get_type()).collect::<Vec<_>>();
                 // otherwise, error
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::InvalidInstruction,
                     curr_line,
                     curr_routine.ident.clone(),
@@ -595,9 +549,7 @@ impl Tasm {
     ) {
         for flag in flags {
             if !accepted_flags.contains(&flag.ident.as_str()) {
-                push_error(
-                    &mut self.errors,
-                    &self.fname,
+                self.push_error(
                     TasmErrorType::BadFlag,
                     curr_line,
                     routine.to_string(),
@@ -651,10 +603,12 @@ impl Tasm {
                     // HashMap<K, V>.insert() returns None if the value was not already defined.
                     // If we don't get a none, the routine was already declared.
                     if let Some(line) = seen_routines.insert(routine_ident.clone(), line_idx) {
-                        verbose_log!(self, "Routine was already declared.");
-                        push_error(
-                            &mut self.errors,
-                            &self.fname,
+                        verbose_log!(
+                            self,
+                            "Routine {} was already declared.",
+                            routine_ident.clone()
+                        );
+                        self.push_error(
                             TasmErrorType::MultipleRoutineDefinitions,
                             line_idx,
                             routine_ident.clone(),
@@ -672,9 +626,7 @@ impl Tasm {
                         {}; // do nothing, it's all good here
                     } else {
                         verbose_log!(self, "Invalid routine name: {routine_ident}");
-                        push_error(
-                            &mut self.errors,
-                            &self.fname,
+                        self.push_error(
                             TasmErrorType::InvalidIdentifier,
                             line_idx,
                             routine_ident.clone(),
@@ -698,9 +650,7 @@ impl Tasm {
                 } else {
                     // this is not a routine identifier, so it is a bad token
                     verbose_log!(self, "Found bad token on line {line_idx}");
-                    push_error(
-                        &mut self.errors,
-                        &self.fname,
+                    self.push_error(
                         TasmErrorType::BadToken,
                         line_idx,
                         "<No routine>".to_string(),
@@ -714,6 +664,14 @@ impl Tasm {
                 if trim.is_empty() {
                     in_routine = false;
                 }
+            } else if !in_routine {
+                self.push_error(
+                    TasmErrorType::BadToken,
+                    line_idx,
+                    "<No routine>".into(),
+                    format!("Token not in routine."),
+                    7,
+                );
             }
         }
 

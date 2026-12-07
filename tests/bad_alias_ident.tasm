@@ -1,0 +1,5 @@
+_init:
+    alias POINTS, 593901908
+    
+_start:
+    nop
