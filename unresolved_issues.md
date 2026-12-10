@@ -48,6 +48,8 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 2.17. The module docs in `lexer.rs` are up to date
 - 3.1. Flags are accepted per instruction and unknown flags are rejected
 - 3.2. `COLL`'s `nospawn` and `onexit` flags are registered
+- 3.4. Duplicate flags are rejected
+- 3.5. Flag parsing errors are helpful
 - 3.5. Roundsign flag parsing is fixed with error handling
 - 4.1. 3-argument `DIV`/`FLDIV` with a number divides
 - 4.2. References to the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` are gone
@@ -119,7 +121,7 @@ wontfix -->
 ## 3. Compiler: flags
 
 
-### 3.3 🟠 Duplicate flags are silently accepted (verified)
+<!-- ### 3.3 🟠 Duplicate flags are silently accepted (verified)
 **File:** `rtasm/src/core/mod.rs:223-227`
 
 **Problem:** `ADD C1, 2 | itemmod:3 itemmod:4` compiles. The flags are collected into a `HashMap`, so the last one wins silently.
@@ -133,7 +135,7 @@ wontfix -->
 
 **Potential fixes:**
 - Make flag parsing a real tokenizer: allow optional whitespace after `:`, and split on the *first* `:` only, so `remap:{a::b=1}` works.
-- Failing that, detect "segment ends with `:`" and report "space after ':'".
+- Failing that, detect "segment ends with `:`" and report "space after ':'". -->
 
 
 ### 3.6 🟡 Aliases work in dict flags but not scalar flags

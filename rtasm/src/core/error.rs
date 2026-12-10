@@ -85,7 +85,11 @@ t1:
 
 To avoid any confusion, a routine will cause an error to be thrown if it cannot 
 be parsed as a string, which means it does not get parsed to any other type.",
-    "E0009: ---",
+    "E0009: flag was already declared for this instruction
+    
+Instructions cannot declare a flag twice:
+
+    mov c1, 2   | itemmod:2 itemmod:3       ; which one does the user want?",
     "E0010: ---",
     "E0011: No entry point found in file.
 

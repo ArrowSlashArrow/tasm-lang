@@ -5,7 +5,7 @@ use crate::{
             TasmError,
             TasmErrorType::{self, BadFlag},
         },
-        flags::{Flag, FlagValueType, get_flag_type},
+        flags::{Flag, FlagParser, FlagValueType, get_flag_type},
         structs::{
             Instruction, Routine, RoutineData, SymbolPath, SymbolValue, Tasm, TasmValue,
             fits_arg_signature,
@@ -331,20 +331,20 @@ impl Tasm {
                 if right.is_empty() {
                     (left, vec![])
                 } else {
-                    let flags_parsed = match parse_flags_str(
-                        right,
-                        curr_line,
-                        &self.fname,
-                        &curr_routine.ident,
-                        gm,
-                        &self.defined_aliases,
-                    ) {
-                        Ok(flags) => flags,
-                        Err(e) => {
-                            self.errors.push(e);
-                            return;
-                        }
-                    };
+                    let flags_parsed =
+                        match FlagParser::init(right, &gm, &self.defined_aliases).parse_flags() {
+                            Ok(flags) => flags,
+                            Err((err, code)) => {
+                                self.push_error(
+                                    TasmErrorType::BadFlag,
+                                    curr_line,
+                                    curr_routine.ident.clone(),
+                                    err,
+                                    code,
+                                ); // todo
+                                return;
+                            }
+                        };
 
                     (left, flags_parsed)
                 }
@@ -751,123 +751,6 @@ fn split_at_char_once(instr: &str, ch: char, err: TasmError) -> Result<(&str, &s
     }
 
     Ok((left, right))
-}
-
-fn parse_flags_str(
-    flags_str: &str,
-    curr_line: usize,
-    file: &String,
-    routine: &String,
-    gm: &HashMap<String, i16>,
-    aliases: &HashMap<String, String>,
-) -> Result<Vec<Flag>, TasmError> {
-    let raw_flags = flags_str.split_whitespace();
-
-    let mut preprocessed = vec![];
-    let mut in_dict = false;
-    let mut dict_ident = String::new();
-    let mut current_dict = String::new();
-
-    // preprocessing, for joining of dicts
-
-    for flag_segment in raw_flags {
-        if in_dict {
-            // disallow spaces between colons, i.e. no 123: 234
-            current_dict.push_str(flag_segment);
-            if flag_segment.ends_with('}') {
-                in_dict = false;
-                preprocessed.push((
-                    dict_ident.clone(),
-                    current_dict.clone(),
-                    FlagValueType::Dict,
-                ));
-            }
-            continue;
-        }
-
-        match split_at_char_once(
-            flag_segment,
-            ':',
-            TasmError {
-                etype: TasmErrorType::BadFlag,
-                file: file.to_owned(),
-                routine: routine.to_owned(),
-                line: curr_line,
-                details: format!("Bad flag: {flag_segment}"),
-                errcode: 30,
-                is_warn: false,
-            },
-        ) {
-            Ok((ident, value)) => match get_flag_type(ident) {
-                Some(t) => match t {
-                    FlagValueType::Dict => {
-                        // if a dict flag is identified, it is the beginning of the dict
-                        if value.ends_with('}') {
-                            // dict is contained in one segment
-                            preprocessed.push((ident.into(), value.into(), FlagValueType::Dict));
-                            continue;
-                        }
-
-                        // if a dict does not end with a } , it must be in multiple segments
-                        // therefore, the first char must be a { since the rest of the dict
-                        // is in other segments of the iterator.
-                        // we can set the in_dict flag to find the other segments and concatenate them
-                        in_dict = true;
-                        dict_ident = ident.into();
-                        current_dict = value.into();
-                    }
-                    t => preprocessed.push((ident.into(), value.into(), t)),
-                },
-                None => {
-                    return Err(TasmError {
-                        etype: TasmErrorType::BadFlag,
-                        file: file.to_owned(),
-                        routine: routine.to_owned(),
-                        line: curr_line,
-                        details: format!("Unrecognized flag {flag_segment}"),
-                        errcode: 31,
-                        is_warn: false,
-                    });
-                }
-            },
-            Err(e) => return Err(e),
-        }
-    }
-
-    if in_dict {
-        return Err(TasmError {
-            etype: BadFlag,
-            file: file.to_owned(),
-            routine: routine.to_owned(),
-            line: curr_line,
-            details: format!("Dict flag was not closed"),
-            errcode: 3,
-            is_warn: false,
-        });
-    }
-
-    let mut parsed_flags = vec![];
-
-    for (ident, raw_value, t) in preprocessed {
-        match Flag::from(ident.clone(), &raw_value, t.clone(), gm, aliases) {
-            Ok(flag) => parsed_flags.push(flag),
-            Err(msg) => {
-                return Err(TasmError {
-                    etype: TasmErrorType::BadFlag,
-                    file: file.to_owned(),
-                    routine: routine.to_owned(),
-                    line: curr_line,
-                    details: format!(
-                        "Unable to parse {ident} with value of {raw_value} and type {t:?}: {msg}"
-                    ),
-                    errcode: 32,
-                    is_warn: false,
-                });
-            }
-        }
-    }
-
-    Ok(parsed_flags)
 }
 
 pub fn validate_tasm_value(
