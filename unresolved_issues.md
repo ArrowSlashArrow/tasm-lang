@@ -54,6 +54,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.6. `RAWTRG` in `_init` no longer adds group 0
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 6.1. `tasmc` exits with a non-zero status on errors
+- 6.5. Fixed inaccurate error docs
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
 - 7.6. The WSLive payload is valid JSON
@@ -321,13 +322,6 @@ wontfix -->
 - Placeholder codes E0005, E0007–E0010 and E0018 are not marked deprecated.
 
 **Potential fixes:** One code per situation. Generate `ERROR_DOCS` from an enum so that every emitted code is documented.
-
-### 6.5 🟡 `TasmErrorType` misuse and typos
-**File:** `rtasm/src/core/error.rs`
-
-**Problem:**
-- E0021 (a flag error) uses `InvalidInstruction`, and E0015 (bad alias) uses `InvalidInstruction`.
-- E0038's doc says "file can't be found", but it is emitted when a `mod::sym` names a module that was never imported.
 
 ### 6.6 🟡 Verbose and normal logging are tangled
 **Files:** `rtasm/src/lexer.rs:874-878`, `rtasm/src/linker.rs:144, 163, 364, 455`

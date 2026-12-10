@@ -212,7 +212,7 @@ impl Tasm {
                 };
             } else {
                 self.push_error(
-                    TasmErrorType::InvalidInstruction,
+                    TasmErrorType::InvalidAlias,
                     *line,
                     INIT_ROUTINE.into(),
                     format!("Bad alias identifier: {}", trimmed[0]),
@@ -298,7 +298,7 @@ impl Tasm {
             trimmed_line,
             '|',
             TasmError {
-                etype: TasmErrorType::InvalidInstruction,
+                etype: TasmErrorType::BadFlag,
                 file: self.fname.clone(),
                 routine: curr_routine.ident.clone(),
                 line: curr_line,

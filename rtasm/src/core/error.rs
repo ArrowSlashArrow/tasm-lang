@@ -180,8 +180,9 @@ Similar to E0035.",
     "E0038: Unable to find module.
     
 This error is emitted when a module is imported via the IMPORT command but the linker
-can't find the module. Arguments to the IMPORT command must be paths relative to the
-module that is importing the dependency.",
+can't find the module, usually because the module was not imported. 
+Arguments to the IMPORT command must be paths relative to the module that is importing 
+the dependency.",
     "E0039: Unable to find dependency.
     
 This error is emitted during post-link processing when the linker tries to resolve an
@@ -275,6 +276,7 @@ pub enum TasmErrorType {
     InvalidAssignment,
     InvalidWaitAmount,
     InvalidIdentifier,
+    InvalidAlias,
     BadID,
     BadToken,
     BadFlag,
