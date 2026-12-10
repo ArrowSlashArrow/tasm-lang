@@ -28,7 +28,27 @@ an unwritable counter. There are two items in GD which you cannot write to: the 
 timer and the Attempts counter. It is not possible to write to these because that option 
 is not given in the ItemEdit trigger. These two items are used by the game to keep track 
 of consistent in-level variables.",
-    "E0005: ---",
+    "E0005: IMPORT argument is not a valid file path
+
+This error is emitted if the lexer tries to import a file that does not exist
+or probes an invalid filepath. The filepath for IMPORT/IMPORTSTD must parse to a string
+and must point to a valid filepath.
+    
+Example:
+
+    import 5        ; error, since 5 is a number and not a string
+    
+Note - If you are trying to import a file that has such a name that will not be parsed
+to a string, escape it with a `\\`. Refer to the module by its actual, unescaped name
+when using it in your code.
+
+Example:
+    
+_init:
+    import \\5
+    
+_start:
+    add c1, 5::five         ; works",
 "E0006: Cannot wait a negative number of ticks.
 
 This error is emitted if the argument is negative for either WAIT or WAITS.

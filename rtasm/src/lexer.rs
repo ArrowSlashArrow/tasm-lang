@@ -90,8 +90,18 @@ impl Tasm {
                 _ => continue, // not an inmport instruction
             }
 
-            let args = raw_instr.split('|').next().unwrap();
-            let trimmed = &args[if is_std_import { 10 } else { 7 }..] // condition above ensures that this never fails
+            if raw_instr.contains("|") {
+                self.push_error(
+                    TasmErrorType::BadToken,
+                    *line,
+                    INIT_ROUTINE.into(),
+                    "Import instructions do not support flags".into(),
+                    18,
+                );
+                continue;
+            }
+
+            let trimmed = &raw_instr[if is_std_import { 10 } else { 7 }..] // condition above ensures that this never fails
                 .split(',')
                 .map(|v| v.trim())
                 .collect::<Vec<_>>();
@@ -102,8 +112,9 @@ impl Tasm {
                     *line,
                     INIT_ROUTINE.into(),
                     "Instruction IMPORT must only have one argument: [ModulePath]".to_string(),
-                    12, // this error code will remain unchanged as it is fundamentally the same error.
+                    12,
                 );
+                continue;
             }
 
             if let Ok(mut v) = TasmValue::to_value(trimmed[0]) {
@@ -114,10 +125,10 @@ impl Tasm {
                         TasmErrorType::InvalidInstruction,
                         *line,
                         INIT_ROUTINE.into(),
-                        "Instruction IMPORT must only have one argument: [ModulePath]".to_string(),
-                        34, // this error code will remain unchanged as it is fundamentally the same error.
+                        "IMPORT argument is not a valid file path".to_string(),
+                        5,
                     );
-                    return;
+                    continue;
                 }
 
                 let path = maybe_path.unwrap();
@@ -131,6 +142,15 @@ impl Tasm {
                         .unwrap()
                         .join(path)
                 })
+            } else {
+                self.push_error(
+                    TasmErrorType::InvalidInstruction,
+                    *line,
+                    INIT_ROUTINE.into(),
+                    "IMPORT argument is not a valid file path".to_string(),
+                    5,
+                );
+                continue;
             };
         }
 

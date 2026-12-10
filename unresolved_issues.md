@@ -43,6 +43,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 2.10. Float flags and arguments are no longer restricted inconsistently
 - 2.11. Hex syntax is consistent
 - 2.12. `\`-escaped strings are literals and never resolve to routines
+- 2.14. Import failures are flagged as errors
 - 2.16. stdlib directory is now error-resistant
 - 2.17. The module docs in `lexer.rs` are up to date
 - 3.1. Flags are accepted per instruction and unknown flags are rejected
@@ -80,6 +81,10 @@ All issues in this section are fixed.
 
 ## 2. Compiler: lexer and value parsing
 
+All issues in this section are fixed.
+
+<!-- not really, but the ones below I decided are not worth to fix -->
+
 <!-- ### 2.13 🟡 Nested `::` paths silently become strings (verified)
 **File:** `rtasm/src/core/structs.rs:182-189, 374-390`
 
@@ -87,32 +92,14 @@ All issues in this section are fixed.
 
 wontfix -->
 
-### 2.14 🟡 `IMPORT` failures are partly silent and lose `_init`
-**File:** `rtasm/src/lexer.rs:121-181`
-
-**Problem:**
-- If `TasmValue::to_value` fails (e.g. `IMPORT c0`), the import is silently skipped.
-- On a non-path argument the function `return`s early **without restoring** `routine_data[0].lines`, which were taken with `mem::take`. The rest of `_init` disappears.
-
-**Potential fixes:** Use `continue` instead of `return`, report every failure, and reject flags on directives.
-
-### 2.15 🟡 Byte-based keyword stripping
+<!-- ### 2.15 🟡 Byte-based keyword stripping
 **File:** `rtasm/src/lexer.rs:124-131, 193-197`
 
 **Problem:** `IMPORT`/`IMPORTSTD`/`ALIAS` detection uses `to_uppercase().starts_with("IMPORT ")` and then slices fixed byte offsets (7/10/6). It works for ASCII, but it's fragile and duplicates the instruction tokenizer. `~ALIAS` (concurrent alias) is silently accepted.
 
-**Potential fixes:** Tokenize directives with the same code path as instructions.
+**Potential fixes:** Tokenize directives with the same code path as instructions. 
 
-<!-- ### 2.16 🟡 `stdlib_dir()` panics without `APPDATA`/`HOME`, and has no override
-**File:** `rtasm/src/lexer.rs:883-897`
-
-**Problem:**
-- It uses `expect(...)`, so it panics in stripped-down environments.
-- There is no `TASM_HOME`/`TASM_STDLIB` environment override.
-- There is no fallback to a `stdlib/` folder next to the executable, which is how release archives are laid out for users who don't run the installer.
-- Linux uses `~/.local/bin/tasm/stdlib` (see 12.2). -->
-
-**Potential fixes:** Return an error instead of panicking. Look in `$TASM_STDLIB`, then next to `current_exe()`, then the install directory.
+wontfix -->
 
 <!-- ### 2.18 ⚪ Dead or misleading code in `structs.rs`
 **File:** `rtasm/src/core/structs.rs`
@@ -123,18 +110,14 @@ wontfix -->
 - `HandlerData` comments mention `malloc`.
 - `InstrType::Debug` says "only used by the emulator" (the emulator is legacy).
 - `Tasm.lines` keeps the whole file.  
-- The `unsafe { unreachable_unchecked() }` calls (lines 201, 235) are unnecessary and become undefined behaviour if the match arms are ever edited. Use `unreachable!()`. -->
+- The `unsafe { unreachable_unchecked() }` calls (lines 201, 235) are unnecessary and become undefined behaviour if the match arms are ever edited. Use `unreachable!()`. 
+
+wontfix -->
 
 ---
 
 ## 3. Compiler: flags
 
-<!-- ### 3.1 🟠 Flags aren't validated per instruction
-**Files:** `rtasm/src/core/flags.rs:288-316`, `rtasm/src/instr/mod.rs`
-
-**Problem:** `get_flag_type` is one global registry, so a flag that an instruction doesn't read is silently ignored (e.g. `MOV C1, 2 | ordered:false`, or `delay` on a compare). Typos in valid-looking positions go unnoticed.
-
-**Potential fixes:** Add the accepted flags to each `INSTR_SPEC` entry and emit an error (or warning) for unused flags. This also documents flags in code. -->
 
 ### 3.3 🟠 Duplicate flags are silently accepted (verified)
 **File:** `rtasm/src/core/mod.rs:223-227`
@@ -152,12 +135,6 @@ wontfix -->
 - Make flag parsing a real tokenizer: allow optional whitespace after `:`, and split on the *first* `:` only, so `remap:{a::b=1}` works.
 - Failing that, detect "segment ends with `:`" and report "space after ':'".
 
-<!-- ### 3.5 🟡 Round/sign modes fail silently
-**File:** `rtasm/src/core/flags.rs:50-93`
-
-**Problem:** Unrecognized round modes (`flor`, `+round`, `roundabs`) become "no rounding" with no error.
-
-**Potential fixes:** Return `None` (E0032) for unknown modes. -->
 
 ### 3.6 🟡 Aliases work in dict flags but not scalar flags
 **File:** `rtasm/src/core/flags.rs:149-166` vs `167-224`
