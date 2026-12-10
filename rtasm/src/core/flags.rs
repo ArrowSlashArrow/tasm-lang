@@ -47,9 +47,32 @@ pub enum FlagValueType {
     Bool,
 }
 
-fn string_to_roundsign(s: &str) -> FlagValue {
+fn string_to_roundsign(s: &str) -> Option<FlagValue> {
+    use FlagValue::RoundSign as f;
+    use RoundMode as r;
+    use SignMode as s;
     if s.is_empty() {
-        return FlagValue::RoundSign((RoundMode::None, SignMode::None));
+        return Some(f((r::None, s::None)));
+    }
+
+    match s
+        .replace("round", "r")
+        .replace("floor", "f")
+        .replace("ceil", "c")
+        .trim()
+    {
+        "r+" => Some(f((r::Nearest, s::Absolute))),
+        "r-" => Some(f((r::Nearest, s::Negative))),
+        "r" => Some(f((r::Nearest, s::None))),
+        "f+" => Some(f((r::Floor, s::Absolute))),
+        "f-" => Some(f((r::Floor, s::Negative))),
+        "f" => Some(f((r::Floor, s::None))),
+        "c+" => Some(f((r::Ceiling, s::Absolute))),
+        "c-" => Some(f((r::Ceiling, s::Negative))),
+        "c" => Some(f((r::Ceiling, s::None))),
+        "+" => Some(f((r::None, s::Absolute))),
+        "-" => Some(f((r::None, s::Negative))),
+        _ => None,
     }
     /* values have to be formatted like {round}{sign}:
      * round+   r+
@@ -63,33 +86,7 @@ fn string_to_roundsign(s: &str) -> FlagValue {
      * ceil     c
      * +        +
      * -        -
-     *
-     * if the roundmode is not a recognized string, it defaults to none.
      */
-
-    let suf = s.chars().last().unwrap();
-    let mut pref = s.to_owned();
-
-    let sign = match suf {
-        '+' => {
-            pref.pop();
-            SignMode::Absolute
-        }
-        '-' => {
-            pref.pop();
-            SignMode::Negative
-        }
-        _ => SignMode::None,
-    };
-
-    let round = match pref.as_str() {
-        "round" | "r" => RoundMode::Nearest,
-        "ceil" | "c" => RoundMode::Ceiling,
-        "floor" | "f" => RoundMode::Floor,
-        _ => RoundMode::None,
-    };
-
-    FlagValue::RoundSign((round, sign))
 }
 
 impl From<FlagValue> for f32 {
@@ -147,7 +144,9 @@ impl FlagValue {
         aliases: &HashMap<String, String>,
     ) -> Result<Self, String> {
         match t {
-            FlagValueType::RoundSign => Ok(string_to_roundsign(value)),
+            FlagValueType::RoundSign => {
+                string_to_roundsign(value).ok_or(format!("{value} is not a valid round/sign mode"))
+            }
             FlagValueType::Float => value
                 .parse::<f32>()
                 .map(|f| Self::Float(f))

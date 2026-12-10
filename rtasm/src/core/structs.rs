@@ -24,7 +24,7 @@ pub enum InstrType {
     Misc,       // instructions that are miscellaneous (dont fit into any of these categories)
     Process,    // any instruction that modifies the process flow (PAUSE, RESUME, STOP)
     Wait,       // any instruction that waits (NOP, WAIT)
-    Debug, // any instruction that is only used by the emulator, and ignored when parsing to GD objects.
+                // Debug, // any instruction that is only used by the emulator, and ignored when parsing to GD objects.
 }
 
 #[derive(Debug, Clone)]

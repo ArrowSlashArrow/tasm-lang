@@ -115,13 +115,6 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
         ],
         InstrType::Arithmetic, ARITHMETIC_FLAGS
     ),
-    // debug
-    "BREAKPOINT" => (
-        false,
-        &[argset!(() => skip)],
-        InstrType::Debug,
-        &[]
-    ),
     // Process
     "SPAWN" => (
         false,

@@ -40,10 +40,14 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 2.7. Aliases can't shadow routines (E0046) or built-ins
 - 2.8. Indented lines before the first routine are an error
 - 2.9. Item, group and collision block IDs are range-checked
+- 2.10. Float flags and arguments are no longer restricted inconsistently
 - 2.11. Hex syntax is consistent
 - 2.12. `\`-escaped strings are literals and never resolve to routines
+- 2.16. stdlib directory is now error-resistant
 - 2.17. The module docs in `lexer.rs` are up to date
+- 3.1. Flags are accepted per instruction and unknown flags are rejected
 - 3.2. `COLL`'s `nospawn` and `onexit` flags are registered
+- 3.5. Roundsign flag parsing is fixed with error handling
 - 4.1. 3-argument `DIV`/`FLDIV` with a number divides
 - 4.2. References to the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` are gone
 - 4.3. `WAITS` follows the spawn-order speed and rounds instead of truncating
@@ -75,13 +79,6 @@ All issues in this section are fixed.
 
 ## 2. Compiler: lexer and value parsing
 
-<!-- ### 2.10 🟠 Non-finite numbers are accepted as arguments (verified)
-**File:** `rtasm/src/core/structs.rs:240-242`
-
-**Problem:** `nan`, `inf` and `infinity` parse as numbers (`MOV C1, nan` compiles). Float *flags* reject non-finite values (`flags.rs:152`), so arguments and flags are inconsistent.
-
-**Potential fixes:** Reject non-finite numbers in `to_value`, or document them. -->
-
 <!-- ### 2.13 🟡 Nested `::` paths silently become strings (verified)
 **File:** `rtasm/src/core/structs.rs:182-189, 374-390`
 
@@ -105,14 +102,14 @@ wontfix -->
 
 **Potential fixes:** Tokenize directives with the same code path as instructions.
 
-### 2.16 🟡 `stdlib_dir()` panics without `APPDATA`/`HOME`, and has no override
+<!-- ### 2.16 🟡 `stdlib_dir()` panics without `APPDATA`/`HOME`, and has no override
 **File:** `rtasm/src/lexer.rs:883-897`
 
 **Problem:**
 - It uses `expect(...)`, so it panics in stripped-down environments.
 - There is no `TASM_HOME`/`TASM_STDLIB` environment override.
 - There is no fallback to a `stdlib/` folder next to the executable, which is how release archives are laid out for users who don't run the installer.
-- Linux uses `~/.local/bin/tasm/stdlib` (see 12.2).
+- Linux uses `~/.local/bin/tasm/stdlib` (see 12.2). -->
 
 **Potential fixes:** Return an error instead of panicking. Look in `$TASM_STDLIB`, then next to `current_exe()`, then the install directory.
 
@@ -131,12 +128,12 @@ wontfix -->
 
 ## 3. Compiler: flags
 
-### 3.1 🟠 Flags aren't validated per instruction
+<!-- ### 3.1 🟠 Flags aren't validated per instruction
 **Files:** `rtasm/src/core/flags.rs:288-316`, `rtasm/src/instr/mod.rs`
 
 **Problem:** `get_flag_type` is one global registry, so a flag that an instruction doesn't read is silently ignored (e.g. `MOV C1, 2 | ordered:false`, or `delay` on a compare). Typos in valid-looking positions go unnoticed.
 
-**Potential fixes:** Add the accepted flags to each `INSTR_SPEC` entry and emit an error (or warning) for unused flags. This also documents flags in code.
+**Potential fixes:** Add the accepted flags to each `INSTR_SPEC` entry and emit an error (or warning) for unused flags. This also documents flags in code. -->
 
 ### 3.3 🟠 Duplicate flags are silently accepted (verified)
 **File:** `rtasm/src/core/mod.rs:223-227`
@@ -154,12 +151,12 @@ wontfix -->
 - Make flag parsing a real tokenizer: allow optional whitespace after `:`, and split on the *first* `:` only, so `remap:{a::b=1}` works.
 - Failing that, detect "segment ends with `:`" and report "space after ':'".
 
-### 3.5 🟡 Round/sign modes fail silently
+<!-- ### 3.5 🟡 Round/sign modes fail silently
 **File:** `rtasm/src/core/flags.rs:50-93`
 
 **Problem:** Unrecognized round modes (`flor`, `+round`, `roundabs`) become "no rounding" with no error.
 
-**Potential fixes:** Return `None` (E0032) for unknown modes.
+**Potential fixes:** Return `None` (E0032) for unknown modes. -->
 
 ### 3.6 🟡 Aliases work in dict flags but not scalar flags
 **File:** `rtasm/src/core/flags.rs:149-166` vs `167-224`

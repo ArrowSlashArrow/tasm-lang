@@ -160,6 +160,7 @@ tasm_test!("bad_args", false);
 tasm_test!("bad_assignment", false, compile);
 tasm_test!("bad_alias_ident", false);
 tasm_test!("bad_dict_flag", false);
+tasm_test!("bad_flags", false);
 tasm_test!("bad_instruction", false);
 tasm_test!("bad_routine_ident", false);
 tasm_test!("bad_token", false);

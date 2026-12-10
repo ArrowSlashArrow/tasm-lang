@@ -7,6 +7,7 @@ old/pytasm/namespace.json
 # docs stuff
 .retype/
 retype.manifest
+docs/v0.3.3-draft/
 # extension
 node_modules
 *.vsix

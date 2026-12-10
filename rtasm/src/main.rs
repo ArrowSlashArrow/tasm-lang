@@ -71,8 +71,8 @@ struct Args {
     #[arg(long, short)]
     verbose_logs: bool,
 
-    /// Skips exporting the level.
-    #[arg(long)]
+    /// Skips exporting the level. Overrides --gmd, --gdlvl, --wslive, --clipboard
+    #[arg(long, conflicts_with_all = ["gmd", "gdlvl", "wslive", "clipboard"])]
     no_export: bool,
 
     /// Does not require an entry point to be present in the input file.
@@ -86,6 +86,8 @@ struct Args {
 
     /// Sends the level to the clipboard instead of a file.
     /// The compiled objects can be pasted in via BetterEdit.
+    ///
+    /// If specified, the compiler will ignore any other export arguments and only export to the clipboard - a .gmd will not be produced if both this and --gmd are given.
     #[arg(long, short)]
     clipboard: bool,
 
@@ -125,7 +127,10 @@ fn export_path(out: &Option<PathBuf>, level_name: &str, ext: &str) -> PathBuf {
     let default = PathBuf::from(format!("{level_name}.{ext}"));
     match out {
         Some(dir) if dir.is_dir() => dir.join(default.file_name().unwrap_or(default.as_os_str())),
-        Some(path) => path.clone(),
+        Some(path) => path
+            .file_name()
+            .and_then(|o| Some(PathBuf::from(o)))
+            .unwrap_or(default),
         None => default,
     }
 }
