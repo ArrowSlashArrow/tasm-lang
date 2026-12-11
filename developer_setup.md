@@ -7,6 +7,10 @@ Instructions for setting up your environment to work on the latest commit of the
 Create a directory for the compiler files somewhere (preferably in `%APPDATA%` or `~/.local`), and add it to your path.
 
 ## 1. installing the compiler
+To use the compiler, you can install it (see below) or you can run it directly with these commands:
+* `cargo run -- input_file.tasm --gdlvl` - compile to .gdlvl
+* `cargo run -- --help` - see other options for the binary
+
 Compile the compiler in `rtasm/` with `cargo build --release`. 
 > [!NOTE]
 > This step might fail if you are compiling on the `dev` branch, since commits on that branch are not guaranteed to have working code due to being an incomplete feature or having an unresolved issue. The rest of this document assumes the compilation step succeeded.
