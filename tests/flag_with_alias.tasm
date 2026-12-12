@@ -1,0 +1,13 @@
+; This program checks that flags accept aliases in place of literal values
+_init:
+    ALIAS HALF, 0.5
+    ALIAS MULTIPLY, *
+    ALIAS FLOOR_PLUS, floor+
+    ALIAS ROUND_MINUS, round-
+    ALIAS YES, true
+    ALIAS NO, false
+
+_start:
+    ADD C1, C2 | itemmod:HALF finmode:FLOOR_PLUS resmode:ROUND_MINUS iter:MULTIPLY divmod:YES op:MULTIPLY
+    SPAWN g123 | delay:HALF remap: {3=4, 5=6}
+    TSPAWN T1, 0.0, 1.0, _start | tpaused:YES tstop:NO tmod:HALF nover:NO

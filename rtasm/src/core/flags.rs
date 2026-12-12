@@ -125,6 +125,16 @@ impl FlagValue {
         group_map: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
     ) -> Option<Self> {
+        // a flag value may be an alias instead of a literal
+        let resolved;
+        let value = match aliases.get(value) {
+            Some(alias_value) => {
+                resolved = alias_value.as_str();
+                resolved
+            }
+            None => value,
+        };
+
         match t {
             FlagValueType::RoundSign => Some(string_to_roundsign(value)),
             FlagValueType::Float => match value.parse::<f64>() {

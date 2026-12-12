@@ -159,6 +159,7 @@ tasm_test!("correct", true);
 tasm_test!("diamond_dependency", true);
 tasm_test!("division", true);
 tasm_test!("empty", false);
+tasm_test!("flag_with_alias", true);
 tasm_test!("flags", true);
 tasm_test!("hex_identifiers", true);
 tasm_test!("init_rtn_mem", false);
