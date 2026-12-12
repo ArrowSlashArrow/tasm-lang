@@ -3,6 +3,9 @@
 > This file is intended for developers of the compiler. If you are just using TASM, you do not need to read this file.
 Instructions for setting up your environment to work on the latest commit of the compiler.
 
+> [!NOTE]
+> Setup scripts are available in `install/`. They do what is described in this document.
+
 ## 0. Folder for TASM
 Create a directory for the compiler files somewhere (preferably in `%APPDATA%` or `~/.local`), and add it to your path.
 
