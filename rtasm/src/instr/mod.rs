@@ -393,7 +393,7 @@ pub const INSTR_SPEC: phf::Map<&'static str, (bool, Handlers, InstrType, &[&str]
     ),
     "TSPAWN" => (
         false,
-        &[argset!((Timer, Number, Number, Group) => tspawn)],
+        &[argset!((Group, Timer, Number, Number) => tspawn)],
         InstrType::Timer, &["tstop", "tmod", "tpaused", "nover"]
     ),
     "TSTART" => (

@@ -56,6 +56,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.2. References to the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` are gone
 - 4.3. `WAITS` follows the spawn-order speed and rounds instead of truncating
 - 4.6. `RAWTRG` in `_init` no longer adds group 0
+- 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 6.1. `tasmc` exits with a non-zero status on errors
 - 6.5. Fixed inaccurate error docs
@@ -121,26 +122,27 @@ wontfix -->
 
 ## 3. Compiler: flags
 
-### 3.7 ⚪ `From<FlagValue>` impls `unwrap`
+All issues in this section are fixed.
+
+<!-- ### 3.7 ⚪ `From<FlagValue>` impls `unwrap`
 **File:** `rtasm/src/core/flags.rs:95-119`
 
-**Problem:** These panic if the stored type doesn't match. They are only safe because `get_flag_type` maps names to types globally; a flag reused with a different type would crash. Prefer `TryFrom`.
+**Problem:** These panic if the stored type doesn't match. They are only safe because `get_flag_type` maps names to types globally; a flag reused with a different type would crash. Prefer `TryFrom`. 
 
-### 3.8 🟡 Remap dict keys and values are limited to `i16`
-**File:** `rtasm/src/core/flags.rs:121-139`
-
-**Problem:** `0x` hex values over `i16::MAX` and negative hex fail. That's acceptable for IDs, but the error message doesn't say why.
+wontfix -->
 
 ---
 
 ## 4. Compiler: instruction handlers
 
-### 4.4 🟡 IOBlock positions aren't validated
+<!-- ### 4.4 🟡 IOBlock positions aren't validated
 **File:** `rtasm/src/instr/fns.rs:763-790`
 
 **Problem:** Negative positions, position 0 (which overlaps the automatic `start` block) and duplicate positions are accepted silently.
 
-**Potential fixes:** Error or warn on position ≤ 0 and duplicates.
+**Potential fixes:** Error or warn on position ≤ 0 and duplicates. 
+
+wontfix -->
 
 ### 4.7 🟡 `RAW`/`RAWTRG` can't contain `;` or `|`, and tabs are rewritten
 **Files:** `rtasm/src/lexer.rs:858-863`, `rtasm/src/instr/fns.rs:866-901`
@@ -169,12 +171,12 @@ wontfix -->
 
 wontfix -->
 
-### 4.10 🟡 Inconsistent argument order across instructions
+<!-- ### 4.10 🟡 Inconsistent argument order across instructions
 **File:** `rtasm/src/instr/mod.rs:353-357`
 
 **Problem:** Most instructions take the target group first (`SE g, a, b`, `COLL g, h1, h2`), but `TSPAWN` takes it last (`TSPAWN T1, start, end, g`). `IOBLOCK` takes `group, position, label`, while `EVENT` takes `group, id`. Arithmetic puts the result first.
 
-**Potential fixes:** Document the convention ("targets first"), and consider reordering `TSPAWN` in a minor release with a deprecation path.
+**Potential fixes:** Document the convention ("targets first"), and consider reordering `TSPAWN` in a minor release with a deprecation path. -->
 
 ---
 

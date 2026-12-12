@@ -802,9 +802,9 @@ pub fn tstop(args: HandlerArgs) -> HandlerReturn {
 }
 
 pub fn tspawn(args: HandlerArgs) -> HandlerReturn {
-    let timer = args.args[0].to_timer_id().unwrap();
-    let start_time = args.args[1].to_float().unwrap();
-    let stop_time = args.args[2].to_float().unwrap();
+    let timer = args.args[1].to_timer_id().unwrap();
+    let start_time = args.args[2].to_float().unwrap();
+    let stop_time = args.args[3].to_float().unwrap();
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &args.cfg,
         TimeTrigger {
@@ -813,7 +813,7 @@ pub fn tspawn(args: HandlerArgs) -> HandlerReturn {
             pause_when_reached: get_flag_value(&args, "tstop", FlagValue::Bool(false)).into(),
             time_mod: get_flag_value(&args, "tmod", FlagValue::Float(1.0)).into(),
             timer_id: timer,
-            target_group: args.args[3].to_group_id().unwrap(),
+            target_group: args.args[0].to_group_id().unwrap(),
             ignore_timewarp: false,
             start_paused: get_flag_value(&args, "tpaused", FlagValue::Bool(false)).into(),
             dont_override: get_flag_value(&args, "nover", FlagValue::Bool(false)).into(),

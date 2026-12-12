@@ -459,9 +459,9 @@ Execution time: variable.
 #### 3.1.2.6. Time
 Timer arguments must be timer literals (e.g. `T5`). Built-in items such as `MAINTIME` are not accepted.
 ##### TSPAWN
-Arguments: `TSPAWN <timer> <number> <number> <routine>`
+Arguments: `TSPAWN <routine> <timer> <number> <number> `
 
-Starts the timer at the given time (2nd argument), and spawns the given routine when the timer reaches the target time (3rd argument).  
+Starts the timer at the given time (3rd argument), and spawns the given routine when the timer reaches the target time (4th argument).  
 The timer can be written to during the period that it is ticking. This is not recommended for usage of timer items as timers.
 
 Flags:
@@ -476,7 +476,7 @@ Flags:
 Example:
 ```x86asm
 _start:
-    TSPAWN T1, 0, 5, on_timeout | tstop:true   ; spawn on_timeout after 5 seconds, then stop T1
+    TSPAWN on_timeout, T1, 0, 5 | tstop:true   ; spawn on_timeout after 5 seconds, then stop T1
 ```
 
 Execution time: 1 tick.
