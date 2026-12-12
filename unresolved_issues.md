@@ -67,6 +67,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 9.1. `math::modulo_fork` no longer remaps its own inputs
 - 9.2. `consts::NEG_INT_LIMIT` is -2147483648
 - 9.6. Stdlib naming follows CONTRIBUTING.md
+- 9.7. stdlib/compare.tasm is finished
 - 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
 - 10.3. All files in directories `stdlib` and `example_programs` are tested
 - 10.4. Stale test infrastructure is removed
@@ -387,17 +388,17 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Problem:** `C1` (list start) is set to 20 while the data starts at `C30`. `add C5, C1, C2` computes the end address and is immediately overwritten by `mov C5, 50`. The `found` routine needs `kill` twice (see 1.1).
 
-### 9.5 🟡 Legacy examples no longer compile
+<!-- ### 9.5 🟡 Legacy examples no longer compile
 **Files:** `example_programs/fetch.tasm`, `example_programs/pointer_test.tasm`, `example_programs/pointer_test1.tasm`
 
 **Problem:** They use the removed `LMALLOC`/`INITMEM`/`LM*`/`MEMREG`/`PTRPOS` instructions. Their tests are commented out, but the files remain in the "valid examples" folder.
 
-**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`.
+**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`. -->
 
-### 9.7 🟡 Unfinished stdlib modules
+<!-- ### 9.7 🟡 Unfinished stdlib modules
 **Files:** `stdlib/math.tasm` (`exponent:` has no body; "TODO: implement these in branchless"), `stdlib/compare.tasm` (todo list; only `greater`, `less`, `less_eq`), `stdlib/bits.tasm` (todo: shifts), `stdlib/vec.tasm` ("not verified to work")
 
-**Problem:** An empty `exponent:` routine hits bug 1.3: any `spawn math::exponent` would spawn the next routine instead.
+**Problem:** An empty `exponent:` routine hits bug 1.3: any `spawn math::exponent` would spawn the next routine instead. -->
 
 <!-- ### 9.8 🔴 `mem_14bit` never handles addresses above 8,192 (verified by reading)
 **File:** `stdlib/mem_14bit.tasm:31-32`

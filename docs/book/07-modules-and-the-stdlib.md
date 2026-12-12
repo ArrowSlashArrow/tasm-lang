@@ -79,7 +79,7 @@ Imports can be nested: `shapes` imports `consts`, and `use_shapes` doesn't need 
 | ------ | -------- |
 | `consts` | Constants: `PI`, `TAU`, `E`, `SQRT_2`, `LN_2`, `INT_LIMIT`, `MAX_SAFE_INT` and more. |
 | `math` | Real-number functions on timers (`exp`, `ln`, `sqrt`, `pow`, `sin`, `atan2`, `tanh`, ...), integer functions on counters (`modulo`, `gcd`, `ipow`, `isqrt`, ...), and `min`/`max`/`clamp`/`lerp` for both. |
-| `compare` | Branchless comparisons (`greater`, `less`, `less_eq`) and boolean gates (`and`, `or`, `not`, `xor`, ...) that write `1` or `0` to `c3`. |
+| `compare` | Branchless comparisons of two integers (`greater`, `gequals`, `less`, `lequals`, `equals`, `nequals`) and boolean gates (`and`, `or`, `not`, `xor`, ...) that write `1` or `0` to `c3`. |
 | `debug` | Assertions that flash the background green or red. |
 | `bits` | Bitwise operations on integers (`bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_not`) and bit shifts, with (`raw_shift_*`) or without (`fast_shift_*`) the sign bit. |
 | `core` | Helpers for returning early and waiting for a signal. |

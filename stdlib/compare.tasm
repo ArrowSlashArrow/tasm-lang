@@ -1,4 +1,4 @@
-; This module defines implementations for branchless compares.
+; This module defines branchless compares and boolean gates.
 ; The boolean gates (and, or, not, ...) use c9800-c9807 internally.
 
 _init:
@@ -11,28 +11,69 @@ _init:
     alias __b,   c9806                      ; c2 as a boolean
     alias __t,   c9807
 
-; todo:
-; equals, nequals, greater_eq
-; and float_<comp> (uses timers instead of counters
+; The compares work on any two integers in c1 and c2 and use no scratch counters.
+; d = c1 - c2 can be up to +-4,294,967,295, which doesn't fit in a counter, so it is never stored:
+; the first instruction divides it by 1e9 and rounds it, which leaves -5 to 5 in c3 with the
+; same sign as d (or 0). The second divides that by 5 and rounds again, which gives 0, 1 or -1.
+; (GD caps modifiers at 1e9.) Rounding is never combined with an `iter:` other than `=`, so the
+; result doesn't depend on whether GD rounds before or after assigning.
 
-; Returns `c1 > c2` as a boolean in `c3`. 
+; Returns `c1 > c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 > c2`
+; @0tick
 greater:
-    sub c3, c1, c2  ; d
-    mul c3, c3, 2   | resmode:+ iter:/
-    add c3, 0.5
+    sub c3, c1, c2              | itemmod:1000000000 divmod:true finmode:ceil    ; d > 0: 1 to 5, else -4 to 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, -4 to 0 -> 0
+
+; Returns `c1 >= c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 >= c2`
+; @0tick
+gequals:
+    sub c3, c1, c2              | itemmod:1000000000 divmod:true finmode:floor   ; d >= 0: 0 to 4, else -5 to -1
+    mov c3, c3                  | itemmod:5 divmod:true finmode:floor            ; 0 to 4 -> 0, -5 to -1 -> -1
+    add c3, 1
 
 ; Returns `c1 < c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 < c2`
+; @0tick
 less:
-    sub c3, c1, c2  ; d
-    mul c3, c3, -2  | resmode:+ iter:/
-    add c3, 0.5
+    sub c3, c2, c1              | itemmod:1000000000 divmod:true finmode:ceil    ; -d > 0: 1 to 5, else -4 to 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, -4 to 0 -> 0
 
 ; Returns `c1 <= c2` as a boolean in `c3`.
-less_eq:
-    sub c3, c1, c2  ; d
-    mul c3, c3, 2   | resmode:+ iter:/
-    mov c4, 0.5
-    sub c3, c4, c3  | resmode:c
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 <= c2`
+; @0tick
+lequals:
+    sub c3, c2, c1              | itemmod:1000000000 divmod:true finmode:floor   ; -d >= 0: 0 to 4, else -5 to -1
+    mov c3, c3                  | itemmod:5 divmod:true finmode:floor            ; 0 to 4 -> 0, -5 to -1 -> -1
+    add c3, 1
+
+; Returns `c1 == c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 == c2`
+; @0tick
+equals:
+    sub c3, c1, c2              | resmode:+ itemmod:1000000000 divmod:true finmode:ceil ; |d| > 0: 1 to 5, else 0
+    mov c3, c3                  | itemmod:-5 divmod:true finmode:floor           ; 1 to 5 -> -1, 0 -> 0
+    add c3, 1
+
+; Returns `c1 != c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 != c2`
+; @0tick
+nequals:
+    sub c3, c1, c2              | resmode:+ itemmod:1000000000 divmod:true finmode:ceil ; |d| > 0: 1 to 5, else 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, 0 -> 0
 
 ; Returns `c1` AND `c2` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
 ; @param c1 the first boolean
