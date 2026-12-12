@@ -1,11 +1,8 @@
 use crate::{
     core::{
         consts::{ENTRY_POINT, INIT_ROUTINE},
-        error::{
-            TasmError,
-            TasmErrorType::{self, BadFlag},
-        },
-        flags::{Flag, FlagParser, FlagValueType, get_flag_type},
+        error::{TasmError, TasmErrorType},
+        flags::{Flag, FlagParser},
         structs::{
             Instruction, Routine, RoutineData, SymbolPath, SymbolValue, Tasm, TasmValue,
             fits_arg_signature,
@@ -834,7 +831,7 @@ pub fn parse_file<T: AsRef<str>>(
     tasm.stdlib_dir = stdlib_path.clone();
     tasm.parse(group_offset + 1, disable_entry_point_check);
 
-    if tasm.errors.is_empty() {
+    if tasm.errors.iter().all(|e| e.is_warn) {
         Ok(tasm)
     } else {
         if log_errs && verbose_logs {

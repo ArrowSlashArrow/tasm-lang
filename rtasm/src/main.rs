@@ -316,7 +316,15 @@ fn main() -> Result<()> {
     let mut level = match compiled {
         Err(e) => {
             if !args.no_log {
-                print_errors(e, "Unable to compile to level");
+                print_errors(
+                    e.into_iter()
+                        .filter_map(|e| match e.is_warn {
+                            true => None,
+                            false => Some(e),
+                        })
+                        .collect::<Vec<_>>(),
+                    "Unable to compile to level",
+                );
             }
             return Err(anyhow!("compile error (see stderr)"));
         }

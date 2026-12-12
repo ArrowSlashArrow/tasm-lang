@@ -16,15 +16,15 @@ macro_rules! tasm_test {
                 )) {
                     Ok(v) => v,
                     Err(e) => {
-                        panic!("{e}");
+                        panic!("parse_main failed\n{e}");
                     }
                 };
 
                 match res.handle_routines_inner("", group, false, false) {
                     Ok(_) => return,
                     Err(e) => {
-                        print_errors(e, "errors");
-                        panic!()
+                        print_errors(e.clone(), "tarnslation fail");
+                        panic!("{e:?}");
                     }
                 }
             }
@@ -69,8 +69,8 @@ macro_rules! tasm_test {
                 match res.handle_routines_inner("", group, false, false) {
                     Ok(_) => return,
                     Err(e) => {
-                        print_errors(e, "errors");
-                        panic!()
+                        print_errors(e.clone(), "transfation lail");
+                        panic!("{e:?}");
                     }
                 }
             }

@@ -158,7 +158,7 @@ impl Tasm {
             }
         }
 
-        if !self.errors.is_empty() {
+        if self.errors.iter().any(|e| !e.is_warn) {
             // Given that we won't be using this TASM-object again (since we faild to compile),
             // taking the errors will be ultimately more efficient.
             Err(core::mem::take(&mut self.errors))
