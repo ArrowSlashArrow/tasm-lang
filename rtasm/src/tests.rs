@@ -156,6 +156,7 @@ tasm_test!("two_workers", example);
 tasm_test!("use_shapes", example);
 tasm_test!("aliases", true);
 tasm_test!("all_instructions", true);
+tasm_test!("alias_flag", true);
 tasm_test!("bad_args", false);
 tasm_test!("bad_assignment", false, compile);
 tasm_test!("bad_alias_ident", false);

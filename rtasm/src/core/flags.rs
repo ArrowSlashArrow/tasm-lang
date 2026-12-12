@@ -233,10 +233,13 @@ impl FlagValue {
             FlagValueType::RoundSign => {
                 string_to_roundsign(value).ok_or(format!("{value} is not a valid round/sign mode"))
             }
-            FlagValueType::Float => value
-                .parse::<f32>()
-                .map(|f| Self::Float(f))
-                .map_err(|e| e.to_string()),
+            FlagValueType::Float => match aliases.get(value) {
+                Some(x) => x,
+                None => value,
+            }
+            .parse::<f32>()
+            .map(|f| Self::Float(f))
+            .map_err(|e| e.to_string()),
             FlagValueType::Op => match value {
                 "+" => Ok(Self::Op(Op::Add)),
                 "-" => Ok(Self::Op(Op::Sub)),
