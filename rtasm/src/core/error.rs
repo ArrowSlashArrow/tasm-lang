@@ -327,23 +327,18 @@ impl Error for TasmError {
 
 impl Display for TasmError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        // bind fields to variables for nicer macros
+        let file = self.file.trim_start_matches(r"\\?\");
+        let ecode = self.errcode;
+        let etype = self.etype;
+        let msg = &self.details;
+        let warn = if self.is_warn { "warning: " } else { "" };
+        // optional
+        let r = &self.routine;
+        let ln = self.line.unwrap_or(0) + 1; // line + 1 to match the visual index, e.g. line 0 appears as line 1 in most editors
         match self.line {
-            Some(x) => write!(
-                f,
-                "{} @ {}:{} [E{:0>4}] {:?}: {}",
-                self.file,
-                self.routine,
-                // line + 1 to match the visual index, e.g. line 0 appears as line 1 in most editors
-                x + 1,
-                self.errcode,
-                self.etype,
-                self.details
-            ),
-            None => write!(
-                f,
-                "{} [E{:0>4}] {:?}: {}",
-                self.file, self.errcode, self.etype, self.details
-            ),
+            Some(_) => write!(f, "{warn}{file} @ {r}:{ln} [E{ecode:0>4}] {etype:?}: {msg}"),
+            None => write!(f, "{warn}{file} [E{ecode:0>4}] {etype:?}: {msg}"),
         }
     }
 }

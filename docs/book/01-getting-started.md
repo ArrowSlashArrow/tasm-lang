@@ -18,7 +18,7 @@ TASM comes with install scripts for Windows and Linux. Download the script for y
 ./linux.sh install v0.3.2
 ```
 
-The script asks which build to install. On Windows, pick MSVC unless it doesn't work for you; on Linux, either build is fine. It installs everything into one folder (`%APPDATA%\tasm` on Windows, `~/.local/bin/tasm` on Linux) and adds that folder to your `PATH`:
+The `v` in the version is optional. The script asks which build to install. On Windows, pick MSVC unless it doesn't work for you; on Linux, either build is fine. To skip the question, pass `-Toolchain msvc` (Windows) or `--toolchain musl` (Linux). It installs everything into one folder (`%APPDATA%\tasm` on Windows, `~/.local/bin/tasm` on Linux) and adds that folder to your `PATH`:
 - `tasmc`: the compiler.
 - `stdlib/`: the standard library, used in [chapter 7](07-modules-and-the-stdlib.md).
 - `tasm-lsp`: the language server used by the VS Code extension (newer releases only).

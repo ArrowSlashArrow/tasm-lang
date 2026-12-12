@@ -1,3 +1,5 @@
+use std::fs;
+
 use paste::paste;
 
 use crate::core::structs::{TasmPrimitive, TasmValue, fits_arg_signature};
@@ -77,43 +79,6 @@ macro_rules! tasm_test {
         }
     };
 
-    // // file in the `example_programs` directory without an entry point
-    // ($file:literal, example_no_entry_point) => {
-    //     paste! {
-    //         #[test]
-    //         fn [<example _ $file>]() {
-    //             let (mut res, group) = crate::parse_main(&crate::Args::test_args(
-    //                 format!("../example_programs/{}.tasm", $file),
-    //                 false
-    //             ))
-    //             .unwrap();
-    //             match res.handle_routines_inner("", group, false, false) {
-    //                 Ok(_) => return,
-    //                 Err(e) => {
-    //                     print_errors(e, "errors");
-    //                     panic!()
-    //                 }
-    //             }
-    //         }
-    //     }
-    // };
-
-    // tests compiler-defined implementations located in `tests/compdef_{ident}.tasm`
-    // todo: move these to stdlib
-    ($file:literal, compdef) => {
-        paste! {
-            #[test]
-            fn [<compdef _ $file>]() {
-                let (mut res, group) = crate::parse_main(&crate::Args::test_args(
-                    format!("../tests/compdef_{}.tasm", $file),
-                    false,
-                ))
-                .unwrap();
-                res.handle_routines_inner("", group, false, false).unwrap();
-            }
-        }
-    };
-
     // tests stdlib stuff located in `stdlib/{ident}.tasm`. these should *always* work.
     ($file:literal, stdlib) => {
         paste! {
@@ -130,19 +95,12 @@ macro_rules! tasm_test {
     };
 }
 
-// this benchmark is no longer valid because the file uses deprecated syntax which is no longer supported by the compiler
-// tasm_test!("fetch", example_no_entry_point);
-// this benchmark is no longer valid because the file uses deprecated syntax which is no longer supported by the compiler
-// tasm_test!("fib_in_memory", example);
+tasm_test!("fib_in_memory", example);
 tasm_test!("coin_counter", example);
 tasm_test!("collatz", example);
 tasm_test!("incrementer", example);
 tasm_test!("is_c1_prime", example);
 tasm_test!("list_search", example);
-// this benchmark is no longer valid because the file uses deprecated syntax which is no longer supported by the compiler
-// tasm_test!("pointer_test", example);
-// this benchmark is no longer valid because the file uses deprecated syntax which is no longer supported by the compiler
-// tasm_test!("pointer_test1", example);
 tasm_test!("memory_basics", example);
 tasm_test!("proc_control", example);
 tasm_test!("project_euler_1", example);
@@ -204,16 +162,36 @@ tasm_test!("timerops", true);
 tasm_test!("trailing_comma", false);
 tasm_test!("values", true);
 tasm_test!("vec_test", true);
-// compdef: internal compiler-defined implementation
-tasm_test!("swap", compdef);
-tasm_test!("min", compdef);
-tasm_test!("max", compdef);
 // stdlib
-tasm_test!("mem_8bit", stdlib);
-tasm_test!("mem_13bit", stdlib);
-tasm_test!("math", stdlib);
-tasm_test!("compare", stdlib);
-tasm_test!("bits", stdlib);
+
+fn check_directory_files(path: &PathBuf) -> Result<()> {
+    for file in fs::read_dir(path)? {
+        let item = file?.path();
+        if item.is_dir() {
+            check_directory_files(&item)?;
+        } else if item.ends_with(".tasm") {
+            let (mut res, group) = crate::parse_main(&crate::Args::test_args(
+                item.to_string_lossy().to_string(),
+                false, // no entry point on stdlib files
+            ))
+            .unwrap();
+            res.handle_routines_inner("", group, false, false).unwrap();
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn check_stdlib_files() -> Result<()> {
+    check_directory_files(&PathBuf::from("../stdlib"))
+}
+
+#[test]
+fn check_examples() -> Result<()> {
+    check_directory_files(&PathBuf::from("../example_programs"))
+}
+
 // sha256 of a string, implemented with one counter per bit
 tasm_test!("sha256", true);
 

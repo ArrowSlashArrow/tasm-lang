@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 APPNAME="tasm"
 TASMDIR="$HOME/.local/bin/$APPNAME"
+# marks the lines this script adds to shell config files, so `remove` deletes only those
+MARKER="# added by the tasm installer"
 
 HELP=$(cat <<'EOF'
 This is the install script for the TASM language.
 One of these actions must be specified as the first argument:
-  - "remove": remove the current installed version of tasm if it exists
-  - "install <version>": install the specified version. overwrites (with permission) any other version
+  - "remove": remove the installed version of tasm, if there is one
+  - "install <version>": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed version
+
+Options for "install":
+  --toolchain gnu|musl   build to install, instead of asking (musl is static, with no glibc dependency)
+  -y, --yes              replace an existing installation without asking
+
+To run it without downloading it first:
+  curl -fsSL https://tasm.mntpoint.org/linux.sh | bash -s -- install v0.3.3 --toolchain musl
 EOF
 )
 
@@ -17,6 +27,32 @@ Which version would you like to install?
 [1] x86_64-unknown-linux-musl (static, no glibc dependency)
 EOF
 )
+
+if [ -t 1 ]; then
+    RED=$'\033[31m'
+    GREEN=$'\033[32m'
+    YELLOW=$'\033[33m'
+    RESET=$'\033[0m'
+else
+    RED="" GREEN="" YELLOW="" RESET=""
+fi
+error() { printf '%s%s%s\n' "$RED" "$*" "$RESET" >&2; }
+warn() { printf '%s%s%s\n' "$YELLOW" "$*" "$RESET"; }
+success() { printf '%s%s%s\n' "$GREEN" "$*" "$RESET"; }
+
+# Reads an answer into the variable named by $1. When the script itself comes from stdin
+# (`curl ... | bash`), the answer is read from the terminal instead. Fails without a terminal.
+ask() {
+    local var="$1" prompt="$2" answer
+    if [ -t 0 ]; then
+        read -rp "$prompt" answer || return 1
+    elif (true </dev/tty) 2>/dev/null; then
+        read -rp "$prompt" answer </dev/tty || return 1
+    else
+        return 1
+    fi
+    printf -v "$var" '%s' "$answer"
+}
 
 # stdlib is only bundled in releases newer than v0.3.2
 requires_stdlib() {
@@ -32,75 +68,154 @@ requires_stdlib() {
     return 0
 }
 
+# Shell config file that puts TASMDIR on PATH, and the line that does it.
+path_config() {
+    case "$(basename "${SHELL:-}")" in
+        zsh)  echo "$HOME/.zshrc" ;;
+        bash) echo "$HOME/.bashrc" ;;
+        fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish" ;;
+        *)    echo "$HOME/.profile" ;;
+    esac
+}
+path_line() {
+    case "$1" in
+        *.fish) echo "contains -- \"$TASMDIR\" \$PATH; or set -gx PATH \$PATH \"$TASMDIR\" $MARKER" ;;
+        *)      echo "export PATH=\"\$PATH:$TASMDIR\" $MARKER" ;;
+    esac
+}
+
+# Removes the PATH lines added by this script (and the unmarked line that older versions of it
+# and developer-setup.sh added) from every shell config file it may have written to.
+remove_path_lines() {
+    local rc tmp removed=1
+    local old_line="export PATH=\"\$PATH:$TASMDIR\""
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"; do
+        [ -f "$rc" ] || continue
+        if ! grep -qxF -e "$old_line" -e "$(path_line "$rc")" "$rc"; then
+            continue
+        fi
+        tmp="$(mktemp)"
+        # whole-line, fixed-string matches only, so no other line is touched
+        grep -vxF -e "$old_line" -e "$(path_line "$rc")" "$rc" > "$tmp" || true
+        # write back in place to keep the file's permissions and any symlink
+        cat "$tmp" > "$rc"
+        rm -f "$tmp"
+        echo "Removed $TASMDIR from PATH in $rc"
+        removed=0
+    done
+    return $removed
+}
+
 install() {
-    local version="$1"
+    local version="" toolchain="" assume_yes=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --toolchain)
+                [ $# -ge 2 ] || { error "--toolchain needs a value: gnu or musl"; return 1; }
+                toolchain="$2"
+                shift 2
+                ;;
+            --toolchain=*) toolchain="${1#*=}"; shift ;;
+            -y|--yes) assume_yes=true; shift ;;
+            -*) error "Unknown option $1"; echo "$HELP"; return 1 ;;
+            *)
+                if [ -n "$version" ]; then
+                    error "Unexpected argument $1"
+                    return 1
+                fi
+                version="$1"
+                shift
+                ;;
+        esac
+    done
 
     # validate everything before touching the existing installation
     if [ -z "$version" ]; then
-        echo "Specify a version: ./linux.sh install <version>"
+        error "Specify a version: ./linux.sh install <version>"
+        return 1
+    fi
+    # release tags start with `v`; accept the version with or without it
+    if [[ "$version" =~ ^[0-9] ]]; then
+        version="v$version"
+    fi
+
+    local cmd missing=()
+    for cmd in curl tar mktemp; do
+        command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        error "Missing required commands: ${missing[*]}. Install them and try again."
         return 1
     fi
 
-    echo "$INSTALLPROMPT"
-    read -rp "> Option number: " choice
-    case "$choice" in
-        0) triple="x86_64-unknown-linux-gnu" ;;
-        1) triple="x86_64-unknown-linux-musl" ;;
-        *)
-            echo "Invalid option. Aborting..."
+    if [ -z "$toolchain" ]; then
+        echo "$INSTALLPROMPT"
+        local choice
+        if ! ask choice "> Option number: "; then
+            error "Can't ask which build to install without a terminal. Pass --toolchain gnu or --toolchain musl."
             return 1
-            ;;
+        fi
+        case "$choice" in
+            0) toolchain="gnu" ;;
+            1) toolchain="musl" ;;
+            *)
+                echo "Invalid option. Aborting..."
+                return 1
+                ;;
+        esac
+    fi
+    case "$toolchain" in
+        gnu|musl) ;;
+        *) error "Unknown toolchain $toolchain: use gnu or musl."; return 1 ;;
     esac
+    local triple="x86_64-unknown-linux-$toolchain"
 
-    # download and unpack into a temporary directory first
+    # download and unpack into a fresh temporary directory, removed when the script exits
     local url="https://github.com/ArrowSlashArrow/tasm-lang/releases/download/$version/tasm-$version-$triple.tar.gz"
-    local outdir="/tmp/tasm-$version"
-    local outfile="/tmp/tasm-$version.tar.gz"
+    WORKDIR="$(mktemp -d)"
+    trap 'rm -rf "$WORKDIR"' EXIT
+    local outfile="$WORKDIR/tasm.tar.gz"
+    local outdir="$WORKDIR/tasm"
+    mkdir "$outdir"
 
     echo "Downloading $url..."
     if ! curl -fsSL "$url" -o "$outfile"; then
-        echo -e "\033[31mUnable to download $url. Check that the version exists. Nothing was changed.\033[0m"
-        rm -f "$outfile"
+        error "Unable to download $url. Check that the version exists. Nothing was changed."
         return 1
     fi
-
-    # remove stale temp dir
-    rm -rf "$outdir"
-    mkdir -p "$outdir"
     if ! tar -xzf "$outfile" -C "$outdir"; then
-        echo -e "\033[31mUnable to extract the downloaded archive. Nothing was changed.\033[0m"
-        rm -rf "$outdir" "$outfile"
+        error "Unable to extract the downloaded archive. Nothing was changed."
         return 1
-    fi
-
-    local needs_stdlib=false
-    if requires_stdlib "$version"; then
-        needs_stdlib=true
     fi
 
     # verify the archive before replacing anything (v0.3.2 and older don't ship the stdlib)
     if [ ! -f "$outdir/tasmc" ]; then
-        echo -e "\033[31mError: tasmc not found in downloaded archive. Nothing was changed.\033[0m"
-        rm -rf "$outdir" "$outfile"
+        error "Error: tasmc not found in downloaded archive. Nothing was changed."
         return 1
     fi
-    if $needs_stdlib && [ ! -d "$outdir/stdlib" ]; then
-        echo -e "\033[31mError: stdlib/ not found in downloaded archive. Nothing was changed.\033[0m"
-        rm -rf "$outdir" "$outfile"
+    if requires_stdlib "$version" && [ ! -d "$outdir/stdlib" ]; then
+        error "Error: stdlib/ not found in downloaded archive. Nothing was changed."
         return 1
     fi
 
     # only now deal with an existing installation
     if [ -d "$TASMDIR" ]; then
-        echo -e "\033[33mDetected an already installed version of tasm\033[0m"
+        warn "Detected an already installed version of tasm"
 
         # try to print installed version (silently fail if broken)
         "$TASMDIR/tasmc" --version 2>/dev/null || true
 
-        read -rp "> Confirm replacing this version with $APPNAME $version (y/n): " confirm
-        if [ "$confirm" != "y" ]; then
-            rm -rf "$outdir" "$outfile"
-            return
+        if ! $assume_yes; then
+            local confirm
+            if ! ask confirm "> Confirm replacing this version with $APPNAME $version (y/n): "; then
+                error "Can't ask for confirmation without a terminal. Pass --yes to replace the installed version."
+                return 1
+            fi
+            if [ "$confirm" != "y" ]; then
+                echo "Nothing was changed."
+                return 1
+            fi
         fi
     fi
 
@@ -111,16 +226,15 @@ install() {
         mv "$TASMDIR" "$backup"
     fi
     if ! { mkdir -p "$TASMDIR" && cp -r "$outdir"/. "$TASMDIR/" && chmod +x "$TASMDIR/tasmc"; }; then
-        echo -e "\033[31mError: unable to copy files to $TASMDIR.\033[0m"
+        error "Error: unable to copy files to $TASMDIR."
         rm -rf "$TASMDIR"
         if [ -d "$backup" ]; then
             mv "$backup" "$TASMDIR"
             echo "The previous installation was restored."
         fi
-        rm -rf "$outdir" "$outfile"
         return 1
     fi
-    rm -rf "$backup" "$outdir" "$outfile"
+    rm -rf "$backup"
 
     # language server for editor support (only bundled in newer releases)
     if [ -f "$TASMDIR/tasm-lsp" ]; then
@@ -130,45 +244,38 @@ install() {
         echo "This release does not include the language server (tasm-lsp)."
     fi
 
-    # add to PATH in shell config if not already present
-    local shell_rc
-    case "$SHELL" in
-        */zsh)  shell_rc="$HOME/.zshrc" ;;
-        */bash) shell_rc="$HOME/.bashrc" ;;
-        *)      shell_rc="$HOME/.profile" ;;
-    esac
+    success "$APPNAME $version [$triple] has been installed."
 
-    if ! grep -qF "$TASMDIR" "$shell_rc" 2>/dev/null; then
-        echo "export PATH=\"\$PATH:$TASMDIR\"" >> "$shell_rc"
-        echo "Added executable path to PATH (in $shell_rc)"
+    # add to PATH in the shell's config file if it isn't there yet
+    local shell_rc line
+    shell_rc="$(path_config)"
+    line="$(path_line "$shell_rc")"
+    if grep -qxF -e "$line" -e "export PATH=\"\$PATH:$TASMDIR\"" "$shell_rc" 2>/dev/null; then
+        echo "$TASMDIR is already added to PATH in $shell_rc."
     else
-        echo "PATH entry already exists in $shell_rc, skipping."
+        mkdir -p "$(dirname "$shell_rc")"
+        printf '\n%s\n' "$line" >> "$shell_rc"
+        echo "Added $TASMDIR to PATH in $shell_rc."
     fi
-
-    echo "$APPNAME $version [$triple] has been installed."
-    echo "Restart your shell or run source ~/.bashrc for PATH changes to take effect."
+    case ":$PATH:" in
+        *":$TASMDIR:"*) ;;
+        *) echo "Open a new terminal, or run \`source $shell_rc\`, to use tasmc." ;;
+    esac
 }
 
 remove() {
     if [ -d "$TASMDIR" ]; then
         rm -rf "$TASMDIR"
-
-        # remove PATH entry from shell configs
-        for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
-            if [ -f "$rc" ]; then
-                # remove any line that exports or appends TASMDIR to PATH
-                sed -i "\|$TASMDIR|d" "$rc"
-            fi
-        done
-
-        echo -e "\033[32m$APPNAME was removed.\033[0m"
+        success "$APPNAME was removed."
     else
         echo "$APPNAME is already removed."
     fi
+    # also when the folder was deleted by hand, which leaves the PATH lines behind
+    remove_path_lines || true
 }
 
-case "$1" in
-    install) install "$2" ;;
+case "${1:-}" in
+    install) shift; install "$@" ;;
     remove)  remove ;;
     *)       echo "$HELP" ;;
 esac

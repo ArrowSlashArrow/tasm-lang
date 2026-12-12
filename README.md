@@ -35,12 +35,14 @@ Features:
 Installation scripts are available for Windows and Linux:
   * Powershell script [here](https://tasm.mntpoint.org/install.ps1)
   * ```powershell
-    iwr https://tasm.mntpoint.org/install.ps1 | iex
+    & ([scriptblock]::Create((iwr -useb https://tasm.mntpoint.org/install.ps1))) install v0.3.2
     ```
   * Bash script [here](https://tasm.mntpoint.org/linux.sh)
   * ```sh
-    curl -fsSL https://tasm.mntpoint.org/linux.sh | bash
+    curl -fsSL https://tasm.mntpoint.org/linux.sh | bash -s -- install v0.3.2
     ```
+
+The scripts ask which build to install. Pass `-Toolchain msvc|gnu` (Windows) or `--toolchain gnu|musl` (Linux) to skip that question, and `-Force` / `--yes` to replace an installed version without asking. `remove` instead of `install <version>` uninstalls TASM.
 ## SDK Usage Instructions
 To use the most recent SDK, you may do the following:
 1. Refer to the releases in this repo for pre-built executables
@@ -73,7 +75,7 @@ Below is a list of commonly used compiler flags. This is not the full list of co
 - `--level-name`: Sets the name of the exported level. Defaults to the name of the file.
 
 ## Tutorial
-To get started with learning this language, head over to the [TASM book](). If this site is not available, refer to the same materials [here](docs/book/index.md).
+To get started with learning this language, head over to the [TASM book](tasm.mntpoint.org/docs/book). If this site is not available, refer to the same materials [here](docs/book/index.md).
 
 ## Compiling a program
 The steps below assume that the compiler is in your `PATH`. 
@@ -85,10 +87,8 @@ Run `tasmc <file> --gmd`, or `tasmc <file> --gmd <output path>` to choose where 
 Run `tasmc <file>`. This is the default mode for tasmc. 
 
 > [!WARNING]
-> Be careful when writing directly to the savefile! While GDLib is pretty good at it, it is ot 100% guaranteed to write correctly! Also, GD must be closed for 
+> Be careful when writing directly to the savefile! While GDLib is pretty good at it, it is not 100% guaranteed to write correctly! Also, GD must be closed for the savefile to keep its changes if it is written to.
 
-> [!NOTE]
-> If you are using tasmc on linux, the file will be called `tasmc` instead of `tasmc.exe`.
   
 # Project Information
 * TASM is not a mod. This project is intended to assist with creating trigger logic for GD levels. 

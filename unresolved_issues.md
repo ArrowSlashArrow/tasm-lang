@@ -68,10 +68,12 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 9.2. `consts::NEG_INT_LIMIT` is -2147483648
 - 9.6. Stdlib naming follows CONTRIBUTING.md
 - 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
+- 10.3. All files in directories `stdlib` and `example_programs` are tested
 - 10.4. Stale test infrastructure is removed
 - 11.1. There is one reference page
 - 11.4. The Retype config has the real site URL
 - 12.1. Installers validate input and download before removing the existing install
+- 12.2. Installers work non-interactively (`-Toolchain`/`--toolchain`, `-Force`/`--yes`), accept versions without `v`, use private temp dirs, and edit PATH safely (Windows keeps `%VAR%` entries; Linux uses marked lines, supports fish and `set -euo pipefail`); `linux.sh` is executable
 - 12.4. `.gitattributes` forces LF for shell scripts, and `.gitignore` is cleaned up
 - 12.5. `scripts/stdlib_memory.py` matches the stdlib
 - 12.6. The VS Code extension's metadata, README and grammar are fixed
@@ -467,27 +469,16 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Potential fixes:** Add snapshot tests of the linker output (`-l`) and of serialized objects for small programs. Add property tests such as "all groups are unique" and "every spawn target exists".
 
-### 10.3 🟡 Coverage gaps
-**File:** `rtasm/src/tests.rs`
-
-**Problem:**
-- Only `mem_8bit` and `mem_14bit` are tested from the stdlib (not `math`, `bits`, `compare`, `core`, `consts`, `debug` or `vec`).
-- `fib_in_memory` is commented out as "deprecated syntax", but it now compiles.
-- None of the new example programs (`collatz`, `temperature`, `stopwatch`, ...) are tested.
-- Failure tests only assert "is an error", not *which* error code.
-
-**Potential fixes:** Add a test for every file in `stdlib/` and `example_programs/` (or a glob-driven test), and assert the expected error codes.
-
 ---
 
 ## 11. Documentation
 
-### 11.2 🟠 Docs describe bugs that have been fixed, and vice versa
+<!-- ### 11.2 🟠 Docs describe bugs that have been fixed, and vice versa
 **Files:** `docs/updated_docs_v1.md` §3.1.2.11, `docs/book/07-modules.md` §7.6, `docs/book/09-debugging.md` §9.5
 
-**Problem:** The `stdlib/stdlib` warning is now outdated (fixed in the working tree). The `ADDM` warnings refer to removed instructions. The book recommends empty routines as "do nothing" targets (chapter 2), which bug 1.3 breaks. The "safe swap" example in `updated_docs_v1.md` §3.1.5.2 still reads and writes the same item on one tick.
+**Problem:** The `stdlib/stdlib` warning is now outdated (fixed in the working tree). The `ADDM` warnings refer to removed instructions. The book recommends empty routines as "do nothing" targets (chapter 2), which bug 1.3 breaks. The "safe swap" example in `updated_docs_v1.md` §3.1.5.2 still reads and writes the same item on one tick. wontfix -->
 
-### 11.3 🟠 README tutorial uses removed instructions
+<!-- ### 11.3 🟠 README tutorial uses removed instructions
 **File:** `README.md:59-141`
 
 **Problem:**
@@ -496,22 +487,16 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 - It only mentions the Windows installer.
 - The compile steps for the executable and from source are duplicated.
 
-**Potential fixes:** Replace the tutorial with a link to `docs/book/`, or port it to `mem_8bit`.
+**Potential fixes:** Replace the tutorial with a link to `docs/book/`, or port it to `mem_8bit`. -->
 
 ---
 
 ## 12. Install scripts, CI and tooling
 
-### 12.2 🟠 Installer UX and robustness
-**Files:** `install/windows.ps1`, `install/linux.sh`
+### 12.2 🟡 Linux install location
+**Files:** `install/linux.sh`, `install/developer-setup.sh`, `rtasm/src/lexer.rs` (`stdlib_dir`)
 
-**Problem:**
-- Interactive `Read-Host`/`read -rp` prompts break piped or non-interactive installs. Add `-Toolchain`/`--toolchain` and `-Force`/`--yes`.
-- The version must include the `v` prefix (`install 0.3.2` gives a 404), even though the stdlib check already strips it. Normalize it once.
-- Linux installs into `~/.local/bin/tasm/` (a directory inside `bin`). `~/.local/share/tasm`, with a `tasmc` symlink in `~/.local/bin`, is conventional. Changing this also requires updating `stdlib_dir()` (2.16).
-- Linux: no `set -euo pipefail`, no `curl` check, fixed `/tmp/tasm-$version` paths (use `mktemp -d`), a duplicate `mkdir`, and no fish/login-shell handling for PATH. `sed -i "\|$TASMDIR|d"` can delete unrelated lines.
-- Windows: PATH writes can leave a leading `;` and flatten `%VAR%` entries. PATH cleanup is skipped if the directory was deleted manually, and uses an exact string match. Temp files leak on error paths. Typo "toolchiain".
-- `install/linux.sh` is committed without the executable bit (`100644`), so `./install.sh` from a release archive fails.
+**Problem:** Linux installs into `~/.local/bin/tasm/` (a directory inside `bin`). `~/.local/share/tasm`, with `tasmc`/`tasm-lsp` symlinks in `~/.local/bin`, is conventional. Moving it means changing `stdlib_dir()` (2.16), the LSP/extension defaults and both Linux scripts together. Releases up to then look for the stdlib in the old place, so installing an older version into the new location would break `IMPORTSTD` unless the installer keeps a link at the old path.
 
 ### 12.3 🟠 CI gaps
 **Files:** `.github/workflows/pr.yml`, `.github/workflows/release.yml`

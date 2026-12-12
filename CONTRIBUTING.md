@@ -1,6 +1,9 @@
 # Contributing
 Thanks for wanting to contribute! All contributions must be made through a pull request. Please see the respective section below for your type of contribution.
 
+> [!NOTE]
+> If an issue is already marked as resolved, new PRs will not be accepted for it.
+
 ## Bug report
 - Include a short title, preferably one sentence long, that is informative of the core issue.
 - In the description, state exactly what went wrong to the best of your ability.

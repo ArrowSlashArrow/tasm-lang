@@ -353,17 +353,7 @@ mod display_name_tests {
 /// (like the VS Code extension) don't take a successful compile for a failed one.
 pub fn print_warnings<'a, I: IntoIterator<Item = &'a TasmError>>(ws: I) {
     for w in ws.into_iter() {
-        match w.line {
-            Some(l) => eprintln!(
-                "warning: {} @ {}:{} (E{:0>4}): {}",
-                w.file,
-                w.routine,
-                l + 1,
-                w.errcode,
-                w.details
-            ),
-            None => eprintln!("warning: {} (E{:0>4}): {}", w.file, w.errcode, w.details),
-        }
+        eprintln!("{w}")
     }
 }
 
