@@ -71,7 +71,7 @@ pub fn placeholder_panic_fn(args: HandlerArgs) -> HandlerReturn {
         etype: TasmErrorType::InvalidInstruction,
         file: String::new(),
         routine: String::new(),
-        line: args.line,
+        line: Some(args.line),
         details: format!("Placeholder panic function was hit!"),
         errcode: -1,
         is_warn: false,

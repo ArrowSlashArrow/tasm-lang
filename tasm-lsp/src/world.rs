@@ -358,7 +358,7 @@ pub fn lex(text: &str, fname: &str, require_entry_point: bool) -> Result<Tasm, T
         etype: tasmc::core::error::TasmErrorType::InvalidInstruction,
         file: String::new(),
         routine: String::new(),
-        line: 0,
+        line: None,
         details: "The compiler crashed while parsing this file.".into(),
         errcode: -1,
         is_warn: false,

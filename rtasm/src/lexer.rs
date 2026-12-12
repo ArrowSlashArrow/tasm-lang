@@ -318,7 +318,7 @@ impl Tasm {
                 etype: TasmErrorType::BadFlag,
                 file: self.fname.clone(),
                 routine: curr_routine.ident.clone(),
-                line: curr_line,
+                line: Some(curr_line),
                 details: "Bad flag arguments: more than one | in line".into(),
                 errcode: 21,
                 is_warn: false,
@@ -778,7 +778,7 @@ pub fn validate_tasm_value(
                         etype: TasmErrorType::InitRoutineSpawnError,
                         file: fname.to_string(),
                         routine: routine.to_string(),
-                        line: curr_line,
+                        line: Some(curr_line),
                         details: "Cannot spawn init routine.".to_string(),
                         errcode: 33,
                         is_warn: false,
@@ -791,7 +791,7 @@ pub fn validate_tasm_value(
                     etype: TasmErrorType::EmptyRoutineReference,
                     file: fname.to_string(),
                     routine: routine.to_string(),
-                    line: curr_line,
+                    line: Some(curr_line),
                     details: format!(
                         "Routine {s} has no instructions, so it has no group. Add a `nop` to it to use it as a target that does nothing."
                     ),

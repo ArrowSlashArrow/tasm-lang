@@ -87,7 +87,7 @@ pub fn diagnostics(world: &World, uri: &Url, text: &str) -> Vec<Diagnostic> {
         }
     };
     for e in &tasm.errors {
-        sink.push(e.line, e.errcode, &e.details);
+        sink.push(e.line.unwrap_or(0), e.errcode, &e.details);
     }
 
     for import in &index.imports {
@@ -115,7 +115,7 @@ pub fn diagnostics(world: &World, uri: &Url, text: &str) -> Vec<Diagnostic> {
                         "Unable to compile {} ({} error(s)). First error, line {}: [E{:0>4}] {}",
                         display_path(&m.path),
                         m.errors.len(),
-                        first.line + 1,
+                        first.line.unwrap_or(0) + 1,
                         first.errcode,
                         first.details
                     ),

@@ -8,7 +8,7 @@ done:
     MOV T1, 999
 
 _start:
-    TSPAWN T1, 0, 10, done
+    TSPAWN done, T1, 0, 10
 
 stop:
     TSTOP T1

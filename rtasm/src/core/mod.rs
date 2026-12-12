@@ -264,7 +264,7 @@ impl Tasm {
                     None => self.fname.clone(),
                 },
                 routine: display_name(&routine.ident),
-                line: instr.line_number,
+                line: Some(instr.line_number),
                 details: capped_modifier_warning(&capped),
                 errcode: 48,
                 is_warn: true,
@@ -297,7 +297,7 @@ impl Tasm {
             file: self.fname.clone(),
             routine: rtn,
             errcode,
-            line,
+            line: Some(line),
             details,
             is_warn: false,
         })
@@ -309,7 +309,7 @@ impl Tasm {
             file: self.fname.clone(),
             routine: String::new(),
             errcode,
-            line: 0,
+            line: None,
             details,
             is_warn: false,
         })
@@ -353,17 +353,16 @@ mod display_name_tests {
 /// (like the VS Code extension) don't take a successful compile for a failed one.
 pub fn print_warnings<'a, I: IntoIterator<Item = &'a TasmError>>(ws: I) {
     for w in ws.into_iter() {
-        if w.line != 0 {
-            eprintln!(
+        match w.line {
+            Some(l) => eprintln!(
                 "warning: {} @ {}:{} (E{:0>4}): {}",
                 w.file,
                 w.routine,
-                w.line + 1,
+                l + 1,
                 w.errcode,
                 w.details
-            );
-        } else {
-            eprintln!("warning: {} (E{:0>4}): {}", w.file, w.errcode, w.details);
+            ),
+            None => eprintln!("warning: {} (E{:0>4}): {}", w.file, w.errcode, w.details),
         }
     }
 }

@@ -2,5 +2,5 @@
 _start:
     ADD C1, C2  | itemmod:1.5 finmode:floor+ resmode:round- iter:* divmod:true op:-
     SPAWN g123  | delay:1.00 remap: {3=4, 5=6, 7=8} 
-    TSPAWN T1, 0.0, 1.0, _start | tpaused:true tstop:true tmod:1.5 nover:false
+    TSPAWN _start, T1, 0.0, 1.0 | tpaused:true tstop:true tmod:1.5 nover:false
     fe g1, g1, c1, c1   | fdelay:0.34837 fnoremap:true fordered:false lmod:1.5 lmode:round+ lmodop:- rmod:0.65362 rmode:floor- rmodop:/ tdelay:42908420 tnoremap:true tordered:false

@@ -12,11 +12,11 @@ _init:
 
 _start:
     ; start T1 at 0 and spawn `next_minute` when it reaches 60
-    tspawn seconds, 0, 60, next_minute
+    tspawn next_minute, seconds, 0, 60 
 
 next_minute:
     add minutes, 1
-    tspawn seconds, 0, 60, next_minute
+    tspawn next_minute, seconds, 0, 60 
 
 pause_watch:
     tstop seconds
@@ -26,4 +26,4 @@ resume_watch:
 
 reset_watch:
     mov minutes, 0
-    tspawn seconds, 0, 60, next_minute
+    tspawn next_minute, seconds, 0, 60 

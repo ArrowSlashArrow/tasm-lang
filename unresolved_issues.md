@@ -23,7 +23,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 ---
 
 <!--
-## Fixed issues
+## Fixed issues 
 - 1.1. Auxiliary groups no longer collide with routine groups or with each other
 - 1.2. An empty `_init` no longer gives the next routine group 0
 - 1.3. Empty routines get no group, and referencing one is an error (E0047)
@@ -397,24 +397,24 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Problem:** An empty `exponent:` routine hits bug 1.3: any `spawn math::exponent` would spawn the next routine instead.
 
-### 9.8 🔴 `mem_14bit` never handles addresses above 8,192 (verified by reading)
+<!-- ### 9.8 🔴 `mem_14bit` never handles addresses above 8,192 (verified by reading)
 **File:** `stdlib/mem_14bit.tasm:31-32`
 
 **Problem:** The bit-14 check (`ifg bit_14_on, bit_13, temp, 8192`) is commented out, and `mem` jumps straight to the bit-13 check. `bit_14_on` is unreachable, so addresses 8,193–16,384 are never reduced by 8,192, despite the header advertising 1–16,384. There is also a comment at line 38 ("past 9,999") that contradicts the header.
 
-**Potential fixes:** Restore the bit-14 check, or document the real range (1–8,192) and drop `bit_14_on`.
+**Potential fixes:** Restore the bit-14 check, or document the real range (1–8,192) and drop `bit_14_on`. -->
 
-### 9.9 🟠 `bits::slow_shift_left`/`slow_shift_right` shift one time too many
+<!-- ### 9.9 🟠 `bits::slow_shift_left`/`slow_shift_right` shift one time too many
 **File:** `stdlib/bits.tasm:40-57`
 
 **Problem:** The entry check passes when `c2 >= 0`, and the loop shifts *before* checking `c3_temp >= 0` again. A shift by `n` performs `n + 1` shifts (a shift by 0 shifts once). The comment above `slow_shift_left` also says "right". Both loops also pass `ordered:false` to an instant compare, which ignores it (see 3.1).
 
-**Potential fixes:** Decrement before shifting, or loop while `c3_temp > 0`.
+**Potential fixes:** Decrement before shifting, or loop while `c3_temp > 0`. -->
 
-### 9.10 🟠 `math::sign` reads the result of an unordered spawn on the next tick
+<!-- ### 9.10 🟠 `math::sign` reads the result of an unordered spawn on the next tick
 **File:** `stdlib/math.tasm:31-37`
 
-**Problem:** `spawn compare::greater | ordered:false` is immediately followed by `mov c4, c3`. The spawn has a ~1-tick delay, so `greater` and the `mov` probably run on the same tick, which is a race. `stdlib_modulo.tasm` and `fib_in_memory.tasm` wait after similar calls. Plausible from reading the code; not verified in GD.
+**Problem:** `spawn compare::greater | ordered:false` is immediately followed by `mov c4, c3`. The spawn has a ~1-tick delay, so `greater` and the `mov` probably run on the same tick, which is a race. `stdlib_modulo.tasm` and `fib_in_memory.tasm` wait after similar calls. Plausible from reading the code; not verified in GD. -->
 
 **Potential fixes:** Add a wait after each spawn, or restructure as a continuation.
 

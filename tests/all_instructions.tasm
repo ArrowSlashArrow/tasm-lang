@@ -22,7 +22,7 @@ _start:
     FLDIV C1, C2
     MOV C1, C2
 
-    TSPAWN T1, 0, 10, routine1
+    TSPAWN routine1, T1, 0, 10
     TSTOP T1
     WAIT 1
 

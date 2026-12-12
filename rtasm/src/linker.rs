@@ -922,7 +922,7 @@ fn remap_warning(routine_ident: &str, main_file: &str, line: usize, details: Str
         etype: TasmErrorType::RemappedGroup,
         file: file.to_string(),
         routine: crate::core::display_name(routine_ident),
-        line,
+        line: Some(line),
         details,
         errcode: 49,
         is_warn: true,
@@ -949,7 +949,7 @@ fn find_handler_for_instr(
                 etype: TasmErrorType::InvalidInstruction,
                 file: fname.clone(),
                 routine: curr_routine,
-                line: instr.line_number,
+                line: Some(instr.line_number),
                 details: format!(
                     "Instruction {} has no argument handler for the argset {argtypes:?}",
                     instr.ident

@@ -285,9 +285,9 @@ those are often meant to remap groups.",
 pub struct TasmError {
     pub etype: TasmErrorType,
     pub file: String,
-    pub routine: String, // routine (helps with navigation)
-    pub line: usize,     // 0 if doesnt use a line (like ExceedsGroupLimit)
-    pub details: String, // details msg
+    pub routine: String,     // routine (helps with navigation)
+    pub line: Option<usize>, // some errors are global for a file (like ExceedsGroupLimit)
+    pub details: String,     // details msg
     // this is necessary to differentiate between different kinds of the same error type
     pub errcode: i32,  // unique code for a specific error
     pub is_warn: bool, // type of err that does not prevent compilation
@@ -327,24 +327,23 @@ impl Error for TasmError {
 
 impl Display for TasmError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        if self.line != 0 {
-            write!(
+        match self.line {
+            Some(x) => write!(
                 f,
                 "{} @ {}:{} [E{:0>4}] {:?}: {}",
                 self.file,
                 self.routine,
                 // line + 1 to match the visual index, e.g. line 0 appears as line 1 in most editors
-                self.line + 1,
+                x + 1,
                 self.errcode,
                 self.etype,
                 self.details
-            )
-        } else {
-            write!(
+            ),
+            None => write!(
                 f,
                 "{} [E{:0>4}] {:?}: {}",
                 self.file, self.errcode, self.etype, self.details
-            )
+            ),
         }
     }
 }

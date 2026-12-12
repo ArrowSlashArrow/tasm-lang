@@ -13,3 +13,4 @@ node_modules
 *.vsix
 .env
 wasm2tasm/
+package*.json

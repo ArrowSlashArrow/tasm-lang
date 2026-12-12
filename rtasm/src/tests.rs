@@ -210,7 +210,7 @@ tasm_test!("min", compdef);
 tasm_test!("max", compdef);
 // stdlib
 tasm_test!("mem_8bit", stdlib);
-tasm_test!("mem_14bit", stdlib);
+tasm_test!("mem_13bit", stdlib);
 tasm_test!("math", stdlib);
 tasm_test!("compare", stdlib);
 tasm_test!("bits", stdlib);
@@ -447,7 +447,7 @@ fn large_modifiers_warn() {
     let lines = res
         .errors
         .iter()
-        .map(|w| (w.errcode, w.line + 1))
+        .map(|w| (w.errcode, w.line.unwrap_or(0) + 1))
         .collect::<Vec<_>>();
     assert_eq!(lines, vec![(48, 5), (48, 6), (48, 7), (48, 8)]);
 }
@@ -462,7 +462,7 @@ fn item_remaps_of_groups_warn() {
     let lines = res
         .errors
         .iter()
-        .map(|w| (w.errcode, w.line + 1))
+        .map(|w| (w.errcode, w.line.unwrap_or(0) + 1))
         .collect::<Vec<_>>();
     assert_eq!(lines, vec![(49, 4), (49, 8)]);
 }
