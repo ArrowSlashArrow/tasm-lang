@@ -79,7 +79,8 @@ impl Tasm {
 
         // need to take to iteration with mutable references to self in self.push_error
         let instrs = core::mem::take(init_instructions);
-        for (line, raw_instr) in instrs.iter() {
+        for (line, raw_instr_with_comment) in instrs.iter() {
+            let raw_instr = strip_comment(raw_instr_with_comment);
             let is_std_import: bool;
             match &raw_instr.to_uppercase() {
                 i if i.starts_with("IMPORT ") => is_std_import = false,
@@ -304,12 +305,13 @@ impl Tasm {
         &mut self,
         curr_routine: &mut Routine,
         curr_line: usize,
-        trimmed_line: &str,
+        trimmed_line_with_comment: &str,
         gm: &HashMap<String, i16>,
     ) {
         // determine the arguments and the flags
         // line is structured like this:
         // <whitespace> INSTR [...ARGS] [| ...FLAGS]
+        let trimmed_line = strip_comment(&trimmed_line_with_comment);
 
         let (args_string, flags) = match split_at_char_once(
             trimmed_line,
@@ -412,7 +414,11 @@ impl Tasm {
 
             if instr.as_str() == "RAWTRG" || instr.as_str() == "RAW" {
                 // these instructions need a raw string
-                args = vec![TasmValue::String(args_string[pos + 1..].to_string())];
+                args = vec![TasmValue::String({
+                    let mut split = trimmed_line_with_comment.split(" ");
+                    split.next();
+                    split.collect::<Vec<_>>().join(" ")
+                })];
             } else {
                 // validate flags
                 let Some(ispec) = INSTR_SPEC.get(&instr) else {
@@ -612,7 +618,8 @@ impl Tasm {
 
         // index all routines. the lines are taken out so that `commit_routine` can borrow self
         let lines = core::mem::take(&mut self.lines);
-        for (line_idx, line) in lines.iter().enumerate() {
+        for (line_idx, line_with_comment) in lines.iter().enumerate() {
+            let line = strip_comment(line_with_comment);
             if line.trim().is_empty() {
                 continue;
             }
@@ -830,9 +837,11 @@ pub fn parse_file<T: AsRef<str>>(
     let lines = in_str
         .as_ref()
         .replace('\t', " ") // tabs converted to spaces, works for parsing purposes.
-        .lines() // remove comments
-        .map(|l| l.split(';').next().unwrap().trim_end().to_string())
-        .collect::<Vec<String>>();
+        .lines()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+
+    // defer removing comments until parsing instructions
 
     tasm.lines = lines;
     tasm.logs_enabled = verbose_logs;
@@ -867,4 +876,8 @@ pub fn stdlib_dir(fallback: &String) -> PathBuf {
         .join("bin")
         .join("tasm")
         .join("stdlib")
+}
+
+fn strip_comment<'a, S: AsRef<str>>(s: &'a S) -> &'a str {
+    s.as_ref().split(";").next().unwrap()
 }

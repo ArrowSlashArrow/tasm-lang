@@ -56,12 +56,16 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.2. References to the removed `ADDM`/`SUBM`/`ADDD`/`SUBD` are gone
 - 4.3. `WAITS` follows the spawn-order speed and rounds instead of truncating
 - 4.6. `RAWTRG` in `_init` no longer adds group 0
+- 4.7. `RAW` and `RAWTRG` can accept multiple objects in an object string
 - 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
+- 5.8. The MSRV is 1.91.1, which `PathBuf::add_extension` needs
 - 6.1. `tasmc` exits with a non-zero status on errors
+- 6.2. Errors on the first line of a file keep their location (`line` is an `Option`)
 - 6.3. Error messages are more helpful
 - 6.5. Fixed inaccurate error docs
+- 6.6. The linker's logging flag is named `verbose`
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
 - 7.5. Levels use the latest GD version instead of a hard-coded one
@@ -75,6 +79,9 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 9.7. stdlib/compare.tasm is finished
 - 9.8. `mem_14bit` is replaced by `mem_13bit`, which documents its real range (1–8,192)
 - 9.9. The off-by-one `slow_shift_left`/`slow_shift_right` are replaced by `fast_shift_*`/`raw_shift_*`
+- 9.10. `math::sign` spawns its compares with `delay:0`, so it reads their results on the same tick
+- 9.12. The `programs/` directory, which no longer compiled, is removed
+- 9.13. Example program comments and headers are fixed
 - 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
 - 10.3. All files in directories `stdlib` and `example_programs` are tested
 - 10.4. Stale test infrastructure is removed
@@ -155,12 +162,12 @@ wontfix -->
 
 wontfix -->
 
-### 4.7 🟡 `RAW`/`RAWTRG` can't contain `;` or `|`, and tabs are rewritten
+<!-- ### 4.7 🟡 `RAW`/`RAWTRG` can't contain `;` or `|`, and tabs are rewritten
 **Files:** `rtasm/src/lexer.rs:858-863`, `rtasm/src/instr/fns.rs:866-901`
 
 **Problem:** Comment stripping happens before tokenizing, so object strings keep only one object. The handlers' `.split(';')` is dead code. Tabs are also converted to spaces inside raw strings. Malformed object strings are passed to `GDObject::parse_str` unchecked.
 
-**Potential fixes:** Strip comments only outside raw arguments (e.g. `RAW` takes the rest of the raw line), or support a quoted or block form. Validate the object strings.
+**Potential fixes:** Strip comments only outside raw arguments (e.g. `RAW` takes the rest of the raw line), or support a quoted or block form. Validate the object strings. -->
 
 ### 4.8 🟡 `EVENT` silently truncates and defaults its flags
 **File:** `rtasm/src/instr/fns.rs:993-1024`
@@ -181,13 +188,6 @@ wontfix -->
 - `placeholder_panic_fn` doesn't panic (it returns an error with code `-1`, which prints as `[E-001]`). 
 
 wontfix -->
-
-<!-- ### 4.10 🟡 Inconsistent argument order across instructions
-**File:** `rtasm/src/instr/mod.rs:353-357`
-
-**Problem:** Most instructions take the target group first (`SE g, a, b`, `COLL g, h1, h2`), but `TSPAWN` takes it last (`TSPAWN T1, start, end, g`). `IOBLOCK` takes `group, position, label`, while `EVENT` takes `group, id`. Arithmetic puts the result first.
-
-**Potential fixes:** Document the convention ("targets first"), and consider reordering `TSPAWN` in a minor release with a deprecation path. -->
 
 ---
 
@@ -231,13 +231,6 @@ wontfix -->
 **Files:** `rtasm/src/linker.rs:295-316, 686-707`
 
 **Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines.
-
-<!-- ### 5.8 🟡 `PathBuf::add_extension` may need a newer Rust than declared
-**File:** `rtasm/src/linker.rs:413`, `rtasm/Cargo.toml` (`rust-version = "1.88"`)
-
-**Problem:** `PathBuf::add_extension` was stabilized after 1.88 (believed to be 1.91), so the MSRV in `Cargo.toml` and README may be wrong. Not verified here.
-
-**Potential fixes:** Run `cargo +1.88 check`, then either bump `rust-version` or use `set_extension` / `with_extension`. -->
 
 ### 5.9 ⚪ Windows verbatim paths in output
 **Files:** `rtasm/src/main.rs:145`, `rtasm/src/linker.rs:414`
@@ -343,23 +336,6 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 
 All issues in this section are fixed.
 
-<!-- ### 6.2 🟠 Errors on the first line of a file lose their location (verified)
-**File:** `rtasm/src/core/error.rs:223-245`
-
-**Problem:** `line == 0` means "no line", but line numbers are 0-based, so an error on line 1 prints without file position or routine.
-
-**Potential fixes:** Make `line: Option<usize>`. -->
-
-<!-- ### 6.3 🟠 Unhelpful messages
-**Files:** `rtasm/src/lexer.rs:341, 466, 664`, `rtasm/src/core/error.rs`
-
-**Problem:**
-- `Bad token.` (E0029) doesn't show the token or explain what was expected.
-- E0024 doesn't name the bad argument, and is pushed *in addition to* the specific error.
-- E0027/E0032 print Rust `Debug` type names (`[Item, Number]`, `Float`).
-
-**Potential fixes:** Include the offending text and a hint, and use TASM type names (`<item>`, `<number>`). -->
-
 ### 6.4 🟡 Error codes reused for different situations, or missing docs
 **Files:** `rtasm/src/lexer.rs:144, 159, 210`, `rtasm/src/linker.rs:211, 418, 701`, `rtasm/src/instr/fns.rs:916, 958`, `rtasm/src/core/error.rs`
 
@@ -374,13 +350,6 @@ All issues in this section are fixed.
 - Placeholder codes E0005, E0007–E0010 and E0018 are not marked deprecated.
 
 **Potential fixes:** One code per situation. Generate `ERROR_DOCS` from an enum so that every emitted code is documented.
-
-<!-- ### 6.6 🟡 Verbose and normal logging are tangled
-**Files:** `rtasm/src/lexer.rs:874-878`, `rtasm/src/linker.rs:144, 163, 364, 455`
-
-**Problem:** `log!(silent, ...)` is called with `silent = verbose && !no_log`, so the variable name says the opposite of what it means. Some debug prints (`called cache module with symbol ...`) are user-facing in verbose mode. With `--no-log`, a failed compile prints nothing and still exits 0.
-
-**Potential fixes:** Rename the variable to `verbose`, use a logging crate (`log`/`env_logger`), and always print errors to stderr. -->
 
 ### 6.7 🟡 Errors go to stdout
 **Files:** `rtasm/src/core/mod.rs:305-310`, `rtasm/src/main.rs`
@@ -412,19 +381,6 @@ All issues in this section are fixed.
 **Potential fixes:** Default the level name to the file stem, and add an `-o/--output` path.
 
 **Partly fixed:** `--gmd` and `--gdlvl` now take an optional output path (`--gmd <out_path>`). The level name still defaults to the input path as typed. A file path loses its directory, see 7.8.
-<!-- 
-### 7.5 🟡 Platformer mode and GD version are hard-coded
-**Files:** `rtasm/src/main.rs:275-280`, `rtasm/src/core/mod.rs:74`
-
-**Problem:** Every level is forced into platformer mode, and the version is fixed to `GD22081`. Neither is configurable. -->
-
-<!-- ### 7.8 🟠 `--gmd`/`--gdlvl` drop the directory of a file path (verified)
-**File:** `rtasm/src/main.rs` (`export_path`)
-
-**Problem:** For an output path that isn't an existing directory, `export_path` keeps only `path.file_name()`. `tasmc x.tasm --gmd out/x.gmd` writes `x.gmd` into the current directory instead of `out/`, and reports success (`Exported to x.gmd`). `--gdlvl` behaves the same (both call `export_path`; verified for both). The `--help` text says the level is exported "to OUT_PATH". A directory on its own (`--gmd out/`) works, because it takes the other branch.
-
-**Potential fixes:** Return the path as given (`Some(path) => path.clone()`), and create missing parent directories or report them as an error. -->
-
 ---
 
 ## 8. Language design and syntax
@@ -486,13 +442,6 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 **File:** `example_programs/list_search.tasm`
 
 **Problem:** `C1` (list start) is set to 20 while the data starts at `C30`. `add C5, C1, C2` computes the end address and is immediately overwritten by `mov C5, 50`. The `found` routine needs `kill` twice (see 1.1).
-<!-- ### 9.10 🟠 `math::sign` reads the result of an unordered spawn on the next tick
-**File:** `stdlib/math.tasm:31-37`
-
-**Problem:** `spawn compare::greater | ordered:false` is immediately followed by `mov c4, c3`. The spawn has a ~1-tick delay, so `greater` and the `mov` probably run on the same tick, which is a race. `stdlib_modulo.tasm` and `fib_in_memory.tasm` wait after similar calls. Plausible from reading the code; not verified in GD.
-
-**Potential fixes:** Add a wait after each spawn, or restructure as a continuation. -->
-
 ### 9.11 🟡 Stdlib documentation mismatches
 **Files:** `stdlib/math.tasm`, `stdlib/compare.tasm`, `stdlib/bits.tasm`, `stdlib/vec.tasm`, `stdlib/debug.tasm`
 
@@ -512,24 +461,6 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 - Typo "offest" in `mem_8bit.tasm:8` and `mem_14bit.tasm:8`. The usage comment in `mem_14bit.tasm:22,25` shows `ordered: false` (with a space), which the parser rejects if copied.
 
 **Potential fixes:** Agree on one doc-comment format (e.g. `@param`, `@returns`, `@clobbers`, `@ticks`, `@requires-offset`) and apply it.
-
-<!-- ### 9.12 🟡 Programs in `programs/` don't compile
-**Files:** `programs/bubble_sort.tasm`, `programs/reverse.tasm`, `programs/nuclear_reactor.tasm` (134 errors)
-
-**Problem:** They use the removed `LMALLOC`/`LFMALLOC`/`INITMEM`/`LM*`/`MEMSIZE` instructions. README calls `programs/` "valid TASM". `nuclear_reactor.tasm` also has stale comments (they refer to T16–T18 and C4/C8/C10, while the code uses T2016–T2018 and C2004–C2011), a truncated comment at line 259, leftover `BREAKPOINT`s, and same-tick races at lines 90-91 and 483-493. `bubble_sort.tasm` has a comment array that doesn't match its data and leftover debug code (`test_routine`). `overflow.tasm` and `sleep_test.tasm` have no header comments. `sine.tasm` has typos ("jsut", "accurarcy").
-
-**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`. -->
-
-<!-- ### 9.13 ⚪ Example program comments and minor logic
-**Files:** `example_programs/*.tasm`
-
-**Problem:**
-- `is_c1_prime.tasm`: the comment "compute c4 = c1 % c3" is wrong (it computes `c3 * floor(c1 / c3)`), every even number including 2 is reported as not prime, and it mixes the `check_factor` alias with raw `c3`.
-- `project_euler_1.tasm`: the comment says "while c1 < 1000", but the code compares with 999. The result is still correct.
-- `project_euler_2.tasm`: the routine name `add` shadows the instruction name visually. The even-sum check runs before the bound check, so it is only correct because the first term above the bound is odd.
-- `proc_control.tasm`: the header describes a spawner loop that doesn't exist (instances come from repeatedly touching `start`). The label is "cont.".
-- `rng.tasm`: `8388608` and the output range and precision are unexplained.
-- `incrementer.tasm` and `shapes.tasm` have no header notes (`shapes` is a library and needs `--no-entry-point` to compile on its own). -->
 
 ---
 
@@ -568,4 +499,3 @@ All issues have been fixed in this section
   - There is no test gate before publishing.
   - glibc builds are made on `ubuntu-latest`, which ties them to a new glibc.
   - The musl build includes `cli-clipboard`, which may not link (not verified).
-

@@ -10,14 +10,14 @@ pub struct FlagParser<'a> {
     pub value: String,
     pub in_key: bool,
     pub in_dict_value: bool,
-    pub haystack: String,
+    pub haystack: &'a str,
     pub gm: &'a HashMap<String, i16>,
     pub aliases: &'a HashMap<String, String>,
 }
 
 impl<'a> FlagParser<'a> {
     pub fn init(
-        s: &str,
+        s: &'a str,
         gm: &'a HashMap<String, i16>,
         aliases: &'a HashMap<String, String>,
     ) -> Self {
@@ -27,15 +27,16 @@ impl<'a> FlagParser<'a> {
             value: String::new(),
             in_key: true,
             in_dict_value: false,
-            haystack: s.trim().to_owned(),
+            haystack: s.trim(),
             gm,
             aliases,
         }
     }
 
     pub fn push_kv(&mut self) -> Result<(), (String, i32)> {
-        let key = self.key.trim().to_owned();
-        let value = self.value.clone();
+        let key = std::mem::take(&mut self.key);
+        let key = key.trim();
+        let value = std::mem::take(&mut self.value);
         self.key.clear();
         self.value.clear();
         self.in_key = true;
@@ -61,7 +62,7 @@ impl<'a> FlagParser<'a> {
 
     pub fn parse_flags(&mut self) -> Result<Vec<Flag>, (String, i32)> {
         // assume we start at the beginning of the haystack
-        for ch in self.haystack.clone().chars() {
+        for ch in self.haystack.chars() {
             if self.in_key {
                 match ch {
                     ':' => self.in_key = false,

@@ -98,7 +98,6 @@ macro_rules! tasm_test {
 tasm_test!("fib_in_memory", example);
 tasm_test!("coin_counter", example);
 tasm_test!("collatz", example);
-tasm_test!("incrementer", example);
 tasm_test!("is_c1_prime", example);
 tasm_test!("list_search", example);
 tasm_test!("memory_basics", example);

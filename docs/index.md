@@ -596,20 +596,18 @@ Where aliases can be used:
 Aliases are **not** substituted inside non-Dict flag values: `ADD C1, C2 | itemmod:half` does not compile, even if `half` is an alias.
 
 #### 3.1.2.9. The `RAW` instruction
-> [!NOTE]
-> This instruction is a feature intended for advanced users. 
+> [!WARNING]
+> This instruction does not support comments! `;` are used to separate objects in GD, so the whole line (including anything after a `;`) is treated as part of the instruction and NOT as comments. 
 
 The `RAW` instruction inserts the given object string directly into the resulting level. Since TASM does not have dedicated instructions for each individual trigger, it is necessary for this instruction to exist to allow for the insertion of arbitrary objects.  
-This instruction expects only one argument: `RAW <objects>`. Everything after the instruction identifier is taken as-is (it is not split on commas), and must strictly be a **raw** object string, which is *NOT* the same thing as a .gmd file.  
+This instruction expects only one argument: `RAW <objects>`. Everything after the instruction identifier is taken as-is (it is not split on commas), and must strictly be a **raw** object string, which is *NOT* the same thing as a .gmd file. 
 The instructions inserts the object string according to the GDLib's GDObject constructor, which prevents the creation of degenerate object with missing properties that may cause the level not to load. This may lead to strange formations in the level in the case of a malformed input.  
 One may obtain an object string by using the BetterEdit mod for Geode, and simply pressing ctrl+c to copy the object(s).
 
-> [!IMPORTANT]
-> Since `;` starts a comment in TASM, and objects in an object string are separated by `;`, only the first object of a copied object string is kept. Insert one object per `RAW` instruction, and leave out the trailing `;`. The object string may also not contain a `|`, since that character starts the flag section.
 
 ```x86asm
 _init:
-    RAW 1,1,2,15,3,15     ; places a block (object ID 1) at (15, 15)
+    RAW 1,1,2,15,3,15
 ```
 
 > [!WARNING]
@@ -619,6 +617,9 @@ _init:
 Flags: none.  
 Execution time: 0 ticks (it takes no space in the routine).
 ##### 3.1.2.9.1. The `RAWTRG` instruction
+> [!WARNING]
+> This instruction does not support comments! `;` are used to separate objects in GD, so the whole line (including anything after a `;`) is treated as part of the instruction and NOT as comments. 
+
 Much like the `RAW` instruction, the `RAWTRG` instruction takes an object string and inserts it into the level, except that all given objects are treated as part of the routine. This has the follow implications: 
 - All given objects are placed at the compiler-assigned position in the respective routine, in the respective instruction position. 
 - All given objects are appended to the group of routine
