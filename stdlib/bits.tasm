@@ -33,32 +33,54 @@ _init:
 ; bitwise ops provided by @xtreme420 on discord.
 ; thread: https://discord.com/channels/1271838464702283796/1486082799546138834
 
-; returns (c3): c1 & c2
+; Returns a AND b, where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 a AND b
 and:
     mul c3, c1, c2
 
-; returns (c3): c1 | c2
+; Returns a OR b, where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 a OR b
 or:
     add c3, c1, c2  | itemmod:2 divmod:true resmode:c
 
-; returns (c3): !c1
+; Returns NOT a, where a is a boolean value.
+; @param c1 a
+; @returns c3 NOT a
 not:
     mov c3, c1
     sub c3, 1       | resmode:+
 
-; returns (c3): !(c1 & c2)
+; Returns NOT(a AND b), where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 NOT(a AND b)
 nand:
     spawn and       | ordered:false
     spawn not       | ordered:false remap: {1 = 3}
 
-; returns (c3): c1 ^ c2
+; Returns a XOR b, where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 a XOR b
 xor:
     sub c3, c1, c2  | resmode:+
 
+; Returns a NOR b, where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 NOT(a OR b)
 nor:
     spawn or        | ordered:false
     spawn not       | ordered:false remap: {1 = 3}
 
+; Returns a XNOR b, where a and b are boolean values.
+; @param c1 a
+; @param c2 b
+; @returns c3 NOT(a XOR b)
 xnor:
     spawn xor       | ordered:false
     spawn not       | ordered:false remap: {1 = 3}

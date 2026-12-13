@@ -1,3 +1,5 @@
+; Note - this file requires --group-offset 128 to compile.
+
 ; This file contains the standard implementation for the memory controller, which allows the programmer to dynamically access any counter/timer they wish to given any address.
 ; This program supports all addresses from 1 - 256 inclusive. Using this program to try to access counters higher than that range may lead to undefined behaviour.
 ; This file contains five exports:

@@ -77,6 +77,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 8.1. `RAW` and `RAWTRG` can accept multiple objects in an object string
 - 9.1. `math::modulo_fork` no longer remaps its own inputs
 - 9.2. `consts::NEG_INT_LIMIT` is -2147483648
+- 9.3. Programs that need `--group-offset` are documented with it 
 - 9.4. Fixed logic in example_programs/list_search.tasm
 - 9.5. The legacy examples that used the removed `LM*` memory instructions are removed
 - 9.6. Stdlib naming follows CONTRIBUTING.md
@@ -84,6 +85,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 9.8. `mem_14bit` is replaced by `mem_13bit`, which documents its real range (1–8,192)
 - 9.9. The off-by-one `slow_shift_left`/`slow_shift_right` are replaced by `fast_shift_*`/`raw_shift_*`
 - 9.10. `math::sign` spawns its compares with `delay:0`, so it reads their results on the same tick
+- 9.11. Fixed stdlib docs
 - 9.12. The `programs/` directory, which no longer compiled, is removed
 - 9.13. Example program comments and headers are fixed
 - 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
@@ -422,14 +424,14 @@ All problems in this section are fixed
 
 Every file in `stdlib/` and `example_programs/` was compiled and read. All stdlib files compile with `--no-entry-point`.
 
-### 9.3 🟡 Programs that need `--group-offset` don't say so
+<!-- ### 9.3 🟡 Programs that need `--group-offset` don't say so
 **Files:** `example_programs/fib_in_memory.tasm`, `example_programs/list_search.tasm`
 
 **Problem:** `mem_8bit` requires `--group-offset 128` (`mem_14bit` requires 8192), but these examples don't mention it, and the tests compile them without it.
 
-**Potential fixes:** Add a comment to the examples. Better, have the compiler or library enforce it (e.g. a module-level `REQUIRE_OFFSET 128` directive, or automatically offset libraries that need it).
+**Potential fixes:** Add a comment to the examples. Better, have the compiler or library enforce it (e.g. a module-level `REQUIRE_OFFSET 128` directive, or automatically offset libraries that need it). -->
 
-### 9.11 🟡 Stdlib documentation mismatches
+<!-- ### 9.11 🟡 Stdlib documentation mismatches
 **Files:** `stdlib/math.tasm`, `stdlib/compare.tasm`, `stdlib/bits.tasm`, `stdlib/vec.tasm`, `stdlib/debug.tasm`
 
 **Problem:**
@@ -447,7 +449,7 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 - Doc styles differ between files (`@param`/`@returns` vs "returns (c3):" vs prose).
 - Typo "offest" in `mem_8bit.tasm:8` and `mem_14bit.tasm:8`. The usage comment in `mem_14bit.tasm:22,25` shows `ordered: false` (with a space), which the parser rejects if copied.
 
-**Potential fixes:** Agree on one doc-comment format (e.g. `@param`, `@returns`, `@clobbers`, `@ticks`, `@requires-offset`) and apply it.
+**Potential fixes:** Agree on one doc-comment format (e.g. `@param`, `@returns`, `@clobbers`, `@ticks`, `@requires-offset`) and apply it. -->
 
 ---
 
@@ -465,6 +467,7 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 ## 11. Documentation
 
 All issues have been fixed in this section
+
 ---
 
 ## 12. Install scripts, CI and tooling

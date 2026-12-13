@@ -1,3 +1,5 @@
+; Note - this file requires --group-offset 128 to compile.
+
 _init:
 	; ensure that stdlib is downloaded and in the same directory as the program
     import ../stdlib/mem_8bit

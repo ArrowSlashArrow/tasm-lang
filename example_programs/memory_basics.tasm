@@ -1,3 +1,5 @@
+; Note - this file requires --group-offset 128 to compile.
+
 ; Reads and writes counters by address, using the 8-bit memory controller.
 ; Compile with a group offset so that the memory controller's remaps
 ; do not collide with this program's groups:

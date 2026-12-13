@@ -1,3 +1,5 @@
+; Note - this file requires --group-offset 128 to compile.
+
 ; todo: fix (it's broken)
 
 _init:

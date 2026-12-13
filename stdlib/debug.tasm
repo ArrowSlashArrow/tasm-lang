@@ -1,4 +1,6 @@
-; assertions flash background green if tre
+; Debug pulses
+
+; assertions flash background green if true
 
 ; assert that c1 == c2
 assert_eq_int:
