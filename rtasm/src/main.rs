@@ -200,7 +200,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
 
     let mut linker = Linker::init(&args, &stdlib_path, start_using_this_group);
 
-    let (mut main_module, _) = match linker.parse_module(&main_path, !args.no_entry_point) {
+    let mut main_module = match linker.parse_module(&main_path, !args.no_entry_point) {
         Ok(m) => m,
         Err(e) => {
             if !args.no_log {

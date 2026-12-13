@@ -28,7 +28,7 @@ pub struct Linker<'a> {
     pub dependency_map: HashMap<String, PathBuf>,
     stdlib_path: PathBuf,
     start_using_this_group: i16,
-    silent: bool,
+    verbose: bool,
 }
 
 impl<'a> Linker<'a> {
@@ -39,19 +39,14 @@ impl<'a> Linker<'a> {
             dependency_map: HashMap::new(),
             stdlib_path: stdlib_path.clone(),
             start_using_this_group: start_group,
-            silent: !args.no_log && args.verbose_logs,
+            verbose: !args.no_log && args.verbose_logs,
         }
     }
-    pub fn parse_module(
-        &mut self,
-        module_path: &PathBuf,
-        has_entry_point: bool,
-    ) -> Result<(Tasm, i16)> {
-        log!(self.silent, "Parsing {}", module_path.to_str().unwrap());
+    pub fn parse_module(&mut self, module_path: &PathBuf, has_entry_point: bool) -> Result<Tasm> {
+        log!(self.verbose, "Parsing {}", module_path.to_str().unwrap());
         // lexed tasm output
         let prev_used_groups = self.start_using_this_group;
-        let mut module =
-            self.compile_tasm_module(&module_path, has_entry_point, prev_used_groups)?;
+        let mut module = self.compile_tasm_module(&module_path, has_entry_point)?;
         // offsetting the starting group like this allows us to parse the routines with no group collision to begin with
         // name collision is yet to be resolved
         self.start_using_this_group += module.curr_group - prev_used_groups;
@@ -62,14 +57,13 @@ impl<'a> Linker<'a> {
         self.module_cache
             .insert(module_path.clone(), ({ module.clone() }, false));
 
-        log!(self.silent, "Got external symbols");
+        log!(self.verbose, "Got external symbols");
 
         let all_ext_symbols = module
             .routines
             .iter()
             .map(|routine| scan_referenced_symbols(routine, true))
             .flatten()
-            .map(|v| v) // idx: replace value after done parsing (index into this list from index in all_ext_symbols)
             .collect::<Vec<_>>(); // any symbols whose index >= this do not get replaced
         // all_ext_symbols.retain(|s| s.is_external());
 
@@ -77,21 +71,18 @@ impl<'a> Linker<'a> {
             // this would return here either if:
             // 1. it is the main module, where the main function will extract this value or
             // 2. it is a base dependency that is gonna get pushed to the module cache anyways
-            return Ok((module, self.start_using_this_group));
+            return Ok(module);
         }
 
         let module_routines_clone = module.routines.clone();
 
         // collect mutable references here
-        let mut ext_symbols = {
-            module
-                .routines
-                .iter_mut()
-                .map(|routine| scan_referenced_symbols_mut(routine))
-                .flatten()
-                .map(|v| v) // idx: replace value after done parsing (index into this list from index in all_ext_symbols)
-                .collect::<Vec<_>>()
-        };
+        let mut ext_symbols = module
+            .routines
+            .iter_mut()
+            .map(|routine| scan_referenced_symbols_mut(routine))
+            .flatten()
+            .collect::<Vec<_>>();
 
         // ext_symbols.retain(|s| s.is_external_symbol());
         let mut added_routines = vec![];
@@ -218,20 +209,19 @@ impl<'a> Linker<'a> {
         }
 
         module.routines.extend(added_routines);
-        Ok((module, self.start_using_this_group))
+        Ok(module)
     }
 
     pub fn compile_tasm_module(
         &mut self,
         path: &PathBuf,
         expect_entry_point: bool,
-        start_group: i16,
     ) -> Result<Tasm> {
         let file = match fs::read_to_string(&path) {
             Ok(f) => f,
             Err(e) => {
                 let msg = format!("Couldn't read file {path:?}! {e}");
-                log!(self.silent, err "{msg}");
+                log!(self.verbose, err "{msg}");
                 return Err(anyhow!("{msg}"));
             }
         };
@@ -239,8 +229,8 @@ impl<'a> Linker<'a> {
         let tasm = match lexer::parse_file(
             file,
             path.to_str().unwrap().to_string(),
-            start_group,
-            self.args.verbose_logs && !self.args.no_log,
+            self.start_using_this_group,
+            self.verbose,
             true,
             !expect_entry_point,
             &self.stdlib_path,
@@ -268,7 +258,7 @@ impl<'a> Linker<'a> {
         parent_module_path: &PathBuf,
     ) -> Result<(PathBuf, String)> {
         // this is the module identifier, not its path. look this up in the current module.
-        log!(self.silent, "called cache module with symbol {symbol:?}");
+        log!(self.verbose, "called cache module with symbol {symbol:?}");
         let (dependency_path, dependency) =
             resolve_dependency_path(symbol, parent_module_imports, parent_module_path)?;
 
@@ -282,12 +272,10 @@ impl<'a> Linker<'a> {
                 }
             }
             None => {
-                // add module to cache
-                let module = self.parse_module(&dependency_path, false)?;
-
-                // push filler entry to mark it as done
+                // add module to cache as completed
+                let tasm = self.parse_module(&dependency_path, false)?;
                 self.module_cache
-                    .insert(dependency_path.clone(), (module.0, true));
+                    .insert(dependency_path.clone(), (tasm, true));
             }
         }
 
@@ -310,7 +298,7 @@ impl<'a> Linker<'a> {
         // this langauge was made to be performant and memory safe, yet here i am sacrificing the former
         // in favour of the latter. this code will likely be refactored due to being too slow.
         log!(
-            self.silent,
+            self.verbose,
             "Scanning {dependency_path:?}::{} for external symbols.",
             routine.ident
         );
@@ -318,7 +306,7 @@ impl<'a> Linker<'a> {
         routine_cache.insert(symbol_path.hashable(), (Routine::default(), false));
         let symbols = scan_referenced_symbols(routine, false);
         if symbols.is_empty() {
-            log!(self.silent, "Routine has no external symbols.");
+            log!(self.verbose, "Routine has no external symbols.");
             routine_cache.insert(
                 symbol_path.hashable(),
                 (mangled(routine, dependency_path), true),
@@ -331,7 +319,7 @@ impl<'a> Linker<'a> {
         let imports = this_module.0.imports.clone();
 
         for (symbol, _) in symbols {
-            log!(self.silent, "checking symbol {symbol:?}");
+            log!(self.verbose, "checking symbol {symbol:?}");
             if let Some(_) = routine_cache.get(&symbol.hashable()) {
                 continue; // routine is confirmed to exist and we can assume that it will get parsed
             }
@@ -384,7 +372,7 @@ impl<'a> Linker<'a> {
                     }
                     None => {
                         log!(
-                            self.silent,
+                            self.verbose,
                             "routines in this module: {:?}",
                             local_routines
                                 .iter()
