@@ -2,7 +2,7 @@
 
 extern crate alloc;
 
-use std::{collections::HashMap, path::PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Error, Result, anyhow};
 use clap::Parser;
@@ -24,7 +24,7 @@ use crate::core::{
     watcher::{FIRST_UNWATCHABLE_GROUP, add_group_watcher},
 };
 
-use crate::linker::{parse_module, post_link_processing};
+use crate::linker::Linker;
 
 mod linker;
 
@@ -173,9 +173,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     let main_path = PathBuf::from(&args.infile.clone().unwrap()).canonicalize()?;
     // note: the path for each module must be relative to the module! not doing so may cause overwrites in the cache.
     // relative path qualifier: (module, is done)
-    let mut module_cache: HashMap<PathBuf, (Tasm, bool)> = HashMap::new();
-    let mut dependency_map: HashMap<String, PathBuf> = HashMap::new(); // module ident => module path
-    let mut start_using_this_group = match args.group_offset {
+    let start_using_this_group = match args.group_offset {
         g if g < 0 => {
             return Err(anyhow!(
                 "Invalid group offset {g}: group offset is negative."
@@ -200,16 +198,9 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         ));
     }
 
-    let (mut main_module, _) = match parse_module(
-        main_path.clone(),
-        &args,
-        &mut module_cache,
-        &mut dependency_map,
-        &mut start_using_this_group,
-        !args.no_entry_point,
-        &stdlib_path,
-        !args.no_log && args.verbose_logs,
-    ) {
+    let mut linker = Linker::init(&args, &stdlib_path, start_using_this_group);
+
+    let (mut main_module, _) = match linker.parse_module(&main_path, !args.no_entry_point) {
         Ok(m) => m,
         Err(e) => {
             if !args.no_log {
@@ -221,7 +212,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
 
     if args.dependencies && !args.no_log {
         println!("Using dependencies:");
-        for k in module_cache.keys() {
+        for k in linker.module_cache.keys() {
             if k != &main_path {
                 println!("* {}", k.to_string_lossy());
             }
@@ -229,19 +220,18 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     }
 
     // the last routine group, after unused library routines have been dropped
-    let curr_group =
-        match post_link_processing(&mut main_module, main_path, module_cache, dependency_map) {
-            Ok(g) => g,
-            Err(e) => {
-                if !args.no_log {
-                    eprintln!("Unable to compile to level");
-                    for err in e {
-                        eprintln!("{err}");
-                    }
+    let curr_group = match linker.post_link_processing(&mut main_module, main_path) {
+        Ok(g) => g,
+        Err(e) => {
+            if !args.no_log {
+                eprintln!("Unable to compile to level");
+                for err in e {
+                    eprintln!("{err}");
                 }
-                return Err(anyhow!(""));
             }
-        };
+            return Err(anyhow!(""));
+        }
+    };
 
     return Ok((main_module, curr_group));
 }

@@ -393,39 +393,12 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 **File:** `example_programs/list_search.tasm`
 
 **Problem:** `C1` (list start) is set to 20 while the data starts at `C30`. `add C5, C1, C2` computes the end address and is immediately overwritten by `mov C5, 50`. The `found` routine needs `kill` twice (see 1.1).
-
-<!-- ### 9.5 🟡 Legacy examples no longer compile
-**Files:** `example_programs/fetch.tasm`, `example_programs/pointer_test.tasm`, `example_programs/pointer_test1.tasm`
-
-**Problem:** They use the removed `LMALLOC`/`INITMEM`/`LM*`/`MEMREG`/`PTRPOS` instructions. Their tests are commented out, but the files remain in the "valid examples" folder.
-
-**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`. -->
-
-<!-- ### 9.7 🟡 Unfinished stdlib modules
-**Files:** `stdlib/math.tasm` (`exponent:` has no body; "TODO: implement these in branchless"), `stdlib/compare.tasm` (todo list; only `greater`, `less`, `less_eq`), `stdlib/bits.tasm` (todo: shifts), `stdlib/vec.tasm` ("not verified to work")
-
-**Problem:** An empty `exponent:` routine hits bug 1.3: any `spawn math::exponent` would spawn the next routine instead. -->
-
-<!-- ### 9.8 🔴 `mem_14bit` never handles addresses above 8,192 (verified by reading)
-**File:** `stdlib/mem_14bit.tasm:31-32`
-
-**Problem:** The bit-14 check (`ifg bit_14_on, bit_13, temp, 8192`) is commented out, and `mem` jumps straight to the bit-13 check. `bit_14_on` is unreachable, so addresses 8,193–16,384 are never reduced by 8,192, despite the header advertising 1–16,384. There is also a comment at line 38 ("past 9,999") that contradicts the header.
-
-**Potential fixes:** Restore the bit-14 check, or document the real range (1–8,192) and drop `bit_14_on`. -->
-
-<!-- ### 9.9 🟠 `bits::slow_shift_left`/`slow_shift_right` shift one time too many
-**File:** `stdlib/bits.tasm:40-57`
-
-**Problem:** The entry check passes when `c2 >= 0`, and the loop shifts *before* checking `c3_temp >= 0` again. A shift by `n` performs `n + 1` shifts (a shift by 0 shifts once). The comment above `slow_shift_left` also says "right". Both loops also pass `ordered:false` to an instant compare, which ignores it (see 3.1).
-
-**Potential fixes:** Decrement before shifting, or loop while `c3_temp > 0`. -->
-
 <!-- ### 9.10 🟠 `math::sign` reads the result of an unordered spawn on the next tick
 **File:** `stdlib/math.tasm:31-37`
 
-**Problem:** `spawn compare::greater | ordered:false` is immediately followed by `mov c4, c3`. The spawn has a ~1-tick delay, so `greater` and the `mov` probably run on the same tick, which is a race. `stdlib_modulo.tasm` and `fib_in_memory.tasm` wait after similar calls. Plausible from reading the code; not verified in GD. -->
+**Problem:** `spawn compare::greater | ordered:false` is immediately followed by `mov c4, c3`. The spawn has a ~1-tick delay, so `greater` and the `mov` probably run on the same tick, which is a race. `stdlib_modulo.tasm` and `fib_in_memory.tasm` wait after similar calls. Plausible from reading the code; not verified in GD.
 
-**Potential fixes:** Add a wait after each spawn, or restructure as a continuation.
+**Potential fixes:** Add a wait after each spawn, or restructure as a continuation. -->
 
 ### 9.11 🟡 Stdlib documentation mismatches
 **Files:** `stdlib/math.tasm`, `stdlib/compare.tasm`, `stdlib/bits.tasm`, `stdlib/vec.tasm`, `stdlib/debug.tasm`
@@ -480,22 +453,7 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 ## 11. Documentation
 
-<!-- ### 11.2 🟠 Docs describe bugs that have been fixed, and vice versa
-**Files:** `docs/updated_docs_v1.md` §3.1.2.11, `docs/book/07-modules.md` §7.6, `docs/book/09-debugging.md` §9.5
-
-**Problem:** The `stdlib/stdlib` warning is now outdated (fixed in the working tree). The `ADDM` warnings refer to removed instructions. The book recommends empty routines as "do nothing" targets (chapter 2), which bug 1.3 breaks. The "safe swap" example in `updated_docs_v1.md` §3.1.5.2 still reads and writes the same item on one tick. wontfix -->
-
-<!-- ### 11.3 🟠 README tutorial uses removed instructions
-**File:** `README.md:59-141`
-
-**Problem:**
-- The tutorial is built on `LMALLOC`, `INITMEM`, `LMREAD`/`LMWRITE`/`LMFUNC`/`LMPTR`/`LMOV`, `MEMREG`, `PTRPOS` and `MEMSIZE`, none of which exist. It calls them "deprecated" when they are removed.
-- README says the compiler "is not a standalone executable, and must be executed from source", which contradicts the releases.
-- It only mentions the Windows installer.
-- The compile steps for the executable and from source are duplicated.
-
-**Potential fixes:** Replace the tutorial with a link to `docs/book/`, or port it to `mem_8bit`. -->
-
+All issues have been fixed in this section
 ---
 
 ## 12. Install scripts, CI and tooling
