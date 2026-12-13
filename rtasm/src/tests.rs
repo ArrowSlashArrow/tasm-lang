@@ -463,3 +463,36 @@ fn waits_uses_spawn_order_speed() {
     assert_eq!(spaces(0.5, true), 156);
     assert_eq!(spaces(0.0, true), 0);
 }
+
+/// Regression test for lazy linking (unresolved_issues.md, issue 5.2).
+///
+/// `tests/lazy_link.tasm` uses `lazy_link_lib::used`, which spawns `lazy_link_dep::needed`.
+/// `lazy_link_lib::unused` and `lazy_link_dep::not_needed` (which only `unused` references) must
+/// not be linked, and every linked routine must be named after the file that defines it.
+#[test]
+fn only_reachable_routines_are_linked() {
+    let (res, _) = crate::parse_main(&crate::Args::test_args(
+        "../tests/lazy_link.tasm".into(),
+        true,
+    ))
+    .unwrap();
+
+    // `<canonical path>/lazy_link_dep.tasm::needed` -> `lazy_link_dep::needed`
+    let mut linked: Vec<String> = res
+        .routines
+        .iter()
+        .filter(|r| r.ident != crate::core::consts::INIT_ROUTINE)
+        .map(|r| match r.ident.rsplit_once("::") {
+            Some((path, ident)) => {
+                let module = std::path::Path::new(path).file_stem().unwrap();
+                format!("{}::{ident}", module.to_string_lossy())
+            }
+            None => r.ident.clone(),
+        })
+        .collect();
+    linked.sort();
+    assert_eq!(
+        linked,
+        ["_start", "lazy_link_dep::needed", "lazy_link_lib::used"]
+    );
+}

@@ -1,0 +1,7 @@
+; Library for lazy_link_lib.tasm.
+
+needed:
+    nop
+
+not_needed:
+    nop

@@ -427,7 +427,7 @@ impl Tasm {
                 };
                 self.check_flags(&instr, ispec.3, &flags, curr_line, &curr_routine.ident);
 
-                let mut erroneous_instr = false;
+                let mut erroneous_instr: Option<usize> = None;
                 // get all chars after the first space, which separates the instruction and args
                 let mut raw_args = args_string[pos + 1..]
                     .split(',')
@@ -442,19 +442,29 @@ impl Tasm {
                     }
                 }
 
-                for raw in raw_args {
+                for (idx, raw) in raw_args.iter().enumerate() {
                     match self.parse_raw_value(&raw, curr_line, &curr_routine.ident) {
                         Some(v) => args.push(v),
-                        None => erroneous_instr = true,
+                        None => erroneous_instr = Some(idx + 1),
                     }
                 }
-                if erroneous_instr {
+
+                if let Some(n) = erroneous_instr {
                     verbose_log!(self, "Got bad args on line {curr_line}.");
                     self.push_error(
                         TasmErrorType::InvalidInstruction,
                         curr_line,
                         curr_routine.ident.clone(),
-                        "Failed to parse instruction: invalid argset".into(),
+                        format!(
+                            "Failed to parse instruction: {n}{} argument is invalid",
+                            match n % 10 {
+                                1 if true || n == 11 => "st",
+                                _ if n == 12 || n == 13 => "th",
+                                2 => "nd",
+                                3 => "rd",
+                                _ => "th",
+                            }
+                        ),
                         24,
                     );
                 }
@@ -672,7 +682,7 @@ impl Tasm {
                         TasmErrorType::BadToken,
                         line_idx,
                         "<No routine>".to_string(),
-                        "Bad token.".to_string(),
+                        format!("Bad token: {line}"),
                         29,
                     );
                 }

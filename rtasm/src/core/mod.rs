@@ -1,5 +1,5 @@
 use gdlib::cclocallevels::{
-    gdlevel::{GDLevel, version::GDVersion},
+    gdlevel::GDLevel,
     gdobj::{GDObject, TextObject, meta::GDObjConfig, structs::ItemType},
 };
 
@@ -74,7 +74,7 @@ impl Tasm {
         };
 
         // setup state
-        let mut level = GDLevel::new(GDVersion::GD22081);
+        let mut level = GDLevel::new_latest_version();
         level.identity.name = level_name.to_string();
         self.curr_group = start_at_group + 1;
 
@@ -91,7 +91,7 @@ impl Tasm {
             let rtn_ypos = if routine.group != 0 {
                 75.0 + ((routine.group - self.group_offset) as f32) * 30.0
             } else {
-                75.0
+                45.0
             };
 
             // keep track of entry group

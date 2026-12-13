@@ -58,20 +58,28 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.6. `RAWTRG` in `_init` no longer adds group 0
 - 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
+- 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
 - 6.1. `tasmc` exits with a non-zero status on errors
+- 6.3. Error messages are more helpful
 - 6.5. Fixed inaccurate error docs
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
+- 7.5. Levels use the latest GD version instead of a hard-coded one
 - 7.6. The WSLive payload is valid JSON
 - 7.7. The `-e` flag is no longer misused
+- 7.8. `--gmd`/`--gdlvl` write to the given file path, keeping its directory
 - 9.1. `math::modulo_fork` no longer remaps its own inputs
 - 9.2. `consts::NEG_INT_LIMIT` is -2147483648
+- 9.5. The legacy examples that used the removed `LM*` memory instructions are removed
 - 9.6. Stdlib naming follows CONTRIBUTING.md
 - 9.7. stdlib/compare.tasm is finished
+- 9.8. `mem_14bit` is replaced by `mem_13bit`, which documents its real range (1–8,192)
+- 9.9. The off-by-one `slow_shift_left`/`slow_shift_right` are replaced by `fast_shift_*`/`raw_shift_*`
 - 10.1. `tests/all_instructions.tasm` no longer uses removed instructions
 - 10.3. All files in directories `stdlib` and `example_programs` are tested
 - 10.4. Stale test infrastructure is removed
 - 11.1. There is one reference page
+- 11.3. The README links to the book instead of a tutorial built on removed instructions
 - 11.4. The Retype config has the real site URL
 - 12.1. Installers validate input and download before removing the existing install
 - 12.2. Installers work non-interactively (`-Toolchain`/`--toolchain`, `-Force`/`--yes`), accept versions without `v`, use private temp dirs, and edit PATH safely (Windows keeps `%VAR%` entries; Linux uses marked lines, supports fish and `set -euo pipefail`); `linux.sh` is executable
@@ -185,15 +193,6 @@ wontfix -->
 
 ## 5. Compiler: linker and modules
 
-### 5.2 🟠 Linking is not lazy for references inside unused routines
-**File:** `rtasm/src/linker.rs:165-171`
-
-**Problem:** `parse_module` scans *every* routine of an imported module for external symbols and links all of them. Importing `math` and using only `math::modulo` also links `compare::greater`/`less`, because the unused `math::sign` references them. The docs claim imports are lazy.
-
-**Potential fixes:** Start from the routines that are actually referenced and walk dependencies (the logic already exists in `index_routine_deps`).
-
-**Possibly linked bugs:** 1.5 (group holes), 1.4 (group limit).
-
 ### 5.3 🟠 Module identity is the file stem, and it is global
 **Files:** `rtasm/src/linker.rs:251, 398-434`
 
@@ -258,7 +257,7 @@ wontfix -->
 
 **Potential fixes:** Make `line: Option<usize>`.
 
-### 6.3 🟠 Unhelpful messages
+<!-- ### 6.3 🟠 Unhelpful messages
 **Files:** `rtasm/src/lexer.rs:341, 466, 664`, `rtasm/src/core/error.rs`
 
 **Problem:**
@@ -266,7 +265,7 @@ wontfix -->
 - E0024 doesn't name the bad argument, and is pushed *in addition to* the specific error.
 - E0027/E0032 print Rust `Debug` type names (`[Item, Number]`, `Float`).
 
-**Potential fixes:** Include the offending text and a hint, and use TASM type names (`<item>`, `<number>`).
+**Potential fixes:** Include the offending text and a hint, and use TASM type names (`<item>`, `<number>`). -->
 
 ### 6.4 🟡 Error codes reused for different situations, or missing docs
 **Files:** `rtasm/src/lexer.rs:144, 159, 210`, `rtasm/src/linker.rs:211, 418, 701`, `rtasm/src/instr/fns.rs:916, 958`, `rtasm/src/core/error.rs`
@@ -319,12 +318,19 @@ wontfix -->
 
 **Potential fixes:** Default the level name to the file stem, and add an `-o/--output` path.
 
-**Partly fixed:** `--gmd` and `--gdlvl` now take an optional output path (`--gmd <out_path>`). The level name still defaults to the input path as typed.
-
+**Partly fixed:** `--gmd` and `--gdlvl` now take an optional output path (`--gmd <out_path>`). The level name still defaults to the input path as typed. A file path loses its directory, see 7.8.
+<!-- 
 ### 7.5 🟡 Platformer mode and GD version are hard-coded
 **Files:** `rtasm/src/main.rs:275-280`, `rtasm/src/core/mod.rs:74`
 
-**Problem:** Every level is forced into platformer mode, and the version is fixed to `GD22081`. Neither is configurable.
+**Problem:** Every level is forced into platformer mode, and the version is fixed to `GD22081`. Neither is configurable. -->
+
+<!-- ### 7.8 🟠 `--gmd`/`--gdlvl` drop the directory of a file path (verified)
+**File:** `rtasm/src/main.rs` (`export_path`)
+
+**Problem:** For an output path that isn't an existing directory, `export_path` keeps only `path.file_name()`. `tasmc x.tasm --gmd out/x.gmd` writes `x.gmd` into the current directory instead of `out/`, and reports success (`Exported to x.gmd`). `--gdlvl` behaves the same (both call `export_path`; verified for both). The `--help` text says the level is exported "to OUT_PATH". A directory on its own (`--gmd out/`) works, because it takes the other branch.
+
+**Potential fixes:** Return the path as given (`Some(path) => path.clone()`), and create missing parent directories or report them as an error. -->
 
 ---
 

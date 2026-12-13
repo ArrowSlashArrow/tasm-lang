@@ -1,0 +1,8 @@
+; Only routines that the program can reach are linked (unresolved_issues.md, issue 5.2).
+; See lazy_link_lib.tasm and the test `only_reachable_routines_are_linked` in rtasm/src/tests.rs.
+
+_init:
+    import lazy_link_lib
+
+_start:
+    spawn lazy_link_lib::used

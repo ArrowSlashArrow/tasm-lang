@@ -138,13 +138,13 @@ pub fn scan_referenced_symbols(
 pub fn parse_module(
     module_path: PathBuf,
     args: &Args,
-    module_cache: &mut HashMap<PathBuf, (Tasm, bool, Vec<usize>)>,
+    module_cache: &mut HashMap<PathBuf, (Tasm, bool)>,
     dependency_map: &mut HashMap<String, PathBuf>,
     start_using_this_group: &mut i16,
     has_entry_point: bool,
     stdlib_path: &PathBuf,
     silent: bool,
-) -> Result<(Tasm, i16, Vec<usize>)> {
+) -> Result<(Tasm, i16)> {
     log!(silent, "Parsing {}", module_path.to_str().unwrap());
     // lexed tasm output
     let prev_used_groups = *start_using_this_group;
@@ -163,7 +163,7 @@ pub fn parse_module(
     // add to module cache as in-progress
     // use placeholder module here since it'll be returned at the end anyways
     // if it will cached, this entry should be overwritten with the actual module and marked as done.
-    module_cache.insert(module_path.clone(), ({ module.clone() }, false, vec![]));
+    module_cache.insert(module_path.clone(), ({ module.clone() }, false));
 
     log!(silent, "Got external symbols");
 
@@ -180,7 +180,7 @@ pub fn parse_module(
         // this would return here either if:
         // 1. it is the main module, where the main function will extract this value or
         // 2. it is a base dependency that is gonna get pushed to the module cache anyways
-        return Ok((module, *start_using_this_group, vec![]));
+        return Ok((module, *start_using_this_group));
     }
 
     let module_routines_clone = module.routines.clone();
@@ -259,15 +259,11 @@ pub fn parse_module(
 
         // get module from cache
         // here, it is guaranteed to be in the cache
-        let (dependency_module, _is_done, dep_routine_idxes) =
-            module_cache.get(&dependency_path).unwrap();
+        let (dependency_module, _is_done) = module_cache.get(&dependency_path).unwrap();
 
-        // forward all dependencies of the parsed module to this one
-        for &dep_routine_idx in dep_routine_idxes {
-            // guaranteed to not fail due to being an immutable reference
-            // also, we dont need to mangle the name because it's already mangled
-            added_routines.push(dependency_module.routines[dep_routine_idx].clone());
-        }
+        // Only the referenced routine and what it depends on are linked (below). The routines
+        // that the dependency itself pulled in from other modules are not copied over: they
+        // may only be used by routines of the dependency that this module never references.
         // fetch routine and all its subsequent dependency routines.
         // element: (routine, is done)
         let mut routine_cache: HashMap<SymbolPathIdentifier, (Routine, bool)> = HashMap::new();
@@ -334,27 +330,15 @@ pub fn parse_module(
             }
             mut_symbols_array_idx += 1;
         }
+        // the routines in the cache are already named after the module they come from
+        // defer pushing to module's routines to avoid creating two simultaneous mutable references
         for (dep_routine, _) in routine_cache.into_values() {
-            let mangled_name = format!(
-                "{}::{}",
-                dependency_path.to_str().unwrap(),
-                dep_routine.ident
-            );
-            // defer pushing to module's routines to avoid creating two simultaneous mutable references
-            added_routines.push(dep_routine.ident(&mangled_name));
+            added_routines.push(dep_routine);
         }
     }
 
-    let mut rtn_idx = module.routines.len();
-    let mut deps_idxes = vec![];
-    for routine in added_routines {
-        deps_idxes.push(rtn_idx);
-        module.routines.push(routine);
-        rtn_idx += 1;
-    }
-
-    // deps_idxes tells the parent caller what other routines need to be added to its module as dependencies for routines in this module
-    Ok((module, *start_using_this_group, deps_idxes))
+    module.routines.extend(added_routines);
+    Ok((module, *start_using_this_group))
 }
 
 pub fn cache_module(
@@ -362,7 +346,7 @@ pub fn cache_module(
     parent_module_imports: &[PathBuf],
     parent_module_fname: String,
     parent_module_path: &PathBuf,
-    module_cache: &mut HashMap<PathBuf, (Tasm, bool, Vec<usize>)>,
+    module_cache: &mut HashMap<PathBuf, (Tasm, bool)>,
     dependency_map: &mut HashMap<String, PathBuf>,
     args: &Args,
     start_using_this_group: &mut i16,
@@ -375,7 +359,7 @@ pub fn cache_module(
         resolve_dependency_path(symbol, parent_module_imports, parent_module_path)?;
 
     match module_cache.get(&dependency_path) {
-        Some((_mod, is_done, _deps)) => {
+        Some((_mod, is_done)) => {
             if !is_done {
                 return Err(anyhow!(
                     "[E0045] Circular dependency detected between {} and {dependency}",
@@ -397,7 +381,7 @@ pub fn cache_module(
             )?;
 
             // push filler entry to mark it as done
-            module_cache.insert(dependency_path.clone(), (module.0, true, module.2));
+            module_cache.insert(dependency_path.clone(), (module.0, true));
         }
     }
 
@@ -447,7 +431,7 @@ pub fn resolve_dependency_path(
 // actually replacing the routine path specs happens in parse_module,
 // so a symbol here can refer to just a SymbolPath and also doesn't need to be mutable
 pub fn index_routine_deps(
-    module_cache: &mut HashMap<PathBuf, (Tasm, bool, Vec<usize>)>,
+    module_cache: &mut HashMap<PathBuf, (Tasm, bool)>,
     routine_cache: &mut HashMap<SymbolPathIdentifier, (Routine, bool)>,
     dependency_map: &mut HashMap<String, PathBuf>,
     // routine that is being scanned
@@ -473,7 +457,10 @@ pub fn index_routine_deps(
     let symbols = scan_referenced_symbols(routine, false);
     if symbols.is_empty() {
         log!(silent, "Routine has no external symbols.");
-        routine_cache.insert(symbol_path.hashable(), (routine.clone(), true));
+        routine_cache.insert(
+            symbol_path.hashable(),
+            (mangled(routine, dependency_path), true),
+        );
         return Ok(());
     }
 
@@ -575,8 +562,18 @@ pub fn index_routine_deps(
         }
     }
 
-    routine_cache.insert(symbol_path.hashable(), (routine.clone(), true));
+    routine_cache.insert(
+        symbol_path.hashable(),
+        (mangled(routine, dependency_path), true),
+    );
     Ok(())
+}
+
+/// `routine`, named `<module path>::<ident>` after the module that defines it, so that routines
+/// from different modules can't collide and labels and warnings point at the right file.
+fn mangled(routine: &Routine, module_path: &PathBuf) -> Routine {
+    let name = format!("{}::{}", module_path.to_str().unwrap(), routine.ident);
+    routine.clone().ident(&name)
 }
 
 /// Maps the group of every routine in `routines` onto consecutive groups after `group_offset`,
@@ -604,7 +601,7 @@ pub fn compressed_group_map(routines: &[Routine], group_offset: i16) -> HashMap<
 pub fn post_link_processing(
     module: &mut Tasm,
     module_path: PathBuf,
-    module_cache: HashMap<PathBuf, (Tasm, bool, Vec<usize>)>,
+    module_cache: HashMap<PathBuf, (Tasm, bool)>,
     dependency_map: HashMap<String, PathBuf>,
 ) -> Result<i16, Vec<String>> {
     // these happen here:

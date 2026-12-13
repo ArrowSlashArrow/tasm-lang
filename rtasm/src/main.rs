@@ -127,10 +127,7 @@ fn export_path(out: &Option<PathBuf>, level_name: &str, ext: &str) -> PathBuf {
     let default = PathBuf::from(format!("{level_name}.{ext}"));
     match out {
         Some(dir) if dir.is_dir() => dir.join(default.file_name().unwrap_or(default.as_os_str())),
-        Some(path) => path
-            .file_name()
-            .and_then(|o| Some(PathBuf::from(o)))
-            .unwrap_or(default),
+        Some(path) => path.clone(),
         None => default,
     }
 }
@@ -176,7 +173,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     let main_path = PathBuf::from(&args.infile.clone().unwrap()).canonicalize()?;
     // note: the path for each module must be relative to the module! not doing so may cause overwrites in the cache.
     // relative path qualifier: (module, is done)
-    let mut module_cache: HashMap<PathBuf, (Tasm, bool, Vec<usize>)> = HashMap::new();
+    let mut module_cache: HashMap<PathBuf, (Tasm, bool)> = HashMap::new();
     let mut dependency_map: HashMap<String, PathBuf> = HashMap::new(); // module ident => module path
     let mut start_using_this_group = match args.group_offset {
         g if g < 0 => {
@@ -203,7 +200,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         ));
     }
 
-    let (mut main_module, _, _) = match parse_module(
+    let (mut main_module, _) = match parse_module(
         main_path.clone(),
         &args,
         &mut module_cache,
