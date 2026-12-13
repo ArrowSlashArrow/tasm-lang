@@ -232,12 +232,12 @@ wontfix -->
 
 **Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines.
 
-### 5.8 🟡 `PathBuf::add_extension` may need a newer Rust than declared
+<!-- ### 5.8 🟡 `PathBuf::add_extension` may need a newer Rust than declared
 **File:** `rtasm/src/linker.rs:413`, `rtasm/Cargo.toml` (`rust-version = "1.88"`)
 
 **Problem:** `PathBuf::add_extension` was stabilized after 1.88 (believed to be 1.91), so the MSRV in `Cargo.toml` and README may be wrong. Not verified here.
 
-**Potential fixes:** Run `cargo +1.88 check`, then either bump `rust-version` or use `set_extension` / `with_extension`.
+**Potential fixes:** Run `cargo +1.88 check`, then either bump `rust-version` or use `set_extension` / `with_extension`. -->
 
 ### 5.9 ⚪ Windows verbatim paths in output
 **Files:** `rtasm/src/main.rs:145`, `rtasm/src/linker.rs:414`
@@ -520,7 +520,7 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Potential fixes:** Port them to `mem_8bit`, or move them to `old/`.
 
-### 9.13 ⚪ Example program comments and minor logic
+<!-- ### 9.13 ⚪ Example program comments and minor logic
 **Files:** `example_programs/*.tasm`
 
 **Problem:**
@@ -529,7 +529,7 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 - `project_euler_2.tasm`: the routine name `add` shadows the instruction name visually. The even-sum check runs before the bound check, so it is only correct because the first term above the bound is odd.
 - `proc_control.tasm`: the header describes a spawner loop that doesn't exist (instances come from repeatedly touching `start`). The label is "cont.".
 - `rng.tasm`: `8388608` and the output range and precision are unexplained.
-- `incrementer.tasm` and `shapes.tasm` have no header notes (`shapes` is a library and needs `--no-entry-point` to compile on its own).
+- `incrementer.tasm` and `shapes.tasm` have no header notes (`shapes` is a library and needs `--no-entry-point` to compile on its own). -->
 
 ---
 

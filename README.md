@@ -60,7 +60,7 @@ To use the most recent SDK, you may do the following:
     .\target\release\tasmc <your_file>
     ``` 
 
-Note that running from source requires Rust v1.88.0. 
+Note that running from source requires Rust v1.91.1. 
 
 ## Which executable should I use?
 For windows:
@@ -96,6 +96,6 @@ Run `tasmc <file>`. This is the default mode for tasmc.
 * TASM is not a mod. This project is intended to assist with creating trigger logic for GD levels. 
 * The working compiler is located in the `rtasm` directory.
 * There will not be an official higher-level language that compiles to TASM. That is not to say that creating such a language is discouraged though. If you like to, you are welcome to have a crack at it.
-* Some valid TASM programs are in `example_programs`, `stdlib`, and `programs`. All of these programs are examples of valid TASM syntax. The `tests` directory is a collection of files used to test the compiler, however some are intentionally invalid. Files in `tests/` should not be taken as examples of good TASM code. 
+* Some valid TASM programs are in `example_programs/` and `stdlib/`. All of these programs are examples of valid TASM syntax. The `tests` directory is a collection of files used to test the compiler, however some are intentionally invalid. Files in `tests/` should not be taken as examples of good TASM code. 
 * Old/deprecated files (such as the old pytasm compiler) are located in the `old` directory. Files there are considered deprecated and are not maintained. They should not be used to compile modern TASM.  
 * Anyone is welcome to ask any questions on the [discord server](https://discord.gg/spqKPeFvYf). Any and all contributions are appreciated!

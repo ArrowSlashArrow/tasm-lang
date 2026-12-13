@@ -56,7 +56,7 @@ struct Args {
     gdlvl: Option<Option<PathBuf>>,
 
     /// Whether to send the compiled level to WSLive (optionally specify port)
-    #[arg(long, value_name = "PORT")]
+    #[arg(long, value_name = "PORT", conflicts_with_all = ["gmd", "gdlvl", "clipboard"])]
     wslive: Option<u16>,
 
     /// Name of exported level
@@ -88,7 +88,7 @@ struct Args {
     /// The compiled objects can be pasted in via BetterEdit.
     ///
     /// If specified, the compiler will ignore any other export arguments and only export to the clipboard - a .gmd will not be produced if both this and --gmd are given.
-    #[arg(long, short)]
+    #[arg(long, short, conflicts_with_all = ["gmd", "gdlvl", "wslive"])]
     clipboard: bool,
 
     /// Prints help for a specific error code.

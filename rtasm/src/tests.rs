@@ -224,38 +224,6 @@ fn no_int_detection() {
     ))
 }
 
-// this benchmark is no longer valid because the file uses deprecated syntax which is no longer supported by the compiler
-// #[test]
-// fn parse_tasm() -> anyhow::Result<()> {
-//     let mut parse_start = Instant::now();
-//     let (mut res, group) = crate::parse_main(&crate::Args::test_args(
-//         "../programs/nuclear_reactor.tasm".into(),
-//         true,
-//     ))
-//     .unwrap();
-
-//     println!(
-//         "Parse time: {:.3}ms",
-//         parse_start.elapsed().as_micros() as f64 / 1000.0
-//     );
-
-//     parse_start = Instant::now();
-//     let _level = match res.handle_routines_inner("", group, false, false) {
-//         Ok(m) => m,
-//         Err(e) => {
-//             print_errors(e, "errors");
-//             panic!()
-//         }
-//     };
-//     println!(
-//         "Serialise time: {:.3}ms",
-//         parse_start.elapsed().as_micros() as f64 / 1000.0
-//     );
-
-//     // level.export_to_gmd("test.gmd")?;
-//     Ok(())
-// }
-
 /// Regression test for helper group allocation (unresolved_issues.md, issue 1.1).
 ///
 /// Compiles `tests/aux_groups.tasm`, which only uses non-instant compares and randoms.

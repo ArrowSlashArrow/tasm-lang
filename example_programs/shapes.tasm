@@ -1,3 +1,5 @@
+; Note - this is an example library. If you are trying to compile this file by itself, use --no-entry-point
+
 ; A small library of geometry helpers.
 ; Every routine reads its input from T1 and writes its result to T2.
 _init:
