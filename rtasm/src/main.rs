@@ -283,7 +283,12 @@ fn main() -> Result<()> {
 
     let level_name = match args.level_name {
         Some(l) => l,
-        None => args.infile.unwrap(),
+        None => PathBuf::from(args.infile.unwrap())
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string(),
     };
 
     log!(!args.no_log, "Encoding level...");

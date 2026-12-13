@@ -837,6 +837,10 @@ A dictionary delimited by braces, with `key=value` pairs separated by commas. Wr
 - `remap: {1=2, 3=4, ...}`
 - `remap: {mem_8bit::mem_end = mem_8bit::cread}`
 
+It is also possible to use item and group IDs:
+- `remap: {c1 = c2, g3 = g4}`
+- Note that remapping one ID remaps it for all usages of it in the group that is being spawned. Remapping with `c1` *does not* remap only the counter `c1`.
+
 See [Supported flags](#3141-supported-flags) for the accepted keys/values and spacing rules.
 
 ### 3.1.5. Concurrent instructions
@@ -995,6 +999,7 @@ If a value starts with `0x` is intended to be a string, prefix it instead with `
 ### 3.3.2. Item literals
 An item literal represents a GD item, most commonly a counter or timer item. It is denoted as such:
 - Counter: `CXXXX`, where `XXXX` represents the ID of the counter. Example: `C123` represents the counter with ID 123.
+    - Also expressible as `iXXXX`.
 - Timer: `TXXXX`, where `XXXX` represents the ID of the timer. Example: `T456` represents the timer with ID 456.
 
 The prefix is case-insensitive (`c123` is the same as `C123`). IDs do not have to be 0-padded, and they must be in decimal form. They are only valid if they are in the range [1, 9999]. The same goes for IDs in group literals. The compiler rejects IDs of 0 or below (error E0017).  

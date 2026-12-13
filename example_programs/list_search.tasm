@@ -44,7 +44,7 @@ search_iter:
     add mem_8bit::ptrpos, 1
 
     ; goto not_found if ptrpos > end list addr
-    fle search_iter, not_found, mem_8bit::ptrpos, C5    |   fordered:false  tordered:false 
+    fle search_iter, not_found, mem_8bit::ptrpos, C5    |   fordered:false  tordered:false fdelay:0 tdelay:0
 
 found:
     kill search_iter

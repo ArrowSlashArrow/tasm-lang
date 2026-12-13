@@ -19,7 +19,6 @@
 ; The limits of each routine are listed with it.
 
 _init:
-    import core
     import compare
 
     alias __k,              c9500           ; integer part of the constant being loaded

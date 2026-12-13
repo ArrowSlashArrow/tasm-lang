@@ -193,7 +193,7 @@ impl TasmValue {
             }))
         } else if let Some(v) = Self::get_alias_value(s) {
             Ok(v)
-        } else if matches!(pref.to_ascii_lowercase(), 't' | 'c' | 'g' | 'b') {
+        } else if matches!(pref.to_ascii_lowercase(), 't' | 'c' | 'g' | 'b' | 'i') {
             // the only possible value here is an item or a string
             let id = if let Ok(id) = remaining_i16 {
                 id
@@ -233,6 +233,7 @@ impl TasmValue {
             match pref.to_ascii_lowercase() {
                 't' => Ok(Self::Timer(id)),
                 'c' => Ok(Self::Counter(id)),
+                'i' => Ok(Self::Counter(id)),
                 'g' => Ok(Self::Group(id)),
                 'b' => Ok(Self::CollBlock(Hitbox::CollBlock(id))),
                 _ => unsafe {

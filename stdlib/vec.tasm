@@ -10,11 +10,14 @@ _init:
 ; `length`: [int] length of this vector
 ; capacity = length here since an element takes exactly 1 counter
 
-; Does something
+; Warning: while this routine is 0-tickable, it will not return the correct result if called multiple times in the same tick.
+;
+; Accesses some element in a vector.
 ; @param c1 vector starting index (element 0)
 ; @param c2 vector length
 ; @param c3 element to be accessed
 ; @returns c4 value at vec[c3].
+; @0tick
 get_nth_item:
     ; check bounds, only continue if 0 < c3 < c2
     spawn __check_bounds | ordered:false remap: {9991 = 2, 9992 = 3, 9993 = __get_nth_item_continue, 9994 = debug::__fail} delay:0

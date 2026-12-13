@@ -68,12 +68,16 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 6.6. The linker's logging flag is named `verbose`
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
+- 7.3. Some export options are mutually exclusive
+- 7.4. Default export path is better
 - 7.5. Levels use the latest GD version instead of a hard-coded one
 - 7.6. The WSLive payload is valid JSON
 - 7.7. The `-e` flag is no longer misused
 - 7.8. `--gmd`/`--gdlvl` write to the given file path, keeping its directory
+- 8.1. `RAW` and `RAWTRG` can accept multiple objects in an object string
 - 9.1. `math::modulo_fork` no longer remaps its own inputs
 - 9.2. `consts::NEG_INT_LIMIT` is -2147483648
+- 9.4. Fixed logic in example_programs/list_search.tasm
 - 9.5. The legacy examples that used the removed `LM*` memory instructions are removed
 - 9.6. Stdlib naming follows CONTRIBUTING.md
 - 9.7. stdlib/compare.tasm is finished
@@ -334,7 +338,7 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 
 ## 6. Compiler: errors and diagnostics
 
-All issues in this section are fixed.
+<!-- All issues in this section are fixed. -->
 
 ### 6.4 🟡 Error codes reused for different situations, or missing docs
 **Files:** `rtasm/src/lexer.rs:144, 159, 210`, `rtasm/src/linker.rs:211, 418, 701`, `rtasm/src/instr/fns.rs:916, 958`, `rtasm/src/core/error.rs`
@@ -366,38 +370,25 @@ All issues in this section are fixed.
 
 ## 7. Compiler: CLI and export
 
-### 7.3 🟡 Export options are mutually exclusive but not declared as such
-**File:** `rtasm/src/main.rs` (`Args`)
+All problems in this section are fixed
 
-**Problem:** `--clipboard` wins over `--wslive`, which wins over `--gmd`. Passing two of them silently ignores the others.
-
-**Potential fixes:** Use a clap `ArgGroup` with `multiple(false)`, or a single `--output <savefile|gmd|clipboard|wslive>` option.
-
-### 7.4 🟡 `--gmd` output name and location
-**File:** `rtasm/src/main.rs:241-244, 300`
-
-**Problem:** The level name defaults to the input path *as typed* (e.g. `../example_programs/x.tasm`). The `.gmd` file is then written as `<that>.gmd` relative to the current directory, and the level is named with the full relative path.
-
-**Potential fixes:** Default the level name to the file stem, and add an `-o/--output` path.
-
-**Partly fixed:** `--gmd` and `--gdlvl` now take an optional output path (`--gmd <out_path>`). The level name still defaults to the input path as typed. A file path loses its directory, see 7.8.
 ---
 
 ## 8. Language design and syntax
 
-### 8.1 🟡 `;` comments make object strings and some labels impossible
+<!-- ### 8.1 🟡 `;` comments make object strings and some labels impossible
 **File:** `rtasm/src/lexer.rs:858-863`
 
-**Problem:** See 4.7. GD object strings are `;`-separated, so `RAW` can only take one object at a time.
+**Problem:** See 4.7. GD object strings are `;`-separated, so `RAW` can only take one object at a time. -->
 
-### 8.2 🟡 Case sensitivity is inconsistent
+<!-- ### 8.2 🟡 Case sensitivity is inconsistent
 **Files:** `rtasm/src/core/structs.rs:190-200`, `rtasm/src/lexer.rs`, `rtasm/src/core/flags.rs`
 
 **Problem:**
 - Case-insensitive: instruction names and item prefixes (`c5` = `C5`).
 - Case-sensitive: built-ins (`POINTS`), flag names (lowercase only), flag values (`true`), aliases, and routine names.
 
-**Potential fixes:** Pick a rule (e.g. "keywords are case-insensitive, user identifiers are case-sensitive") and apply it to built-ins and flag names too.
+**Potential fixes:** Pick a rule (e.g. "keywords are case-insensitive, user identifiers are case-sensitive") and apply it to built-ins and flag names too. -->
 
 ### 8.3 🟡 Remaps apply to every ID type, and the language doesn't help
 **Files:** `stdlib/*`, `docs`
@@ -406,12 +397,12 @@ All issues in this section are fixed.
 
 **Potential fixes:** Have the compiler warn when a remap key collides with a group used inside the target routine, or its dependencies. Document the convention of reserving high argument IDs.
 
-### 8.4 🟡 No real calling convention or return mechanism
+<!-- ### 8.4 🟡 No real calling convention or return mechanism
 **Files:** `stdlib/core.tasm`, `stdlib/math.tasm`
 
 **Problem:** Calls are "spawn, then `wait n` and hope". The stdlib mixes conventions: `@0tick` unordered spawns, `wait 2` after memory calls, `return_signal` polling in `core::wait_until`, and branch targets passed by remap. Unordered (`ordered:false`) routines also rely on GD activating triggers in placement order, which the docs say isn't guaranteed.
 
-**Potential fixes:** Define a convention for continuations (pass a "continue" group), and possibly add a compiler-supported `CALL routine, continuation` that wires it up.
+**Potential fixes:** Define a convention for continuations (pass a "continue" group), and possibly add a compiler-supported `CALL routine, continuation` that wires it up. -->
 
 ### 8.5 🟡 `_init` instructions behave differently when imported
 **Files:** `rtasm/src/linker.rs`, docs
@@ -420,7 +411,7 @@ All issues in this section are fixed.
 
 **Potential fixes:** Warn when an imported module's `_init` contains instructions that will be ignored.
 
-### 8.6 ⚪ Routine and label syntax limits
+### 8.6 🟠 Routine and label syntax limits
 **File:** `rtasm/src/lexer.rs:597-654`
 
 **Problem:** A label must be alone on its line. The `_init` routine can't be named in some places (E0033), but it can be referenced by name in remaps without an error.
@@ -438,10 +429,6 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 
 **Potential fixes:** Add a comment to the examples. Better, have the compiler or library enforce it (e.g. a module-level `REQUIRE_OFFSET 128` directive, or automatically offset libraries that need it).
 
-### 9.4 🟡 `list_search.tasm` logic oddities
-**File:** `example_programs/list_search.tasm`
-
-**Problem:** `C1` (list start) is set to 20 while the data starts at `C30`. `add C5, C1, C2` computes the end address and is immediately overwritten by `mov C5, 50`. The `found` routine needs `kill` twice (see 1.1).
 ### 9.11 🟡 Stdlib documentation mismatches
 **Files:** `stdlib/math.tasm`, `stdlib/compare.tasm`, `stdlib/bits.tasm`, `stdlib/vec.tasm`, `stdlib/debug.tasm`
 

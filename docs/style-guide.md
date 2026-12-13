@@ -295,5 +295,11 @@ helper1:
 
 `helper1` sees `c2` wherever it uses `c1`. When it spawns `helper2`, `c2` is remapped again, so `helper2` ends up seeing `c3` wherever it uses `c1`.
 
+This remap chain collapses down to the following logically:
+```x86asm
+_start:
+    spawn helper2               | remap: {c1 = c3}
+```
+
 ## 4. Concurrent instructions
 Concurrent instructions (instructions prefixed with a `~`) are unpredictable and generally not recommended for use in programs. They also do not work on routines that are spawned with `ordered:false`.  
