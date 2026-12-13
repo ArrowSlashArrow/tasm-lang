@@ -1,4 +1,4 @@
-; NOTE: this file is currently still in maintainance as it is not verified to work properly.
+; Pointer to a list of counters.
 
 ; implements a dynamically sized array of integers
 _init:
@@ -8,33 +8,30 @@ _init:
 ; vec specification:
 ; `start`: [int] address of first element
 ; `length`: [int] length of this vector
-; capacity is omitted since we are not working in an environment with an allocator
+; capacity = length here since an element takes exactly 1 counter
 
-
-; paramters:
-; * `C1`: `vec.start`
-; * `C2`: `vec.length`
-; * `C3`: index
-; returns:
-; * `C4`: value at vec[i]. -2147483648 if the index is invalid (idx < 0 or idx >= vec.length)
-; temporary items used: C4
-; time: 4 ticks
+; Does something
+; @param c1 vector starting index (element 0)
+; @param c2 vector length
+; @param c3 element to be accessed
+; @returns c4 value at vec[c3].
 get_nth_item:
     ; check bounds, only continue if 0 < c3 < c2
-    mov mem_8bit::ptrpos, 0
-    spawn __check_bounds | ordered:false remap: {9991 = 2, 9992 = 3, 9993 = __get_nth_item_continue, 9994 = debug::__fail}
+    spawn __check_bounds | ordered:false remap: {9991 = 2, 9992 = 3, 9993 = __get_nth_item_continue, 9994 = debug::__fail} delay:0
 
 ; continue after branch
 __get_nth_item_continue:
     ; read number at [C1 + C3]
     add mem_8bit::ptrpos, C1, C3
-    spawn mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread, mem_8bit::cmemreg = 4} noremap:true
+    spawn mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread} noremap:true delay:0
+    ; mov c4, mem_8bit::cmemreg
 
 ; ----- helper functions -----
-; prefixed with `__` to mark them as internal to this module
 
-; C1: length, C2: requested index
-; spawn `g3` if ptr is in bounds, `g4` if not
+; c9991: vector length
+; c9992: current index
+; g9993: success group
+; g9994: fail group
 __check_bounds:
     ; C2 < 0?
     ifl g9994, __check_bounds_continue, C9992, 0

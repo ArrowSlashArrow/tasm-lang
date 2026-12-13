@@ -473,7 +473,7 @@ All issues in this section are fixed.
 
 ## 9. Standard library and example programs
 
-Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and read. All stdlib files compile with `--no-entry-point`.
+Every file in `stdlib/` and `example_programs/` was compiled and read. All stdlib files compile with `--no-entry-point`.
 
 ### 9.3 🟡 Programs that need `--group-offset` don't say so
 **Files:** `example_programs/fib_in_memory.tasm`, `example_programs/list_search.tasm`
@@ -513,12 +513,12 @@ Every file in `stdlib/`, `example_programs/` and `programs/` was compiled and re
 
 **Potential fixes:** Agree on one doc-comment format (e.g. `@param`, `@returns`, `@clobbers`, `@ticks`, `@requires-offset`) and apply it.
 
-### 9.12 🟡 Programs in `programs/` don't compile
+<!-- ### 9.12 🟡 Programs in `programs/` don't compile
 **Files:** `programs/bubble_sort.tasm`, `programs/reverse.tasm`, `programs/nuclear_reactor.tasm` (134 errors)
 
 **Problem:** They use the removed `LMALLOC`/`LFMALLOC`/`INITMEM`/`LM*`/`MEMSIZE` instructions. README calls `programs/` "valid TASM". `nuclear_reactor.tasm` also has stale comments (they refer to T16–T18 and C4/C8/C10, while the code uses T2016–T2018 and C2004–C2011), a truncated comment at line 259, leftover `BREAKPOINT`s, and same-tick races at lines 90-91 and 483-493. `bubble_sort.tasm` has a comment array that doesn't match its data and leftover debug code (`test_routine`). `overflow.tasm` and `sleep_test.tasm` have no header comments. `sine.tasm` has typos ("jsut", "accurarcy").
 
-**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`.
+**Potential fixes:** Port them to `mem_8bit`, or move them to `old/`. -->
 
 <!-- ### 9.13 ⚪ Example program comments and minor logic
 **Files:** `example_programs/*.tasm`

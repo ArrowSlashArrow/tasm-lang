@@ -24,6 +24,7 @@ _init:
 ; For example, to read a counter's value (cread), use the following:
 ;   SPAWN mem   | ordered:false remap: {mem_8bit::mem_end = cread}
 
+; Please do not remap `cmemreg`, `tmemreg`, or `ptrpos`. Remapping these is known to cause issues.
 mem:
     ; copy ptrpos to temporary mutable counter
     ; it is necessary to clone it as the algorithm mutates this
