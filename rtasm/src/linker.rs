@@ -653,45 +653,33 @@ pub fn scan_referenced_symbols(
     for instr in routine.instructions.iter() {
         // symbols: alias, routine
         // aliases are resolved* in lexing stage so we only care about routine idents
-        let symbol_args = if ignore_local_symbols_in_args {
-            instr
-                .args
-                .iter()
-                .filter_map(|v| match v {
-                    TasmValue::RoutineRef(r) if r.is_external() => Some((r.clone(), false)),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-        } else {
-            instr
-                .args
-                .iter()
-                .filter_map(|v| match v {
-                    TasmValue::RoutineRef(r) => Some((r.clone(), false)),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-        };
+        symbols.extend(instr.args.iter().filter_map(|v| match v {
+            TasmValue::RoutineRef(r) if !ignore_local_symbols_in_args || r.is_external() => {
+                Some((r.clone(), false))
+            }
+            _ => None,
+        }));
 
-        symbols.extend(symbol_args);
-        let symbol_flags = instr
-            .flags
-            .iter()
-            .filter_map(|f| match &f.value {
-                FlagValue::ExternRefsDict(e) => Some(
-                    e.iter()
-                        .flat_map(|(a, b)| [a, b])
-                        .filter_map(|entry| match entry {
-                            UnparsedDictFlagEntry::Int(_) | UnparsedDictFlagEntry::Item(_) => None,
-                            UnparsedDictFlagEntry::Path(p) => Some((p.clone(), true)),
-                        })
-                        .collect::<Vec<_>>(),
-                ),
-                _ => None,
-            })
-            .flatten()
-            .collect::<Vec<_>>();
-        symbols.extend(symbol_flags);
+        symbols.extend(
+            instr
+                .flags
+                .iter()
+                .filter_map(|f| match &f.value {
+                    FlagValue::ExternRefsDict(e) => Some(
+                        e.iter()
+                            .flat_map(|(a, b)| [a, b])
+                            .filter_map(|entry| match entry {
+                                UnparsedDictFlagEntry::Int(_) | UnparsedDictFlagEntry::Item(_) => {
+                                    None
+                                }
+                                UnparsedDictFlagEntry::Path(p) => Some((p.clone(), true)),
+                            })
+                            .collect::<Vec<_>>(),
+                    ),
+                    _ => None,
+                })
+                .flatten(),
+        );
     }
     symbols
 }

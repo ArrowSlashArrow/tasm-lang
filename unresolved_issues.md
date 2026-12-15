@@ -312,12 +312,12 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 
 **Potential fixes:** Use one filter, `TasmValue::RoutineRef(r) if r.is_external() || !ignore_local_symbols_in_args`, and push directly into `symbols` with `extend` over iterators. Delete lines 72 and 91.
 
-### 5.14 ⚪ `post_link_processing` takes `&mut self` but never changes the linker
+<!-- ### 5.14 ⚪ `post_link_processing` takes `&mut self` but never changes the linker
 **File:** `rtasm/src/linker.rs:406-410, 537-541`
 
 **Problem:** It only reads `module_cache` and `dependency_map`. `&mut self` stops it from holding references into the cache while also using closures that capture `self`, which is part of why lines 540-541 clone `routines` and `defined_aliases`. `module_path: PathBuf` is taken by value but only used for error messages.
 
-**Potential fixes:** Take `&self` and `module_path: &Path`, and drop the clones at lines 540-541, borrowing `dep_module` directly. If nothing is needed from the linker after linking, `fn finish(self, module: &mut Tasm)` would also say that linking is over.
+**Potential fixes:** Take `&self` and `module_path: &Path`, and drop the clones at lines 540-541, borrowing `dep_module` directly. If nothing is needed from the linker after linking, `fn finish(self, module: &mut Tasm)` would also say that linking is over. -->
 
 ### 5.16 🟠 `index_routine_deps` skips the circular-import check
 **File:** `rtasm/src/linker.rs:338-342, 264-286`
