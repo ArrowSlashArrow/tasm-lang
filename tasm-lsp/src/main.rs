@@ -88,7 +88,7 @@ fn main() -> Result<(), AnyError> {
 }
 
 fn default_stdlib() -> PathBuf {
-    tasmc::lexer::stdlib_dir(&String::new())
+    tasmc::lexer::stdlib_dir()
 }
 
 fn main_loop(connection: &Connection, world: &mut World) -> Result<(), AnyError> {

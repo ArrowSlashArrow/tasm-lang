@@ -855,27 +855,57 @@ pub fn parse_file<T: AsRef<str>>(
     } else {
         if log_errs && verbose_logs {
             for err in &tasm.errors {
-                println!("{err}");
+                eprintln!("{err}");
             }
         }
         Err(tasm.errors)
     }
 }
 
-#[cfg(target_os = "windows")]
-pub fn stdlib_dir(fallback: &String) -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or(fallback.to_owned()))
-        .join("tasm")
-        .join("stdlib")
+/// The standard library used by `IMPORTSTD` when `--stdlib` isn't given. The first of these
+/// that exists:
+/// 1. `stdlib/` next to the running executable, after following symlinks. This is where the
+///    installers put it, so it also covers custom install folders.
+/// 2. The installer's default folder (see [`default_install_dir`]).
+/// 3. Linux/macOS: `~/.local/bin/tasm/stdlib`, where installers before v0.3.3 put it.
+///
+/// If none exists, the default folder is returned, so that a failed `IMPORTSTD` names it.
+pub fn stdlib_dir() -> PathBuf {
+    let next_to_exe = std::env::current_exe()
+        .and_then(|exe| exe.canonicalize())
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join("stdlib")));
+    let default = default_install_dir().map(|d| d.join("stdlib"));
+    #[cfg(not(target_os = "windows"))]
+    let legacy = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/bin/tasm/stdlib"));
+    #[cfg(target_os = "windows")]
+    let legacy: Option<PathBuf> = None;
+
+    [next_to_exe, default.clone(), legacy]
+        .into_iter()
+        .flatten()
+        .find(|p| p.is_dir())
+        .or(default)
+        .unwrap_or_else(|| PathBuf::from("stdlib"))
 }
 
+/// The folder the installers put TASM in: `%APPDATA%\tasm` on Windows, and
+/// `$XDG_DATA_HOME/tasm` (default `~/.local/share/tasm`) elsewhere.
+#[cfg(target_os = "windows")]
+pub fn default_install_dir() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("tasm"))
+}
+
+/// The folder the installers put TASM in: `%APPDATA%\tasm` on Windows, and
+/// `$XDG_DATA_HOME/tasm` (default `~/.local/share/tasm`) elsewhere.
 #[cfg(not(target_os = "windows"))]
-pub fn stdlib_dir(fallback: &String) -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or(fallback.to_owned()))
-        .join(".local")
-        .join("bin")
-        .join("tasm")
-        .join("stdlib")
+pub fn default_install_dir() -> Option<PathBuf> {
+    // the XDG spec says to ignore relative paths
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    Some(data_home.join("tasm"))
 }
 
 fn strip_comment<'a, S: AsRef<str>>(s: &'a S) -> &'a str {

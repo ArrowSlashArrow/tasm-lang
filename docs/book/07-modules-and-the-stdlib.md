@@ -89,7 +89,7 @@ Imports can be nested: `shapes` imports `consts`, and `use_shapes` doesn't need 
 Each file in [`stdlib/`](https://github.com/ArrowSlashArrow/tasm-lang/tree/master/stdlib) documents its routines in comments. Read them before using a routine: several stdlib routines use low items such as `c1` to `c4` for their arguments, so they overwrite whatever your program keeps there.
 
 > [!NOTE]
-> `importstd` needs the standard library in the installation folder (`%APPDATA%\tasm\stdlib` or `~/.local/bin/tasm/stdlib`). The install scripts put it there for releases after v0.3.2. With older releases, copy the `stdlib/` folder from the repository there yourself, or use `import` with a relative path such as `import ../stdlib/math`.
+> `importstd` needs the standard library in the installation folder (`%APPDATA%\tasm\stdlib` or `~/.local/share/tasm/stdlib`; `tasmc` looks for `stdlib/` next to itself first), or a folder passed with `--stdlib`. The install scripts put it there for releases after v0.3.2. Releases up to v0.3.2 look for it in `~/.local/bin/tasm/stdlib` on Linux instead. With older releases, copy the `stdlib/` folder from the repository there yourself, or use `import` with a relative path such as `import ../stdlib/math`.
 
 ## 7.3. Example: testing with `debug`
 This program computes 47 mod 5 with `math::modulo` and checks the result with `debug::assert_eq_int`, which flashes the background green if `c1` equals `c2` and red if it doesn't. It is based on [`example_programs/stdlib_modulo.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/example_programs/stdlib_modulo.tasm):

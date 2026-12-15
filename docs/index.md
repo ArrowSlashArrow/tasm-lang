@@ -1269,7 +1269,6 @@ By default, the compiled level is added to your local Geometry Dash savefile as 
 | `-v`, `--verbose-logs` | Enable verbose logging from the compiler. |
 | `--no-log` | Disable all output from the compiler, including verbose logs. |
 | `-e`, `--error-help <CODE>` | Print the documentation for an error code, e.g. `tasmc -e 27` for E0027. |
-| `-d`, `--decompile` | Decompile the given `.gmd` file (or raw object string file) into TASM and print it to stdout. Experimental. |
 | `-h`, `--help` / `-V`, `--version` | Print help / version information. |
 
 Examples:

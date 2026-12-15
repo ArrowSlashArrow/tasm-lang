@@ -71,21 +71,27 @@ let output;
 /**
  * Compiler lookup order: the `tasm.compiler.path` setting, a build in the repository's
  * `rtasm/target/` (when running from source, so that it matches the source), the installer's
- * location (%APPDATA%\tasm or ~/.local/bin/tasm), then PATH.
+ * location (%APPDATA%\tasm, or ~/.local/share/tasm and then ~/.local/bin/tasm from installers
+ * before v0.3.3), then PATH.
  */
 function findCompiler(context) {
     const configured = vscode.workspace.getConfiguration("tasm").get("compiler.path");
     if (configured) {
         return configured;
     }
-    const installDir =
+    const home = process.env.HOME ?? "";
+    // the XDG spec says to ignore a relative XDG_DATA_HOME
+    const dataHome = path.isAbsolute(process.env.XDG_DATA_HOME ?? "")
+        ? process.env.XDG_DATA_HOME
+        : path.join(home, ".local", "share");
+    const installDirs =
         process.platform === "win32"
-            ? path.join(process.env.APPDATA ?? "", "tasm")
-            : path.join(process.env.HOME ?? "", ".local", "bin", "tasm");
+            ? [path.join(process.env.APPDATA ?? "", "tasm")]
+            : [path.join(dataHome, "tasm"), path.join(home, ".local", "bin", "tasm")];
     const candidates = [
         path.join(context.extensionPath, "..", "rtasm", "target", "release", TASMC),
         path.join(context.extensionPath, "..", "rtasm", "target", "debug", TASMC),
-        path.join(installDir, TASMC),
+        ...installDirs.map((dir) => path.join(dir, TASMC)),
     ];
     return candidates.find((c) => fs.existsSync(c)) ?? "tasmc";
 }

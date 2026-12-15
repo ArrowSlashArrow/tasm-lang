@@ -2,15 +2,25 @@
 # Builds TASM from this repository and installs it for development (see developer_setup.md).
 #
 # 1. Builds tasmc (rtasm/) and tasm-lsp (tasm-lsp/) in release mode.
-# 2. Copies both binaries and stdlib/ into the TASM folder and adds that folder to PATH.
+# 2. Copies both binaries and stdlib/ into the TASM folder, links the binaries into ~/.local/bin
+#    and adds that to PATH if needed.
 # 3. Builds the VS Code extension (vscode-ext/) and installs it with the `code` CLI.
 #
-# This overwrites any release installed with linux.sh, since both use the same folder.
+# This overwrites any release installed with linux.sh, since both use the same folder by default.
 
 set -euo pipefail
 
-DEFAULT_DIR="$HOME/.local/bin/tasm"
+# the XDG spec says to ignore a relative XDG_DATA_HOME
+case "${XDG_DATA_HOME:-}" in
+    /*) DEFAULT_DIR="$XDG_DATA_HOME/tasm" ;;
+    *)  DEFAULT_DIR="$HOME/.local/share/tasm" ;;
+esac
 TASMDIR="$DEFAULT_DIR"
+# symlinks to the binaries go here
+BINDIR="$HOME/.local/bin"
+# installers before v0.3.3 put everything into this folder (and it on PATH)
+LEGACY_DIR="$HOME/.local/bin/tasm"
+MARKER="# added by the tasm installer"
 SKIP_EXTENSION=false
 ASSUME_YES=false
 
@@ -22,8 +32,8 @@ Usage: install/developer-setup.sh [options]
 Builds TASM from this repository and installs it for development.
 
 Options:
-  --dir DIR          TASM folder (default: $DEFAULT_DIR,
-                     which is also where tasmc looks for the stdlib)
+  --dir DIR          TASM folder (default: $DEFAULT_DIR).
+                     tasmc and tasm-lsp are linked into $BINDIR either way.
   --skip-extension   don't build or install the VS Code extension
   -y, --yes          don't ask before replacing an existing installation
   -h, --help         show this help
@@ -64,9 +74,16 @@ release_build() {
 # --- checks, before anything is built or changed ---
 has cargo || die "cargo was not found. Install Rust from https://rustup.rs and try again."
 
-if [ -f "$TASMDIR/tasmc" ] && ! $ASSUME_YES; then
-    warn "An installation of tasm already exists in $TASMDIR"
-    "$TASMDIR/tasmc" --version 2>/dev/null || true
+existing=""
+for dir in "$TASMDIR" "$LEGACY_DIR"; do
+    if [ -f "$dir/tasmc" ]; then
+        existing="$dir"
+        break
+    fi
+done
+if [ -n "$existing" ] && ! $ASSUME_YES; then
+    warn "An installation of tasm already exists in $existing"
+    "$existing/tasmc" --version 2>/dev/null || true
     read -rp "> Replace it with a build of this repository? (y/n): " confirm
     if [ "$confirm" != "y" ]; then
         echo "Aborted. Nothing was changed."
@@ -92,21 +109,54 @@ done
 # replace the whole stdlib so files removed from the repo don't linger
 rm -rf "$TASMDIR/stdlib"
 cp -r "$REPO/stdlib" "$TASMDIR/stdlib" || die "unable to copy stdlib/ to $TASMDIR."
-echo "Installed tasmc, tasm-lsp and stdlib/"
+echo "Installed tasmc, tasm-lsp and stdlib/ (tasmc finds the stdlib next to itself)"
 
-if [ "$TASMDIR" != "$DEFAULT_DIR" ]; then
-    warn "Note: tasmc looks for the stdlib in $DEFAULT_DIR/stdlib. Pass --stdlib \"$TASMDIR/stdlib\" to use this one."
+# link the binaries into BINDIR. Only a link is replaced without asking.
+mkdir -p "$BINDIR" || die "unable to create $BINDIR."
+for bin in tasmc tasm-lsp; do
+    link="$BINDIR/$bin"
+    if [ -e "$link" ] && [ ! -L "$link" ] && ! $ASSUME_YES; then
+        die "$link exists and isn't a link. Remove it, or pass --yes to replace it."
+    fi
+    ln -sfn "$TASMDIR/$bin" "$link" || die "unable to link $link."
+done
+echo "Linked tasmc and tasm-lsp into $BINDIR"
+
+# remove an installation made by an installer before v0.3.3, and the PATH line it added
+if [ "$TASMDIR" != "$LEGACY_DIR" ] && [ -d "$LEGACY_DIR" ] && [ ! -L "$LEGACY_DIR" ]; then
+    rm -rf "$LEGACY_DIR"
+    echo "Removed the old installation folder $LEGACY_DIR"
 fi
+for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
+    [ -f "$rc" ] || continue
+    old_lines=(-e "export PATH=\"\$PATH:$LEGACY_DIR\"" -e "export PATH=\"\$PATH:$LEGACY_DIR\" $MARKER")
+    if grep -qxF "${old_lines[@]}" "$rc"; then
+        tmp="$(mktemp)"
+        grep -vxF "${old_lines[@]}" "$rc" > "$tmp" || true
+        cat "$tmp" > "$rc"
+        rm -f "$tmp"
+        echo "Removed $LEGACY_DIR from PATH in $rc"
+    fi
+done
 
-case "${SHELL:-}" in
-    */zsh)  shell_rc="$HOME/.zshrc" ;;
-    */bash) shell_rc="$HOME/.bashrc" ;;
-    *)      shell_rc="$HOME/.profile" ;;
+# many distros put ~/.local/bin on PATH at login, but only when it exists then
+case ":$PATH:" in
+    *":$BINDIR:"*) ;;
+    *)
+        case "${SHELL:-}" in
+            */zsh)  shell_rc="$HOME/.zshrc" ;;
+            */bash) shell_rc="$HOME/.bashrc" ;;
+            *)      shell_rc="$HOME/.profile" ;;
+        esac
+        # the same line as linux.sh, so that its `remove` deletes it
+        line="export PATH=\"\$PATH:$BINDIR\" $MARKER"
+        if ! grep -qxF "$line" "$shell_rc" 2>/dev/null; then
+            printf '\n%s\n' "$line" >> "$shell_rc"
+            echo "Added $BINDIR to PATH in $shell_rc."
+        fi
+        echo "Restart your shell or run: source $shell_rc"
+        ;;
 esac
-if ! grep -qF "$TASMDIR" "$shell_rc" 2>/dev/null; then
-    echo "export PATH=\"\$PATH:$TASMDIR\"" >> "$shell_rc"
-    echo "Added $TASMDIR to PATH in $shell_rc. Restart your shell or run: source $shell_rc"
-fi
 
 # --- 3. VS Code extension ---
 if $SKIP_EXTENSION; then

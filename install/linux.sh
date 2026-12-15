@@ -2,7 +2,18 @@
 set -euo pipefail
 
 APPNAME="tasm"
-TASMDIR="$HOME/.local/bin/$APPNAME"
+# the XDG spec says to ignore a relative XDG_DATA_HOME
+case "${XDG_DATA_HOME:-}" in
+    /*) DATA_HOME="$XDG_DATA_HOME" ;;
+    *)  DATA_HOME="$HOME/.local/share" ;;
+esac
+# tasmc, tasm-lsp and stdlib/ go here; tasmc finds the stdlib next to itself
+TASMDIR="$DATA_HOME/$APPNAME"
+# symlinks to the binaries go here
+BINDIR="$HOME/.local/bin"
+BINS=(tasmc tasm-lsp)
+# installers before v0.3.3 put everything into this folder (and it on PATH)
+LEGACY_DIR="$HOME/.local/bin/$APPNAME"
 # marks the lines this script adds to shell config files, so `remove` deletes only those
 MARKER="# added by the tasm installer"
 
@@ -11,6 +22,10 @@ This is the install script for the TASM language.
 One of these actions must be specified as the first argument:
   - "remove": remove the installed version of tasm, if there is one
   - "install <version>": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed version
+
+TASM is installed to ~/.local/share/tasm (or $XDG_DATA_HOME/tasm), with tasmc and tasm-lsp
+linked into ~/.local/bin. An installation in ~/.local/bin/tasm (made by older versions of this
+script) is moved there.
 
 Options for "install":
   --toolchain gnu|musl   build to install, instead of asking (musl is static, with no glibc dependency)
@@ -68,7 +83,7 @@ requires_stdlib() {
     return 0
 }
 
-# Shell config file that puts TASMDIR on PATH, and the line that does it.
+# Shell config file that puts BINDIR on PATH, and the line (for directory $2) that does it.
 path_config() {
     case "$(basename "${SHELL:-}")" in
         zsh)  echo "$HOME/.zshrc" ;;
@@ -79,32 +94,50 @@ path_config() {
 }
 path_line() {
     case "$1" in
-        *.fish) echo "contains -- \"$TASMDIR\" \$PATH; or set -gx PATH \$PATH \"$TASMDIR\" $MARKER" ;;
-        *)      echo "export PATH=\"\$PATH:$TASMDIR\" $MARKER" ;;
+        *.fish) echo "contains -- \"$2\" \$PATH; or set -gx PATH \$PATH \"$2\" $MARKER" ;;
+        *)      echo "export PATH=\"\$PATH:$2\" $MARKER" ;;
     esac
 }
 
-# Removes the PATH lines added by this script (and the unmarked line that older versions of it
-# and developer-setup.sh added) from every shell config file it may have written to.
+# Removes the PATH lines for directory $1 added by this script (and the unmarked line that older
+# versions of it and developer-setup.sh added) from every shell config file it may have written to.
 remove_path_lines() {
-    local rc tmp removed=1
-    local old_line="export PATH=\"\$PATH:$TASMDIR\""
+    local dir="$1" rc tmp removed=1
+    local old_line="export PATH=\"\$PATH:$dir\""
     for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile" \
         "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"; do
         [ -f "$rc" ] || continue
-        if ! grep -qxF -e "$old_line" -e "$(path_line "$rc")" "$rc"; then
+        if ! grep -qxF -e "$old_line" -e "$(path_line "$rc" "$dir")" "$rc"; then
             continue
         fi
         tmp="$(mktemp)"
         # whole-line, fixed-string matches only, so no other line is touched
-        grep -vxF -e "$old_line" -e "$(path_line "$rc")" "$rc" > "$tmp" || true
+        grep -vxF -e "$old_line" -e "$(path_line "$rc" "$dir")" "$rc" > "$tmp" || true
         # write back in place to keep the file's permissions and any symlink
         cat "$tmp" > "$rc"
         rm -f "$tmp"
-        echo "Removed $TASMDIR from PATH in $rc"
+        echo "Removed $dir from PATH in $rc"
         removed=0
     done
     return $removed
+}
+
+# Whether $1 is a symlink into TASMDIR or LEGACY_DIR, i.e. one this script may replace or remove.
+is_our_link() {
+    [ -L "$1" ] || return 1
+    case "$(readlink "$1")" in
+        "$TASMDIR"/*|"$LEGACY_DIR"/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Removes the folder and PATH lines of an installation made by an installer before v0.3.3.
+remove_legacy() {
+    if [ -d "$LEGACY_DIR" ] && [ ! -L "$LEGACY_DIR" ]; then
+        rm -rf "$LEGACY_DIR"
+        echo "Removed the old installation folder $LEGACY_DIR"
+    fi
+    remove_path_lines "$LEGACY_DIR" || true
 }
 
 install() {
@@ -199,12 +232,31 @@ install() {
         return 1
     fi
 
+    # don't overwrite a tasmc/tasm-lsp in BINDIR that this script didn't put there
+    local bin conflicts=()
+    for bin in "${BINS[@]}"; do
+        if { [ -e "$BINDIR/$bin" ] || [ -L "$BINDIR/$bin" ]; } && ! is_our_link "$BINDIR/$bin"; then
+            conflicts+=("$BINDIR/$bin")
+        fi
+    done
+    if [ ${#conflicts[@]} -gt 0 ] && ! $assume_yes; then
+        error "These files weren't installed by this script: ${conflicts[*]}"
+        error "Remove them, or pass --yes to replace them. Nothing was changed."
+        return 1
+    fi
+
     # only now deal with an existing installation
+    local existing=""
     if [ -d "$TASMDIR" ]; then
-        warn "Detected an already installed version of tasm"
+        existing="$TASMDIR"
+    elif [ -d "$LEGACY_DIR" ]; then
+        existing="$LEGACY_DIR"
+    fi
+    if [ -n "$existing" ]; then
+        warn "Detected an already installed version of tasm in $existing"
 
         # try to print installed version (silently fail if broken)
-        "$TASMDIR/tasmc" --version 2>/dev/null || true
+        "$existing/tasmc" --version 2>/dev/null || true
 
         if ! $assume_yes; then
             local confirm
@@ -225,7 +277,8 @@ install() {
     if [ -d "$TASMDIR" ]; then
         mv "$TASMDIR" "$backup"
     fi
-    if ! { mkdir -p "$TASMDIR" && cp -r "$outdir"/. "$TASMDIR/" && chmod +x "$TASMDIR/tasmc"; }; then
+    if ! { mkdir -p "$TASMDIR" && cp -r "$outdir"/. "$TASMDIR/" && chmod +x "$TASMDIR/tasmc" \
+        && mkdir -p "$BINDIR" && ln -sfn "$TASMDIR/tasmc" "$BINDIR/tasmc"; }; then
         error "Error: unable to copy files to $TASMDIR."
         rm -rf "$TASMDIR"
         if [ -d "$backup" ]; then
@@ -239,39 +292,68 @@ install() {
     # language server for editor support (only bundled in newer releases)
     if [ -f "$TASMDIR/tasm-lsp" ]; then
         chmod +x "$TASMDIR/tasm-lsp"
+        ln -sfn "$TASMDIR/tasm-lsp" "$BINDIR/tasm-lsp"
         echo "Installed language server (tasm-lsp)."
     else
+        # don't leave a link to the language server of the replaced version
+        if is_our_link "$BINDIR/tasm-lsp"; then
+            rm -f "$BINDIR/tasm-lsp"
+        fi
         echo "This release does not include the language server (tasm-lsp)."
     fi
 
-    success "$APPNAME $version [$triple] has been installed."
+    remove_legacy
 
-    # add to PATH in the shell's config file if it isn't there yet
+    success "$APPNAME $version [$triple] has been installed to $TASMDIR, with links in $BINDIR."
+    if ! requires_stdlib "$version"; then
+        # these releases look for the stdlib in LEGACY_DIR and don't ship it
+        warn "This release looks for the stdlib in $LEGACY_DIR/stdlib, and doesn't include it."
+        warn "To use IMPORTSTD with it, pass --stdlib <path to stdlib>."
+    fi
+
+    # add BINDIR to PATH in the shell's config file if it isn't on PATH yet. Many distros put
+    # ~/.local/bin on PATH at login, but only when it exists then.
     local shell_rc line
+    case ":$PATH:" in
+        *":$BINDIR:"*) return 0 ;;
+    esac
     shell_rc="$(path_config)"
-    line="$(path_line "$shell_rc")"
-    if grep -qxF -e "$line" -e "export PATH=\"\$PATH:$TASMDIR\"" "$shell_rc" 2>/dev/null; then
-        echo "$TASMDIR is already added to PATH in $shell_rc."
+    line="$(path_line "$shell_rc" "$BINDIR")"
+    if grep -qxF -e "$line" "$shell_rc" 2>/dev/null; then
+        echo "$BINDIR is already added to PATH in $shell_rc."
     else
         mkdir -p "$(dirname "$shell_rc")"
         printf '\n%s\n' "$line" >> "$shell_rc"
-        echo "Added $TASMDIR to PATH in $shell_rc."
+        echo "Added $BINDIR to PATH in $shell_rc."
     fi
-    case ":$PATH:" in
-        *":$TASMDIR:"*) ;;
-        *) echo "Open a new terminal, or run \`source $shell_rc\`, to use tasmc." ;;
-    esac
+    echo "Open a new terminal, or run \`source $shell_rc\`, to use tasmc."
 }
 
 remove() {
+    local bin removed=false
+    for bin in "${BINS[@]}"; do
+        if is_our_link "$BINDIR/$bin"; then
+            rm -f "$BINDIR/$bin"
+        fi
+    done
     if [ -d "$TASMDIR" ]; then
         rm -rf "$TASMDIR"
+        removed=true
+    fi
+    if [ -d "$LEGACY_DIR" ] && [ ! -L "$LEGACY_DIR" ]; then
+        removed=true
+    fi
+    # also when the folder was deleted by hand, which leaves the PATH lines behind
+    remove_legacy
+    # the PATH line for BINDIR is only removed when nothing else is in it
+    if [ -d "$BINDIR" ] && [ -z "$(ls -A "$BINDIR")" ]; then
+        remove_path_lines "$BINDIR" || true
+    fi
+    if $removed; then
         success "$APPNAME was removed."
     else
         echo "$APPNAME is already removed."
     fi
-    # also when the folder was deleted by hand, which leaves the PATH lines behind
-    remove_path_lines || true
 }
 
 case "${1:-}" in

@@ -20,7 +20,7 @@ cargo run -- -e 27                    # print docs for error E0027
 
 The savefile is not to be touched unless explicitly asked by the user. Pass `--no-export` or `--gmd`/`--gdlvl` to the compiler to prevent writing to the user's savefile.
 
-Useful `tasmc` flags when verifying behaviour: `--no-export` (don't touch the GD savefile), `--no-entry-point` (libraries/stdlib), `-l/--linker-output`, `-D/--dependencies`, `-r/--release`, `--group-offset N`, `-d/--decompile <gmd>` (experimental). Without `--no-export`/`--gmd`/`--clipboard`, compiling writes a new level into the local GD savefile.
+Useful `tasmc` flags when verifying behaviour: `--no-export` (don't touch the GD savefile), `--no-entry-point` (libraries/stdlib), `-l/--linker-output`, `-D/--dependencies`, `-r/--release`, `--group-offset N`. Without `--no-export`/`--gmd`/`--clipboard`, compiling writes a new level into the local GD savefile.
 
 ## Tests
 `rtasm/src/tests.rs` is driven by the `tasm_test!` macro, one line per `.tasm` file:
@@ -34,7 +34,7 @@ Useful `tasmc` flags when verifying behaviour: `--no-export` (don't touch the GD
 To add a test, add the `.tasm` file and one macro line. `tests/` intentionally contains invalid programs; don't treat them as examples of good TASM. Tests only check that compilation succeeds/fails, not in-game behaviour.
 
 ## Compiler architecture (`rtasm/src`)
-`rtasm` is both a library (`lib.rs`: `core`, `instr`, `lexer`, shared with `tasm-lsp`) and the `tasmc` binary (`main.rs`, `linker.rs`, `decomp.rs`). Items the binary or the LSP use must be `pub`, not `pub(crate)`.
+`rtasm` is both a library (`lib.rs`: `core`, `instr`, `lexer`, shared with `tasm-lsp`) and the `tasmc` binary (`main.rs`, `linker.rs`). Items the binary or the LSP use must be `pub`, not `pub(crate)`.
 
 Pipeline: `main.rs::parse_main` → `linker::parse_module` (recursive) → `linker::post_link_processing` → `Tasm::handle_routines_inner` (`core/mod.rs`) → export (savefile / `.gmd` / clipboard / WSLive).
 
@@ -50,7 +50,7 @@ Pipeline: `main.rs::parse_main` → `linker::parse_module` (recursive) → `link
 - `stdlib/`: TASM standard library (`mem_8bit`, `mem_14bit`, `math`, `bits`, `compare`, `core`, `consts`, `debug`, `vec`). Conventions per CONTRIBUTING.md: thoroughly documented, no magic IDs (alias them), no `PERS`/`DISPLAY`/`IOBLOCK`, no deprecated instructions, internal routines prefixed (`__name` or `_std_{file}_`), **no AI-generated code** in stdlib contributions. Remaps apply to every ID type (groups, counters, timers), which is why stdlib routines pass arguments through high IDs; `mem_8bit` needs callers compiled with `--group-offset 128` (`mem_14bit`: 8192).
 - `example_programs/`: valid sample programs.
 - `docs/`: Retype site (`retype.yml`). `index.md` is the language reference; `docs/book/` is a tutorial that uses `example_programs/`. Docs claims should be checked against the compiler source and a compile, not against older docs.
-- `install/`: `windows.ps1` / `linux.sh` installers (`install <version>` / `remove`), installing to `%APPDATA%\tasm` / `~/.local/bin/tasm`.
+- `install/`: `windows.ps1` / `linux.sh` installers (`install <version>` / `remove`), installing to `%APPDATA%\tasm` / `~/.local/share/tasm` (Linux links `tasmc`/`tasm-lsp` into `~/.local/bin`). `tasmc` looks for the stdlib next to its own executable first (`lexer::stdlib_dir`).
 - `tasm-lsp/`: language server (Rust, `lsp-server`), depends on `rtasm` as a path dependency. Diagnostics run the compiler's lexer (`world::lex`) and then mirror the linker/handler checks in `diagnostics.rs`; completion/hover/go-to-definition (`definition.rs`) use a tolerant index (`index.rs`), which also collects routine doc comments (`@param`, `@returns`, `@0tick`, `@no0tick`; rendered in `hover.rs::routine_markdown`). Which flags each instruction reads is listed in `spec.rs::flags_for` and must be kept in sync with `instr/fns.rs`. `cargo test` there checks the flag table against `get_flag_type`.
 - `vscode-ext/`: VS Code extension: grammar, snippets and a JS client (`client/extension.js`, needs `npm install`) that starts `tasm-lsp` and adds the compile commands and the `_start` CodeLens, which run `tasmc` in the file's directory. `tasm-core/` only contains build output.
 - `old/`: deprecated Python compiler (pytasm) and interpreter. Not maintained; don't use for modern TASM.

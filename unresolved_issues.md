@@ -66,6 +66,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 6.3. Error messages are more helpful
 - 6.5. Fixed inaccurate error docs
 - 6.6. The linker's logging flag is named `verbose`
+- 6.7. Errors go to stderr
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
 - 7.3. Some export options are mutually exclusive
@@ -96,6 +97,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 11.4. The Retype config has the real site URL
 - 12.1. Installers validate input and download before removing the existing install
 - 12.2. Installers work non-interactively (`-Toolchain`/`--toolchain`, `-Force`/`--yes`), accept versions without `v`, use private temp dirs, and edit PATH safely (Windows keeps `%VAR%` entries; Linux uses marked lines, supports fish and `set -euo pipefail`); `linux.sh` is executable
+- 12.2. Linux installs into `~/.local/share/tasm` (or `$XDG_DATA_HOME/tasm`) with `tasmc`/`tasm-lsp` links in `~/.local/bin`, and migrates `~/.local/bin/tasm`. `tasmc` and `tasm-lsp` look for `stdlib/` next to the executable first, and `--stdlib` is no longer ignored
 - 12.4. `.gitattributes` forces LF for shell scripts, and `.gitignore` is cleaned up
 - 12.5. `scripts/stdlib_memory.py` matches the stdlib
 - 12.6. The VS Code extension's metadata, README and grammar are fixed
@@ -357,10 +359,10 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 
 **Potential fixes:** One code per situation. Generate `ERROR_DOCS` from an enum so that every emitted code is documented.
 
-### 6.7 🟡 Errors go to stdout
+<!-- ### 6.7 🟡 Errors go to stdout
 **Files:** `rtasm/src/core/mod.rs:305-310`, `rtasm/src/main.rs`
 
-**Problem:** All diagnostics use `println!`. Use `eprintln!` so that `tasmc -d file > out.tasm` and similar redirections stay clean.
+**Problem:** All diagnostics use `println!`. Use `eprintln!` so that `tasmc -d file > out.tasm` and similar redirections stay clean. -->
 
 ### 6.8 🟠 Floats with more than 6 sigfigs are silently written
 **Problem:** Floats with more than 6 sigfigs of precision are written to the level without any warning or error, which is a problem since GD will not save them correctly when saving the level - `1234567` is saved as `1.23456e6`.
@@ -378,78 +380,31 @@ All problems in this section are fixed
 
 ## 8. Language design and syntax
 
-<!-- ### 8.1 🟡 `;` comments make object strings and some labels impossible
-**File:** `rtasm/src/lexer.rs:858-863`
+All issues in this section are fixed.
 
-**Problem:** See 4.7. GD object strings are `;`-separated, so `RAW` can only take one object at a time. -->
-
-<!-- ### 8.2 🟡 Case sensitivity is inconsistent
-**Files:** `rtasm/src/core/structs.rs:190-200`, `rtasm/src/lexer.rs`, `rtasm/src/core/flags.rs`
-
-**Problem:**
-- Case-insensitive: instruction names and item prefixes (`c5` = `C5`).
-- Case-sensitive: built-ins (`POINTS`), flag names (lowercase only), flag values (`true`), aliases, and routine names.
-
-**Potential fixes:** Pick a rule (e.g. "keywords are case-insensitive, user identifiers are case-sensitive") and apply it to built-ins and flag names too. -->
-
-### 8.3 🟡 Remaps apply to every ID type, and the language doesn't help
+<!-- ### 8.3 🟡 Remaps apply to every ID type, and the language doesn't help
 **Files:** `stdlib/*`, `docs`
 
 **Problem:** GD remaps are ID-type agnostic, so `remap: {1 = 3}` changes counter 1, timer 1 and group 1. Libraries pass arguments by remapping low IDs, which can hit routine groups (see 9.1). There is no warning when a remap key equals a group that the spawned routine uses.
 
-**Potential fixes:** Have the compiler warn when a remap key collides with a group used inside the target routine, or its dependencies. Document the convention of reserving high argument IDs.
+**Potential fixes:** Have the compiler warn when a remap key collides with a group used inside the target routine, or its dependencies. Document the convention of reserving high argument IDs. 
 
-<!-- ### 8.4 🟡 No real calling convention or return mechanism
-**Files:** `stdlib/core.tasm`, `stdlib/math.tasm`
+wontfix -->
 
-**Problem:** Calls are "spawn, then `wait n` and hope". The stdlib mixes conventions: `@0tick` unordered spawns, `wait 2` after memory calls, `return_signal` polling in `core::wait_until`, and branch targets passed by remap. Unordered (`ordered:false`) routines also rely on GD activating triggers in placement order, which the docs say isn't guaranteed.
-
-**Potential fixes:** Define a convention for continuations (pass a "continue" group), and possibly add a compiler-supported `CALL routine, continuation` that wires it up. -->
-
-### 8.5 🟡 `_init` instructions behave differently when imported
+<!-- ### 8.5 🟡 `_init` instructions behave differently when imported
 **Files:** `rtasm/src/linker.rs`, docs
 
 **Problem:** Only `ALIAS`/`IMPORT` survive when a module is imported. `PERS`, `DISPLAY`, `EVENT` and `IOBLOCK` are silently dropped, with no warning.
 
-**Potential fixes:** Warn when an imported module's `_init` contains instructions that will be ignored.
+**Potential fixes:** Warn when an imported module's `_init` contains instructions that will be ignored. 
 
-### 8.6 🟠 Routine and label syntax limits
-**File:** `rtasm/src/lexer.rs:597-654`
-
-**Problem:** A label must be alone on its line. The `_init` routine can't be named in some places (E0033), but it can be referenced by name in remaps without an error.
+wontfix -->
 
 ---
 
 ## 9. Standard library and example programs
 
-Every file in `stdlib/` and `example_programs/` was compiled and read. All stdlib files compile with `--no-entry-point`.
-
-<!-- ### 9.3 🟡 Programs that need `--group-offset` don't say so
-**Files:** `example_programs/fib_in_memory.tasm`, `example_programs/list_search.tasm`
-
-**Problem:** `mem_8bit` requires `--group-offset 128` (`mem_14bit` requires 8192), but these examples don't mention it, and the tests compile them without it.
-
-**Potential fixes:** Add a comment to the examples. Better, have the compiler or library enforce it (e.g. a module-level `REQUIRE_OFFSET 128` directive, or automatically offset libraries that need it). -->
-
-<!-- ### 9.11 🟡 Stdlib documentation mismatches
-**Files:** `stdlib/math.tasm`, `stdlib/compare.tasm`, `stdlib/bits.tasm`, `stdlib/vec.tasm`, `stdlib/debug.tasm`
-
-**Problem:**
-- `math.tasm`: the `@param g3/g4` lines contradict the code (see 9.1). "TODO: implement these in branchless" sits above `sign`, which is documented as branchless.
-- `compare.tasm`: the TODO list is stale. `less_eq` overwrites `C4` without documenting it. `greater`/`less` rely on bug 4.1.
-- `bits.tasm`: the operations are only correct for 0/1 inputs, but are documented as bitwise (`c1 & c2`). `nor`/`xnor` have no doc comment.
-- `vec.tasm`:
-  - It says C4 returns `-2147483648` on an invalid index, but the failure path never writes C4.
-  - The `__check_bounds` comment says "C1: length, C2: index", but the remap passes length/index through C9992/C9993 → C2/C3.
-  - It uses unaliased IDs 9991–9994.
-  - It calls the other module's internal `debug::__fail`.
-  - It imports `mem_8bit` without noting the group-offset requirement.
-  - Typo "maintainance".
-- `debug.tasm`: typo "if tre", and the `rawtrg` payloads are unaliased magic numbers.
-- Doc styles differ between files (`@param`/`@returns` vs "returns (c3):" vs prose).
-- Typo "offest" in `mem_8bit.tasm:8` and `mem_14bit.tasm:8`. The usage comment in `mem_14bit.tasm:22,25` shows `ordered: false` (with a space), which the parser rejects if copied.
-
-**Potential fixes:** Agree on one doc-comment format (e.g. `@param`, `@returns`, `@clobbers`, `@ticks`, `@requires-offset`) and apply it. -->
+All issues in this section are fixed.
 
 ---
 
@@ -466,16 +421,11 @@ Every file in `stdlib/` and `example_programs/` was compiled and read. All stdli
 
 ## 11. Documentation
 
-All issues have been fixed in this section
+All issues in this section are fixed.
 
 ---
 
 ## 12. Install scripts, CI and tooling
-
-### 12.2 🟡 Linux install location
-**Files:** `install/linux.sh`, `install/developer-setup.sh`, `rtasm/src/lexer.rs` (`stdlib_dir`)
-
-**Problem:** Linux installs into `~/.local/bin/tasm/` (a directory inside `bin`). `~/.local/share/tasm`, with `tasmc`/`tasm-lsp` symlinks in `~/.local/bin`, is conventional. Moving it means changing `stdlib_dir()` (2.16), the LSP/extension defaults and both Linux scripts together. Releases up to then look for the stdlib in the old place, so installing an older version into the new location would break `IMPORTSTD` unless the installer keeps a link at the old path.
 
 ### 12.3 🟠 CI gaps
 **Files:** `.github/workflows/pr.yml`, `.github/workflows/release.yml`

@@ -116,7 +116,8 @@ struct Args {
     #[arg(long, short)]
     watcher: bool,
 
-    /// Directory of the standard library. By default, %APPDATA%/tasm/stdlib on windows, and ~/.local/bin/tasm/stdlib on linux/mac.
+    /// Directory of the standard library. By default, `stdlib/` next to tasmc (following
+    /// symlinks), else %APPDATA%\tasm\stdlib on Windows and ~/.local/share/tasm/stdlib on Linux/macOS.
     #[arg(long, short)]
     stdlib: Option<String>,
 }
@@ -188,15 +189,10 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     };
 
     let stdlib_path = match args.stdlib {
-        Some(ref p) => stdlib_dir(p),
-        None => stdlib_dir(&"STDLIB_NOT_FOUND".to_string()), // let's hope this doesn't fail.
+        // relative to the working directory, not to the importing file
+        Some(ref p) => std::path::absolute(p)?,
+        None => stdlib_dir(),
     };
-
-    if stdlib_path == PathBuf::from("STDLIB_NOT_FOUND") {
-        return Err(anyhow!(
-            "Could not find stdlib! Please pass path to stdlib with --stdlib <path>."
-        ));
-    }
 
     let mut linker = Linker::init(&args, &stdlib_path, start_using_this_group);
 
@@ -389,14 +385,14 @@ fn main() -> Result<()> {
                     let path = export_path(out, &level_name, "gmd");
                     match level.export_to_gmd(&path) {
                         Ok(()) => log!(!args.no_log, "Exported to {}", path.display()),
-                        Err(e) => println!("Failed to export to {}: {e}", path.display()),
+                        Err(e) => eprintln!("Failed to export to {}: {e}", path.display()),
                     }
                 }
                 if let Some(out) = &args.gdlvl {
                     let path = export_path(out, &level_name, "gdlvl");
                     match level.export_to_gdlvl(&path) {
                         Ok(()) => log!(!args.no_log, "Exported to {}", path.display()),
-                        Err(e) => println!("Failed to export to {}: {e}", path.display()),
+                        Err(e) => eprintln!("Failed to export to {}: {e}", path.display()),
                     }
                 }
             }
