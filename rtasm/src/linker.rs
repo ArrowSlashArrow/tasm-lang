@@ -127,7 +127,7 @@ impl<'a> Linker<'a> {
             }
 
             // if external, first cache the module that the symbol is located in
-            let (dependency_path, dependency) = self.cache_module(
+            let (dependency_path, _) = self.cache_module(
                 symbol,
                 &module.imports[..],
                 module.fname.clone(),
@@ -146,51 +146,23 @@ impl<'a> Linker<'a> {
             // fetch routine and all its subsequent dependency routines.
             // element: (routine, is done)
             let mut routine_cache: HashMap<SymbolPathIdentifier, (Routine, bool)> = HashMap::new();
-            let replace_with_value = match dependency_module
-                .routines
-                .iter()
-                .find(|r| r.ident == symbol.ident)
-            {
-                Some(r) => {
-                    let external_routine = r.clone();
+
+            let replace_with_value = match self.find_symbol(&dependency_module, &symbol) {
+                Ok(Symbol::Routine(r)) => {
                     // routines in the same module as that external routine
                     // .clone() is necessary to use routine_cache mutably
-                    let local_routines = &dependency_module.routines.clone();
-
                     self.index_routine_deps(
                         &mut routine_cache,
-                        &external_routine,
-                        local_routines,
+                        &r.clone(),
+                        &dependency_module.routines.clone(),
                         &dependency_path,
-                        &symbol.clone(),
+                        &symbol,
                     )?;
                     // replace existing symbol with this value
                     SymbolValue::Group(routine_cache.get(&symbol.hashable()).unwrap().0.group)
                 }
-                None => {
-                    // could be referencing an alias
-                    match dependency_module
-                        .defined_aliases
-                        .iter()
-                        .find(|r| r.0 == &symbol.ident)
-                    {
-                        Some((_, alias_value)) => {
-                            // since alias values cannot be cloned, we know that the alias must be defined in this module.
-                            match TasmValue::to_value(alias_value) {
-                                Ok(v) => SymbolValue::TasmValue(Box::new(v)),
-                                Err((etype, msg, code)) => {
-                                    return Err(anyhow!("[E{code:0>4}] {etype:?} {msg}"));
-                                }
-                            }
-                        }
-                        None => {
-                            return Err(anyhow!(
-                                "[E0035] Unable to find symbol {dependency}::{}",
-                                symbol.ident
-                            ));
-                        }
-                    }
-                }
+                Ok(Symbol::Alias(a)) => SymbolValue::TasmValue(Box::new(a)),
+                Err(e) => return Err(anyhow!("{e}")),
             };
 
             // now, routine_cache has all the routines this one needs
@@ -337,57 +309,43 @@ impl<'a> Linker<'a> {
 
                 let routine_dependency = self.module_cache.get(&routine_dependency_path).unwrap();
                 let routines = routine_dependency.0.routines.clone();
-                let aliases = routine_dependency.0.defined_aliases.clone();
 
-                match routines.iter().find(|r| r.ident == symbol.ident) {
-                    Some(r) => {
-                        self.index_routine_deps(
-                            routine_cache,
-                            r,
-                            &routines,
-                            &routine_dependency_path,
-                            &symbol,
-                        )?;
-                    }
-                    None => {
-                        if aliases.iter().find(|(a, _)| **a == symbol.ident).is_some() {
-                            // alias will be replaced in parse_module.
-                            continue;
-                        }
-                        return Err(anyhow!(
-                            "[E0036] Unable to find routine {}::{}",
-                            symbol.root.unwrap_or("<Module>".to_string()),
-                            symbol.ident
-                        ));
-                    }
-                }
+                let r = match self.find_symbol(&routine_dependency.0, &symbol) {
+                    Ok(Symbol::Routine(r)) => r,
+                    Ok(Symbol::Alias(_)) => continue, // alias resolved in parse_module
+                    Err(e) => return Err(anyhow!(e)),
+                };
+
+                self.index_routine_deps(
+                    routine_cache,
+                    &r.clone(),
+                    &routines,
+                    &routine_dependency_path,
+                    &symbol,
+                )?;
             } else {
-                match local_routines.iter().find(|r| r.ident == symbol.ident) {
-                    Some(r) => {
-                        self.index_routine_deps(
-                            routine_cache,
-                            r,
-                            local_routines,
-                            dependency_path,
-                            &symbol,
-                        )?;
-                    }
-                    None => {
-                        log!(
-                            self.verbose,
-                            "routines in this module: {:?}",
-                            local_routines
-                                .iter()
-                                .map(|r| r.ident.clone())
-                                .collect::<Vec<_>>()
-                        );
-                        return Err(anyhow!(
-                            "[E0037] Unable to find routine {}::{}",
-                            symbol.root.unwrap_or("<Module>".to_string()),
-                            symbol.ident
-                        ));
-                    }
-                }
+                let Some(r) = local_routines.iter().find(|r| r.ident == symbol.ident) else {
+                    log!(
+                        self.verbose,
+                        "routines in this module: {:?}",
+                        local_routines
+                            .iter()
+                            .map(|r| r.ident.clone())
+                            .collect::<Vec<_>>()
+                    );
+                    return Err(anyhow!(
+                        "[E0037] Unable to find routine {}::{}",
+                        symbol.root.unwrap_or("<Module>".to_string()),
+                        symbol.ident
+                    ));
+                };
+                self.index_routine_deps(
+                    routine_cache,
+                    r,
+                    local_routines,
+                    dependency_path,
+                    &symbol,
+                )?;
             }
         }
 
@@ -522,7 +480,7 @@ impl<'a> Linker<'a> {
                         // all external symbols should have already been linked,
                         // therefore all of these symbols must have a known group
 
-                        if !symbol.has_known_value() {
+                        *arg = if !symbol.has_known_value() {
                             // this only happens for **ONLY** external symbols in specific routines
                             // therefore we try to find the external symbol (which is either a routine or alias)
                             // before erroring
@@ -533,43 +491,26 @@ impl<'a> Linker<'a> {
                             let dep_module_path = self.dependency_map.get(&module).unwrap();
                             let dep_module = self.module_cache.get(dep_module_path).unwrap();
 
-                            let routines = &dep_module.0.routines;
-                            let aliases = &dep_module.0.defined_aliases;
-
-                            let value = match routines.iter().find(|r| r.ident == symbol.ident) {
-                                Some(r) => TasmValue::Group(regroup(
+                            // find some value (?)
+                            let value = match self.find_symbol(&dep_module.0, symbol) {
+                                Ok(Symbol::Routine(r)) => TasmValue::Group(regroup(
                                     r.group,
                                     &format!("{module}::{}", symbol.ident),
                                     &mut errors,
                                 )),
-                                None => {
-                                    if let Some((_, alias_value)) =
-                                        aliases.iter().find(|(a, _)| **a == symbol.ident)
-                                    {
-                                        match TasmValue::to_value(alias_value) {
-                                            Ok(v) => v,
-                                            Err((etype, msg, code)) => {
-                                                errors
-                                                    .push(format!("[E{code:0>4}] {etype:?} {msg}"));
-                                                continue 'instrs;
-                                            }
-                                        }
-                                    } else {
-                                        errors.push(format!(
-                                            "[E0043] Unable to find routine {module}::{}",
-                                            symbol.ident
-                                        ));
-                                        continue 'instrs;
-                                    }
+                                Ok(Symbol::Alias(a)) => a,
+                                Err(e) => {
+                                    errors.push(e);
+                                    continue 'instrs;
                                 }
                             };
-                            *arg = value;
+                            value
                         } else if let Some(group) = symbol.get_group() {
                             // a routine (an alias value stays as it is, even if it is a group)
-                            *arg = TasmValue::Group(regroup(group, &symbol.ident, &mut errors));
+                            TasmValue::Group(regroup(group, &symbol.ident, &mut errors))
                         } else {
-                            *arg = symbol.get_value().unwrap();
-                        }
+                            symbol.get_value().unwrap()
+                        };
                     }
                 }
 
@@ -620,6 +561,26 @@ impl<'a> Linker<'a> {
             Ok(last_group)
         } else {
             Err(errors)
+        }
+    }
+
+    fn find_symbol<'b>(&self, tasm: &'b Tasm, symbol: &SymbolPath) -> Result<Symbol<'b>, String> {
+        match tasm.routines.iter().find(|r| r.ident == symbol.ident) {
+            Some(r) => Ok(Symbol::Routine(r)),
+            None => match tasm
+                .defined_aliases
+                .iter()
+                .find(|(a, _)| **a == symbol.ident)
+            {
+                Some((_, alias_value)) => match TasmValue::to_value(alias_value) {
+                    Ok(v) => Ok(Symbol::Alias(v)),
+                    Err((etype, msg, code)) => Err(format!("[E{code:0>4}] {etype:?} {msg}")),
+                },
+                None => Err(format!(
+                    "[E0035] Unable to find symbol {}::{}",
+                    tasm.fname, symbol.ident
+                )),
+            },
         }
     }
 }
@@ -884,4 +845,9 @@ fn find_handler_for_instr(
             })
         }
     }
+}
+
+enum Symbol<'a> {
+    Routine(&'a Routine),
+    Alias(TasmValue),
 }

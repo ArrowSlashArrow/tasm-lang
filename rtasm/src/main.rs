@@ -34,7 +34,7 @@ mod tests;
 
 #[derive(Parser, Default)]
 #[command(about, version, author)]
-struct Args {
+pub struct Args {
     /// Path to input file.
     #[arg(required_unless_present = "error_help")]
     infile: Option<String>,
