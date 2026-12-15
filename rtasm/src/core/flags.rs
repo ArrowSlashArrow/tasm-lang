@@ -34,9 +34,9 @@ impl<'a> FlagParser<'a> {
     }
 
     pub fn push_kv(&mut self) -> Result<(), (String, i32)> {
-        let key = std::mem::take(&mut self.key);
+        let key = core::mem::take(&mut self.key);
         let key = key.trim();
-        let value = std::mem::take(&mut self.value);
+        let value = core::mem::take(&mut self.value);
         self.key.clear();
         self.value.clear();
         self.in_key = true;
@@ -44,13 +44,13 @@ impl<'a> FlagParser<'a> {
         let flag = Flag::from(
             key.to_string(),
             &value,
-            get_flag_type(&key).ok_or((format!("unknown flag `{key}`"), 31))?,
+            get_flag_type(key).ok_or((format!("unknown flag `{key}`"), 31))?,
             self.gm,
             self.aliases,
         )
         .map_err(|e| (e, 32))?;
 
-        if let Some(_) = self.kv.insert(key.to_string(), flag) {
+        if self.kv.insert(key.to_string(), flag).is_some() {
             Err((
                 format!("flag `{key}` was already declared for this instruction"),
                 9,
@@ -203,8 +203,8 @@ impl From<FlagValue> for (RoundMode, SignMode) {
 }
 
 pub fn resolve_flag_int(s: &str) -> Option<i32> {
-    if s.starts_with("0x") {
-        i32::from_str_radix(&s[2..], 16).ok()
+    if let Some(stripped) = s.strip_prefix("0x") {
+        i32::from_str_radix(stripped, 16).ok()
     } else if let Ok(n) = s.parse::<i32>() {
         Some(n)
     } else {
@@ -217,7 +217,7 @@ pub fn resolve_flag_int(s: &str) -> Option<i32> {
                 TasmValue::Timer(t) => Some(t),
                 _ => None,
             }
-            .and_then(|a| Some(a as i32)),
+            .map(|a| a as i32),
             Err(_) => None,
         }
     }
@@ -239,7 +239,7 @@ impl FlagValue {
                 None => value,
             }
             .parse::<f32>()
-            .map(|f| Self::Float(f))
+            .map(Self::Float)
             .map_err(|e| e.to_string()),
             FlagValueType::Op => match value {
                 "+" => Ok(Self::Op(Op::Add)),

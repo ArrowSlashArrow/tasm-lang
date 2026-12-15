@@ -1,9 +1,10 @@
 extern crate alloc;
 use std::{
     collections::{HashMap, HashSet},
-    hint::unreachable_unchecked,
     path::PathBuf,
 };
+
+use core::hint::unreachable_unchecked;
 
 use gdlib::cclocallevels::gdobj::{GDObject, meta::GDObjConfig, structs::Item};
 
@@ -63,13 +64,10 @@ impl Hitbox {
 
 pub fn validate_hitboxes(a: Hitbox, b: Hitbox) -> bool {
     match b {
-        Hitbox::Player1 => return false,
-        Hitbox::EitherPlayer => return false,
-        Hitbox::Player2 => match a {
-            Hitbox::Player1 => true,
-            _ => false,
-        },
-        Hitbox::CollBlock(_) => return true,
+        Hitbox::Player1 => false,
+        Hitbox::EitherPlayer => false,
+        Hitbox::Player2 => matches!(a, Hitbox::Player1),
+        Hitbox::CollBlock(_) => true,
     }
 }
 
@@ -88,10 +86,7 @@ pub struct SymbolPathIdentifier {
 
 impl SymbolPath {
     pub fn has_known_value(&self) -> bool {
-        match self.assigned_value {
-            SymbolValue::NotFound => false,
-            _ => true,
-        }
+        !matches!(self.assigned_value, SymbolValue::NotFound)
     }
 
     pub fn get_group(&self) -> Option<i16> {
@@ -172,7 +167,7 @@ impl TasmValue {
         let remaining_i16 = remaining.parse::<i16>();
         // this one is used to capture an int that is too large to fit into an i16
         let remaining_i128 = remaining.parse::<i128>();
-        let remaining_i128_hex = if remaining.len() == 0 {
+        let remaining_i128_hex = if remaining.is_empty() {
             "fail".parse()
         } else {
             let mut chars = remaining.chars();
@@ -197,7 +192,7 @@ impl TasmValue {
             // the only possible value here is an item or a string
             let id = if let Ok(id) = remaining_i16 {
                 id
-            } else if second_char.to_ascii_lowercase() == 'x'
+            } else if second_char.eq_ignore_ascii_case(&'x')
                 && let Ok(id) = remaining_i128_hex
             {
                 // check that the id is good
@@ -242,7 +237,7 @@ impl TasmValue {
                 },
             }
         } else if let Ok(n) = s.parse::<f32>() {
-            /* errcode 18 and 19 are defunct */
+            /* errcode 18 is defunct */
             Ok(Self::Number(n))
         } else if s.len() > 2 && (s.starts_with("0x") || s.starts_with("0X")) {
             // check for hex int literal
@@ -263,7 +258,7 @@ impl TasmValue {
     /// Convert to Self::ModulePath if Self is String.
     pub fn parse_to_pathbuf(&mut self) {
         let maybe_string = self.to_string();
-        if let None = maybe_string {
+        if maybe_string.is_none() {
             return;
         }
 
@@ -290,10 +285,7 @@ impl TasmValue {
     }
 
     pub fn is_timer(&self) -> bool {
-        match self {
-            Self::Timer(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::Timer(_))
     }
 
     pub fn is_external_symbol(&self) -> bool {
@@ -304,10 +296,7 @@ impl TasmValue {
     }
 
     pub fn is_routine_ref(&self) -> bool {
-        match self {
-            Self::RoutineRef(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::RoutineRef(_))
     }
 
     pub fn to_int(&self) -> Option<i32> {

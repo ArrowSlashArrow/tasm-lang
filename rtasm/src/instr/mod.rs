@@ -72,7 +72,7 @@ pub fn placeholder_panic_fn(args: HandlerArgs) -> HandlerReturn {
         file: String::new(),
         routine: String::new(),
         line: Some(args.line),
-        details: format!("Placeholder panic function was hit!"),
+        details: "Placeholder panic function was hit!".to_string(),
         errcode: -1,
         is_warn: false,
     })

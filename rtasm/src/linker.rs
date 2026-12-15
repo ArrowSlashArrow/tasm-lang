@@ -1,4 +1,8 @@
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::{
     core::{
@@ -32,12 +36,12 @@ pub struct Linker<'a> {
 }
 
 impl<'a> Linker<'a> {
-    pub fn init(args: &'a Args, stdlib_path: &PathBuf, start_group: i16) -> Self {
+    pub fn init(args: &'a Args, stdlib_path: &Path, start_group: i16) -> Self {
         Self {
             args,
             module_cache: HashMap::new(),
             dependency_map: HashMap::new(),
-            stdlib_path: stdlib_path.clone(),
+            stdlib_path: stdlib_path.to_path_buf(),
             start_using_this_group: start_group,
             verbose: !args.no_log && args.verbose_logs,
         }
@@ -46,7 +50,7 @@ impl<'a> Linker<'a> {
         log!(self.verbose, "Parsing {}", module_path.to_str().unwrap());
         // lexed tasm output
         let prev_used_groups = self.start_using_this_group;
-        let mut module = self.compile_tasm_module(&module_path, has_entry_point)?;
+        let mut module = self.compile_tasm_module(module_path, has_entry_point)?;
         // offsetting the starting group like this allows us to parse the routines with no group collision to begin with
         // name collision is yet to be resolved
         self.start_using_this_group += module.curr_group - prev_used_groups;
@@ -62,8 +66,7 @@ impl<'a> Linker<'a> {
         let all_ext_symbols = module
             .routines
             .iter()
-            .map(|routine| scan_referenced_symbols(routine, true))
-            .flatten()
+            .flat_map(|routine| scan_referenced_symbols(routine, true))
             .collect::<Vec<_>>(); // any symbols whose index >= this do not get replaced
         // all_ext_symbols.retain(|s| s.is_external());
 
@@ -80,8 +83,7 @@ impl<'a> Linker<'a> {
         let mut ext_symbols = module
             .routines
             .iter_mut()
-            .map(|routine| scan_referenced_symbols_mut(routine))
-            .flatten()
+            .flat_map(|routine| scan_referenced_symbols_mut(routine))
             .collect::<Vec<_>>();
 
         // ext_symbols.retain(|s| s.is_external_symbol());
@@ -115,7 +117,7 @@ impl<'a> Linker<'a> {
                     &routine,
                     local_routines,
                     // this module
-                    &module_path,
+                    module_path,
                     &symbol.clone(),
                 )?;
 
@@ -126,10 +128,10 @@ impl<'a> Linker<'a> {
 
             // if external, first cache the module that the symbol is located in
             let (dependency_path, dependency) = self.cache_module(
-                &symbol,
+                symbol,
                 &module.imports[..],
                 module.fname.clone(),
-                &module_path,
+                module_path,
             )?;
             self.dependency_map
                 .insert(symbol.root.clone().unwrap(), dependency_path.clone());
@@ -147,7 +149,7 @@ impl<'a> Linker<'a> {
             let replace_with_value = match dependency_module
                 .routines
                 .iter()
-                .find(|r| &r.ident == &symbol.ident)
+                .find(|r| r.ident == symbol.ident)
             {
                 Some(r) => {
                     let external_routine = r.clone();
@@ -174,7 +176,7 @@ impl<'a> Linker<'a> {
                     {
                         Some((_, alias_value)) => {
                             // since alias values cannot be cloned, we know that the alias must be defined in this module.
-                            match TasmValue::to_value(&alias_value) {
+                            match TasmValue::to_value(alias_value) {
                                 Ok(v) => SymbolValue::TasmValue(Box::new(v)),
                                 Err((etype, msg, code)) => {
                                     return Err(anyhow!("[E{code:0>4}] {etype:?} {msg}"));
@@ -217,7 +219,7 @@ impl<'a> Linker<'a> {
         path: &PathBuf,
         expect_entry_point: bool,
     ) -> Result<Tasm> {
-        let file = match fs::read_to_string(&path) {
+        let file = match fs::read_to_string(path) {
             Ok(f) => f,
             Err(e) => {
                 let msg = format!("Couldn't read file {path:?}! {e}");
@@ -255,7 +257,7 @@ impl<'a> Linker<'a> {
         symbol: &SymbolPath,
         parent_module_imports: &[PathBuf],
         parent_module_fname: String,
-        parent_module_path: &PathBuf,
+        parent_module_path: &Path,
     ) -> Result<(PathBuf, String)> {
         // this is the module identifier, not its path. look this up in the current module.
         log!(self.verbose, "called cache module with symbol {symbol:?}");
@@ -320,7 +322,7 @@ impl<'a> Linker<'a> {
 
         for (symbol, _) in symbols {
             log!(self.verbose, "checking symbol {symbol:?}");
-            if let Some(_) = routine_cache.get(&symbol.hashable()) {
+            if routine_cache.get(&symbol.hashable()).is_some() {
                 continue; // routine is confirmed to exist and we can assume that it will get parsed
             }
 
@@ -329,8 +331,8 @@ impl<'a> Linker<'a> {
                 let (routine_dependency_path, _) =
                     resolve_dependency_path(&symbol, &imports, dependency_path)?;
 
-                if let None = self.module_cache.get(&routine_dependency_path) {
-                    self.cache_module(&symbol, &imports[..], fname.clone(), &dependency_path)?;
+                if !self.module_cache.contains_key(&routine_dependency_path) {
+                    self.cache_module(&symbol, &imports[..], fname.clone(), dependency_path)?;
                 }
 
                 let routine_dependency = self.module_cache.get(&routine_dependency_path).unwrap();
@@ -348,7 +350,7 @@ impl<'a> Linker<'a> {
                         )?;
                     }
                     None => {
-                        if let Some(_) = aliases.iter().find(|(a, _)| **a == symbol.ident) {
+                        if aliases.iter().find(|(a, _)| **a == symbol.ident).is_some() {
                             // alias will be replaced in parse_module.
                             continue;
                         }
@@ -398,9 +400,9 @@ impl<'a> Linker<'a> {
 
     /// Links the module and returns the last routine group that it uses.
     pub fn post_link_processing(
-        &mut self,
+        &self,
         module: &mut Tasm,
-        module_path: PathBuf,
+        module_path: &Path,
     ) -> Result<i16, Vec<String>> {
         // these happen here:
         // * remove duplicate routines and compress the routine groups
@@ -410,7 +412,7 @@ impl<'a> Linker<'a> {
         let mut errors = vec![];
 
         // dedup copied routines
-        module.routines.sort_by(|a, b| a.group.cmp(&b.group));
+        module.routines.sort_by_key(|a| a.group);
         module.routines.dedup_by(|a, b| a.group == b.group);
 
         // Routine groups are rewritten exactly where a value is known to come from a routine
@@ -531,8 +533,8 @@ impl<'a> Linker<'a> {
                             let dep_module_path = self.dependency_map.get(&module).unwrap();
                             let dep_module = self.module_cache.get(dep_module_path).unwrap();
 
-                            let routines = dep_module.0.routines.clone();
-                            let aliases = dep_module.0.defined_aliases.clone();
+                            let routines = &dep_module.0.routines;
+                            let aliases = &dep_module.0.defined_aliases;
 
                             let value = match routines.iter().find(|r| r.ident == symbol.ident) {
                                 Some(r) => TasmValue::Group(regroup(
@@ -544,7 +546,7 @@ impl<'a> Linker<'a> {
                                     if let Some((_, alias_value)) =
                                         aliases.iter().find(|(a, _)| **a == symbol.ident)
                                     {
-                                        match TasmValue::to_value(&alias_value) {
+                                        match TasmValue::to_value(alias_value) {
                                             Ok(v) => v,
                                             Err((etype, msg, code)) => {
                                                 errors
@@ -574,7 +576,7 @@ impl<'a> Linker<'a> {
                 if instr.handler_fn as usize == placeholder_panic_fn as *const () as usize {
                     // find the handler function
 
-                    match find_handler_for_instr(&instr, &module.fname, routine.ident.clone()) {
+                    match find_handler_for_instr(instr, &module.fname, routine.ident.clone()) {
                         Ok(f) => instr.handler_fn = f,
                         Err(e) => {
                             errors.push(format!("{e}"));
@@ -622,7 +624,7 @@ impl<'a> Linker<'a> {
     }
 }
 
-pub fn scan_referenced_symbols_mut<'a>(routine: &'a mut Routine) -> Vec<&'a mut TasmValue> {
+pub fn scan_referenced_symbols_mut(routine: &mut Routine) -> Vec<&mut TasmValue> {
     let mut symbols = vec![];
     for instr in routine.instructions.iter_mut() {
         // symbols: alias, routine
@@ -698,7 +700,7 @@ pub fn scan_referenced_symbols(
 pub fn resolve_dependency_path(
     symbol: &SymbolPath,
     imports: &[PathBuf],
-    parent_module_path: &PathBuf,
+    parent_module_path: &Path,
 ) -> Result<(PathBuf, String)> {
     let dependency = symbol.root.clone().unwrap();
     let dependency_path = match imports
@@ -735,7 +737,7 @@ pub fn resolve_dependency_path(
 
 /// `routine`, named `<module path>::<ident>` after the module that defines it, so that routines
 /// from different modules can't collide and labels and warnings point at the right file.
-fn mangled(routine: &Routine, module_path: &PathBuf) -> Routine {
+fn mangled(routine: &Routine, module_path: &Path) -> Routine {
     let name = format!("{}::{}", module_path.to_str().unwrap(), routine.ident);
     routine.clone().ident(&name)
 }
@@ -866,7 +868,7 @@ fn remap_warning(routine_ident: &str, main_file: &str, line: usize, details: Str
 
 fn find_handler_for_instr(
     instr: &Instruction,
-    fname: &String,
+    fname: &str,
     curr_routine: String,
 ) -> Result<HandlerFn, TasmError> {
     let handlers = INSTR_SPEC.get(&instr.ident).unwrap().1;
@@ -882,7 +884,7 @@ fn find_handler_for_instr(
             // otherwise, error
             Err(TasmError {
                 etype: TasmErrorType::InvalidInstruction,
-                file: fname.clone(),
+                file: fname.to_owned(),
                 routine: curr_routine,
                 line: Some(instr.line_number),
                 details: format!(

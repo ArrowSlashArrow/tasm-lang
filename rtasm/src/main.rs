@@ -151,14 +151,14 @@ fn use_wslive(level: GDLevel, port: u16) -> Result<(), Error> {
         objects_str
     );
 
-    socket.send(Message::Text(payload.into()))?;
+    socket.send(Message::Text(payload))?;
     let _ = socket.close(None);
 
     Ok(())
 }
 
 fn export_to_savefile(level: GDLevel, logs_enabled: bool) -> Result<(), Error> {
-    if let None = get_cclocallevels_path() {
+    if get_cclocallevels_path().is_none() {
         log!(logs_enabled, err "Unable to find savefile. Please pass --gmd.");
         return Err(anyhow!("savefile not found"));
     }
@@ -194,7 +194,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         None => stdlib_dir(),
     };
 
-    let mut linker = Linker::init(&args, &stdlib_path, start_using_this_group);
+    let mut linker = Linker::init(args, &stdlib_path, start_using_this_group);
 
     let mut main_module = match linker.parse_module(&main_path, !args.no_entry_point) {
         Ok(m) => m,
@@ -216,7 +216,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     }
 
     // the last routine group, after unused library routines have been dropped
-    let curr_group = match linker.post_link_processing(&mut main_module, main_path) {
+    let curr_group = match linker.post_link_processing(&mut main_module, &main_path) {
         Ok(g) => g,
         Err(e) => {
             if !args.no_log {
@@ -229,7 +229,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         }
     };
 
-    return Ok((main_module, curr_group));
+    Ok((main_module, curr_group))
 }
 
 fn main() -> Result<()> {
@@ -244,10 +244,7 @@ fn main() -> Result<()> {
 
     log!(!args.no_log, "Parsing tasm...");
 
-    let (mut main_module, curr_group) = match parse_main(&args) {
-        Ok(m) => m,
-        Err(e) => return anyhow::Result::Err(e),
-    };
+    let (mut main_module, curr_group) = parse_main(&args)?;
 
     if args.linker_output && !args.no_log {
         println!("------- linker output -------");
@@ -296,10 +293,7 @@ fn main() -> Result<()> {
         args.unordered_start,
     );
     if !args.no_log {
-        print_warnings(main_module.errors.iter().filter_map(|w| match w.is_warn {
-            true => Some(w),
-            false => None,
-        }));
+        print_warnings(main_module.errors.iter().filter(|w| w.is_warn));
     }
     let mut level = match compiled {
         Err(e) => {

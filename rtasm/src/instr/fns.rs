@@ -299,7 +299,7 @@ pub fn spawn_trg(
     reset_remap: bool,
 ) -> GDObject {
     GDObject::from_config(
-        &spawn_cfg,
+        spawn_cfg,
         SpawnTrigger {
             spawn_id: group,
             delay: GROUP_SPAWN_DELAY,
@@ -340,7 +340,7 @@ pub fn spawn_compare(
     let ordered: bool = get_flag_value(&args, "ordered", FlagValue::Bool(true)).into();
     let noremap: bool = get_flag_value(&args, "noremap", FlagValue::Bool(false)).into();
 
-    let iargs = args.args.as_ref();
+    let iargs = args.args;
     let mut lhs = CompareOperand::from(get_item_spec(&iargs[1]).unwrap());
     lhs.modifier = get_flag_value(&args, "lmod", FlagValue::Float(1.0)).into();
     lhs.mod_op = get_flag_value(&args, "lmodop", FlagValue::Op(Op::Mul)).into();
@@ -386,7 +386,7 @@ pub fn spawn_compare(
         ItemCompareTrigger {
             true_id: spawning_group, // spawn auxiliary group (spawn trigger)
             false_id: 0,
-            lhs: lhs.into(),
+            lhs,
             rhs,
             compare_op: op,
             tolerance: 0.0,
@@ -447,7 +447,7 @@ pub fn fork_compare(
     // lmode: roundsign
     // rmode: roundsign
 
-    let iargs = &args.args.as_ref();
+    let iargs = &args.args;
 
     let tdelay: f32 = get_flag_value(&args, "tdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
     let fdelay: f32 = get_flag_value(&args, "fdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
@@ -517,7 +517,7 @@ pub fn fork_compare(
         ItemCompareTrigger {
             true_id: spawning_true,
             false_id: spawning_false,
-            lhs: lhs.into(),
+            lhs,
             rhs,
             compare_op: op,
             tolerance: 0.0,
@@ -582,7 +582,7 @@ pub fn spawn_random(args: HandlerArgs) -> HandlerReturn {
     let ordered: bool = get_flag_value(&args, "ordered", FlagValue::Bool(true)).into();
     let noremap: bool = get_flag_value(&args, "noremap", FlagValue::Bool(false)).into();
 
-    let iargs = args.args.as_ref();
+    let iargs = args.args;
     let spawning_group = iargs[0].to_group_id().unwrap();
     let chance = iargs[1].to_float().unwrap();
 
@@ -633,7 +633,7 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
     let lnoremap: bool = get_flag_value(&args, "lnoremap", FlagValue::Bool(false)).into();
     let rnoremap: bool = get_flag_value(&args, "rnoremap", FlagValue::Bool(false)).into();
 
-    let iargs = args.args.as_ref();
+    let iargs = args.args;
     let spawning_group1 = iargs[0].to_group_id().unwrap();
     let spawning_group2 = iargs[1].to_group_id().unwrap();
     let chance = iargs[2].to_float().unwrap();
@@ -693,7 +693,7 @@ pub fn instant_spawn_random(args: HandlerArgs) -> HandlerReturn {
     let cfg = args.cfg;
     let random_cfg = cfg.clone().with_pos(cfg.pos.0, cfg.pos.1 - 7.5);
 
-    let iargs = args.args.as_ref();
+    let iargs = args.args;
     let spawning_group = iargs[0].to_group_id().unwrap();
     let chance = iargs[1].to_float().unwrap();
 
@@ -711,7 +711,7 @@ pub fn instant_fork_random(args: HandlerArgs) -> HandlerReturn {
     let cfg = args.cfg;
     let random_cfg = cfg.clone().with_pos(cfg.pos.0, cfg.pos.1 - 7.5);
 
-    let iargs = args.args.as_ref();
+    let iargs = args.args;
     let spawning_group1 = iargs[0].to_group_id().unwrap();
     let spawning_group2 = iargs[1].to_group_id().unwrap();
     let chance = iargs[2].to_float().unwrap();
@@ -966,7 +966,7 @@ pub fn raw_objs(args: HandlerArgs) -> HandlerReturn {
 
 pub fn raw_trigger(args: HandlerArgs) -> HandlerReturn {
     let (x, y) = args.cfg.pos;
-    let group = args.cfg.groups.get(0).unwrap_or(&0);
+    let group = args.cfg.groups.first().unwrap_or(&0);
     let objs = args.args[0]
         .to_string()
         .unwrap()
@@ -1030,9 +1030,9 @@ pub fn instcoll(args: HandlerArgs) -> HandlerReturn {
         }
     }
 
-    return Ok(HandlerData::from_objects(vec![GDObject::from_config(
+    Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &args.cfg, coll_cfg,
-    )]));
+    )]))
 }
 
 pub fn coll(args: HandlerArgs) -> HandlerReturn {
@@ -1078,9 +1078,9 @@ pub fn coll(args: HandlerArgs) -> HandlerReturn {
         }
     }
 
-    return Ok(HandlerData::from_objects(vec![GDObject::from_config(
+    Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &args.cfg, coll_cfg,
-    )]));
+    )]))
 }
 
 pub fn event(args: HandlerArgs) -> HandlerReturn {

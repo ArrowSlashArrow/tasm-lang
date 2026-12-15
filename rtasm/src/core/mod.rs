@@ -234,7 +234,7 @@ impl Tasm {
         let handler = instr.handler_fn;
         let args = HandlerArgs {
             args: &instr.args[..],
-            cfg: cfg,
+            cfg,
             curr_group: self.curr_group, // used as auxiliary group
             line: instr.line_number,
             displayed_items: self.displayed_items,

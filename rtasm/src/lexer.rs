@@ -13,7 +13,7 @@ use crate::{
 };
 use std::{
     collections::{HashMap, HashSet, hash_map},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 const INIT_PLACEHOLDER_GROUP: i16 = -1i16;
@@ -81,12 +81,11 @@ impl Tasm {
         let instrs = core::mem::take(init_instructions);
         for (line, raw_instr_with_comment) in instrs.iter() {
             let raw_instr = strip_comment(raw_instr_with_comment);
-            let is_std_import: bool;
-            match &raw_instr.to_uppercase() {
-                i if i.starts_with("IMPORT ") => is_std_import = false,
-                i if i.starts_with("IMPORTSTD ") => is_std_import = true,
+            let is_std_import = match &raw_instr.to_uppercase() {
+                i if i.starts_with("IMPORT ") => false,
+                i if i.starts_with("IMPORTSTD ") => true,
                 _ => continue, // not an inmport instruction
-            }
+            };
 
             if raw_instr.contains("|") {
                 self.push_error(
@@ -118,7 +117,7 @@ impl Tasm {
             if let Ok(mut v) = TasmValue::to_value(trimmed[0]) {
                 v.parse_to_pathbuf();
                 let maybe_path = v.to_module_path();
-                if let None = maybe_path {
+                if maybe_path.is_none() {
                     self.push_error(
                         TasmErrorType::InvalidInstruction,
                         *line,
@@ -187,7 +186,7 @@ impl Tasm {
                 continue;
             }
 
-            if let Some(_) = TasmValue::get_alias_value(trimmed[0]) {
+            if TasmValue::get_alias_value(trimmed[0]).is_some() {
                 self.push_error(
                     TasmErrorType::MultipleAliasDefinitions,
                     *line,
@@ -331,7 +330,7 @@ impl Tasm {
                     (left, vec![])
                 } else {
                     let flags_parsed =
-                        match FlagParser::init(right, &gm, &self.defined_aliases).parse_flags() {
+                        match FlagParser::init(right, gm, &self.defined_aliases).parse_flags() {
                             Ok(flags) => flags,
                             Err((err, code)) => {
                                 self.push_error(
@@ -449,7 +448,7 @@ impl Tasm {
                 }
 
                 for (idx, raw) in raw_args.iter().enumerate() {
-                    match self.parse_raw_value(&raw, curr_line, &curr_routine.ident) {
+                    match self.parse_raw_value(raw, curr_line, &curr_routine.ident) {
                         Some(v) => args.push(v),
                         None => erroneous_instr = Some(idx + 1),
                     }
@@ -464,7 +463,7 @@ impl Tasm {
                         format!(
                             "Failed to parse instruction: {n}{} argument is invalid",
                             match n % 10 {
-                                1 if true || n == 11 => "st",
+                                1 if n == 11 => "st",
                                 _ if n == 12 || n == 13 => "th",
                                 2 => "nd",
                                 3 => "rd",
@@ -704,7 +703,7 @@ impl Tasm {
                     TasmErrorType::BadToken,
                     line_idx,
                     "<No routine>".into(),
-                    format!("Token not in routine."),
+                    "Token not in routine.".to_string(),
                     7,
                 );
             }
@@ -831,7 +830,7 @@ pub fn parse_file<T: AsRef<str>>(
     verbose_logs: bool,
     log_errs: bool,
     disable_entry_point_check: bool,
-    stdlib_path: &PathBuf,
+    stdlib_path: &Path,
 ) -> Result<Tasm, Vec<TasmError>> {
     let mut tasm = Tasm::default();
     let lines = in_str
@@ -847,7 +846,7 @@ pub fn parse_file<T: AsRef<str>>(
     tasm.logs_enabled = verbose_logs;
     tasm.group_offset = group_offset;
     tasm.fname = fname;
-    tasm.stdlib_dir = stdlib_path.clone();
+    tasm.stdlib_dir = stdlib_path.to_path_buf();
     tasm.parse(group_offset + 1, disable_entry_point_check);
 
     if tasm.errors.iter().all(|e| e.is_warn) {
@@ -908,6 +907,6 @@ pub fn default_install_dir() -> Option<PathBuf> {
     Some(data_home.join("tasm"))
 }
 
-fn strip_comment<'a, S: AsRef<str>>(s: &'a S) -> &'a str {
+fn strip_comment<S: AsRef<str>>(s: &S) -> &str {
     s.as_ref().split(";").next().unwrap()
 }
