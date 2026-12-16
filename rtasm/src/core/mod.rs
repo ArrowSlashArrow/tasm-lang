@@ -1,6 +1,10 @@
 use gdlib::cclocallevels::{
     gdlevel::GDLevel,
-    gdobj::{GDObject, TextObject, meta::GDObjConfig, structs::ItemType},
+    gdobj::{
+        GDObject, TextObject,
+        meta::GDObjConfig,
+        structs::{GDValue, ItemType},
+    },
 };
 
 use crate::{
@@ -270,7 +274,27 @@ impl Tasm {
                 is_warn: true,
             });
         }
+
+        let check_float_precision =
+            |f: f32| -> bool { format!("{f:.6}").parse::<f32>().unwrap() == f };
+
         for obj in data.objects.into_iter() {
+            for (_pid, prop) in obj.get_properties() {
+                if let GDValue::Float(f) = prop
+                    && !check_float_precision(*f)
+                    && self.logs_enabled
+                {
+                    self.errors.push(TasmError {
+                        is_warn: true,
+                        etype: TasmErrorType::TooMuchPrecision,
+                        errcode: 10,
+                        file: self.fname.clone(),
+                        routine: routine.ident.clone(),
+                        line: Some(instr.line_number),
+                        details: format!("Cannot encode {f} at full precision. See tasmc -e 10."),
+                    });
+                }
+            }
             level.add_object(obj);
         }
 

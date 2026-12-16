@@ -90,7 +90,25 @@ be parsed as a string, which means it does not get parsed to any other type.",
 Instructions cannot declare a flag twice:
 
     mov c1, 2   | itemmod:2 itemmod:3       ; which one does the user want?",
-    "E0010: ---",
+    "E0010: Cannot encode float at full precision
+    
+A float was used in an instruction that is too precise for GD to parse properly.
+This is acceptable if the level is not touched in the editor even once after
+the level is imported into GD, but is a problem as these floats will be corrupted
+when GD saves the level.
+
+This happens because GD saves floats at a maximum of 6 sigfigs of precision:
+* 123456 is saved as 123456
+* 1234567 is saved as 1.23457e6 (last digit is lost!)
+
+This is a problem that affects items:
+
+    mov c1, 123456789
+
+Here, the second argument would not be saved at full precision which causes an
+inaccurate value to be loaded to c1. Depending on the program, this could be a 
+serious problem.
+",
     "E0011: No entry point found in file.
 
 This error is emitted when the compiler can't find the _start routine. If this routine 
@@ -317,6 +335,7 @@ pub enum TasmErrorType {
     NonInitAliasDefinition,
     NonInitImport,
     TrailingComma,
+    TooMuchPrecision,
 }
 
 impl Error for TasmError {
