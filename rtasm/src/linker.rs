@@ -69,7 +69,6 @@ impl<'a> Linker<'a> {
             .iter()
             .flat_map(|routine| scan_referenced_symbols(routine, true))
             .collect::<Vec<_>>(); // any symbols whose index >= this do not get replaced
-        // all_ext_symbols.retain(|s| s.is_external());
 
         if all_ext_symbols.is_empty() {
             // this would return here either if:
@@ -87,7 +86,6 @@ impl<'a> Linker<'a> {
             .flat_map(|routine| scan_referenced_symbols_mut(routine))
             .collect::<Vec<_>>();
 
-        // ext_symbols.retain(|s| s.is_external_symbol());
         let mut added_routines = vec![];
 
         let mut mut_symbols_array_idx = 0;
