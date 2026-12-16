@@ -178,13 +178,12 @@ wontfix -->
 **Potential fixes:** Strip comments only outside raw arguments (e.g. `RAW` takes the rest of the raw line), or support a quoted or block form. Validate the object strings. -->
 
 ### 4.8 🟡 `EVENT` silently truncates and defaults its flags
-**File:** `rtasm/src/instr/fns.rs:993-1024`
+**File:** `rtasm/src/instr/fns.rs:1086-1118`
 
 **Problem:**
 - `extra1` is cast with `as i16` (no range check).
 - An invalid `extra2` becomes the default via `unwrap_or_default()` with no error.
 - Only one event per trigger is supported, although GD event triggers accept several.
-- E0019 is reused here while `structs.rs:241` says "errcode 18 and 19 are defunct".
 
 <!-- ### 4.9 ⚪ Misleading internal names
 **File:** `rtasm/src/instr/mod.rs:477-497`, `rtasm/src/instr/fns.rs`
@@ -202,7 +201,7 @@ wontfix -->
 ## 5. Compiler: linker and modules
 
 ### 5.3 🟠 Module identity is the file stem, and it is global
-**Files:** `rtasm/src/linker.rs:251, 398-434`
+**Files:** `rtasm/src/linker.rs:136-137, 688-724`
 
 **Problem:**
 - `import a/utils` and `import b/utils` can't both be used: `resolve_dependency_path` picks the first stem match.
@@ -212,7 +211,7 @@ wontfix -->
 **Potential fixes:** Key dependencies by `(importing module, stem)` or by canonical path, add `IMPORT path AS name`, and error on ambiguous stems.
 
 ### 5.4 🟠 Linker errors stop at the first error and use ad-hoc formats
-**Files:** `rtasm/src/linker.rs` (many `anyhow!` returns), `rtasm/src/main.rs:161-186`
+**Files:** `rtasm/src/linker.rs` (many `anyhow!` returns), `rtasm/src/main.rs:197-229`
 
 **Problem:**
 - Linking stops at the first error (`?`).
@@ -222,35 +221,35 @@ wontfix -->
 **Potential fixes:** Return `Vec<TasmError>` from the linker, and include the file, line and routine of the referencing instruction.
 
 ### 5.5 🟠 Errors in imported modules can be reported against the wrong file
-**File:** `rtasm/src/linker.rs:718`
+**File:** `rtasm/src/linker.rs:579`
 
 **Problem:** `find_handler_for_instr(&instr, &module.fname, ...)` uses the *main* module's file name for instructions that came from a library, together with the library's line number.
 
 **Potential fixes:** Store the source file on each `Routine` (or `Instruction`).
 
 ### 5.6 🟠 Duplicate removal relies on unique group numbers
-**File:** `rtasm/src/linker.rs:660-662`
+**File:** `rtasm/src/linker.rs:414-416`
 
 **Problem:** Routines are deduplicated with `dedup_by(|a, b| a.group == b.group)`. This silently drops a routine if two distinct routines ever share a group (see 1.2).
 
 **Potential fixes:** Deduplicate by mangled identity, and assert that groups are unique.
 
 ### 5.7 🟡 Imported aliases aren't resolved like local ones
-**Files:** `rtasm/src/linker.rs:295-316, 686-707`
+**Files:** `rtasm/src/linker.rs:170-193, 545-556`
 
 **Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines.
 
 ### 5.9 ⚪ Windows verbatim paths in output
-**Files:** `rtasm/src/main.rs:145`, `rtasm/src/linker.rs:414`
+**Files:** `rtasm/src/main.rs:174`, `rtasm/src/linker.rs:704`
 
 **Problem:** `canonicalize()` produces `\\?\C:\...` paths, which appear in every error message. Error headers also print them Debug-escaped (`"\\\\?\\C:\\..."`).
 
 **Potential fixes:** Use the `dunce` crate, or strip the prefix for display. Print paths with `Display`.
 
 ### 5.10 🔴 Local routines with the same name in different modules collide during linking (verified)
-**File:** `rtasm/src/linker.rs:150, 296, 312, 316-319, 329-331, 398-401` (`routine_cache` in `parse_module` and `index_routine_deps`)
+**File:** `rtasm/src/linker.rs:148, 292, 308, 312-315, 325-327, 394-397` (`routine_cache` in `parse_module` and `index_routine_deps`)
 
-**Problem:** `index_routine_deps` records the routines it has visited in `routine_cache`, keyed by `symbol.hashable()`, which is only `(root, ident)`. A local reference has `root = None`, so a local `helper` in module `a` and a local `helper` in module `b` both get the key `(None, "helper")`. The check at line 329 then skips whichever is reached second, and it never gets linked:
+**Problem:** `index_routine_deps` records the routines it has visited in `routine_cache`, keyed by `symbol.hashable()`, which is only `(root, ident)`. A local reference has `root = None`, so a local `helper` in module `a` and a local `helper` in module `b` both get the key `(None, "helper")`. The check at line 325 then skips whichever is reached second, and it never gets linked:
 
 ```
 ; main.tasm: _init: import a       _start: spawn a::used
@@ -260,23 +259,23 @@ wontfix -->
 
 This fails with `[E0040] Routine helper is referenced but was not linked into the program`, because `b::helper` was skipped. If the two spawns in `used` are swapped, `a::helper` is the one left out.
 
-The same key problem also works the other way. `b::x` reached from another module has the key `(Some("b"), "x")`, but reached from inside `b` it has the key `(None, "x")`, so the same routine is walked and copied twice. Only the sort-and-dedup by group at line 420 hides this (see 5.6).
+The same key problem also works the other way. `b::x` reached from another module has the key `(Some("b"), "x")`, but reached from inside `b` it has the key `(None, "x")`, so the same routine is walked and copied twice. Only the sort-and-dedup by group at lines 415-416 hides this (see 5.6).
 
 Two smaller problems with `routine_cache`:
-- The `bool` in `(Routine, bool)` is never read. Lines 329 and 170 only check whether the key is there, or read the routine.
-- `Routine::default()` at line 312 is a placeholder that only marks a routine as in progress.
+- The `bool` in `(Routine, bool)` is never read. Lines 325 and 168 only check whether the key is there, or read the routine.
+- `Routine::default()` at line 308 is a placeholder that only marks a routine as in progress.
 
 **Potential fixes:**
-- Key visited routines by the module that defines them: `HashSet<(PathBuf, String)>`, from `(dependency_path.clone(), routine.ident.clone())`. Insert the key before recursing, as line 312 does now, so cycles between routines still terminate. Collect the output in a separate `Vec<Routine>`, pushing `mangled(routine, dependency_path)` once a routine is done (lines 316-319 and 398-401). The type at lines 150 and 296 becomes `(&mut HashSet<(PathBuf, String)>, &mut Vec<Routine>)`, or a small struct holding both.
-- At line 329, build the key from the symbol's resolved module: `dependency_path` for a local symbol, or `routine_dependency_path` from line 336 for an external one. That means the check moves after line 336 in the external branch.
-- Line 170 (`routine_cache.get(&symbol.hashable()).unwrap().0.group`) can become `r.group` (line 156): mangling doesn't change the group.
-- Line 210 becomes `added_routines.extend(linked)`.
-- Add the three files above as a `tests/` regression test that must compile, alongside `only_reachable_routines_are_linked`.
+- Key visited routines by the module that defines them: `HashSet<(PathBuf, String)>`, from `(dependency_path.clone(), routine.ident.clone())`. Insert the key before recursing, as line 308 does now, so cycles between routines still terminate. Collect the output in a separate `Vec<Routine>`, pushing `mangled(routine, dependency_path)` once a routine is done (lines 312-315 and 394-397). The type at lines 148 and 292 becomes `(&mut HashSet<(PathBuf, String)>, &mut Vec<Routine>)`, or a small struct holding both.
+- At line 325, build the key from the symbol's resolved module: `dependency_path` for a local symbol, or `routine_dependency_path` from lines 331-332 for an external one. That means the check moves after line 332 in the external branch.
+- Line 168 (`routine_cache.get(&symbol.hashable()).unwrap().0.group`) can become `r.group` (line 154): mangling doesn't change the group.
+- Lines 208-210 become `added_routines.extend(linked)`.
+- The regression test exists: `tests/link_local_collision.tasm` and the test `local_routines_of_different_libraries_dont_collide`, which is `#[ignore]`d until this is fixed. Remove the `#[ignore]`.
 
-### 5.11 ⚪ Symbol lookup is written four times
-**File:** `rtasm/src/linker.rs:151-196` (`parse_module`), `343-394` (`index_routine_deps`), `486-512` (`resolve_unparsed_entry` in `post_link_processing`), `540-569` (routine arguments in `post_link_processing`)
+<!-- ### 5.11 ⚪ Symbol lookup is written four times
+**File:** `rtasm/src/linker.rs:149-194` (`parse_module`), `338-390` (`index_routine_deps`), `482-508` (`resolve_unparsed_entry` in `post_link_processing`), `532-565` (routine arguments in `post_link_processing`)
 
-**Problem:** "Find the routine with this name in module X, otherwise the alias, otherwise an error" is implemented separately in each place, with different error codes (E0035, E0036, E0037, E0040, E0043) and slightly different alias handling. Two of the four copy whole lists just to search them: lines 343-344 and 540-541 clone `routines` and `defined_aliases`. Line 160 clones the dependency's routines to satisfy the borrow checker.
+**Problem:** "Find the routine with this name in module X, otherwise the alias, otherwise an error" is implemented separately in each place, with different error codes (E0035, E0036, E0037, E0040, E0043) and slightly different alias handling. One of the four copies whole lists just to search them: lines 339-340 clone `routines` and `defined_aliases`. Line 158 clones the dependency's routines to satisfy the borrow checker.
 
 **Potential fixes:** Add one lookup, for example on `Tasm`:
 
@@ -291,26 +290,26 @@ impl Tasm {
 }
 ```
 
-Each call site then matches on `Symbol`. Where the result is passed to a `&mut self` method (`index_routine_deps`), clone only the one routine that was found, not the whole list. This makes 5.7 (imported aliases) a fix in one place.
+Each call site then matches on `Symbol`. Where the result is passed to a `&mut self` method (`index_routine_deps`), clone only the one routine that was found, not the whole list. This makes 5.7 (imported aliases) a fix in one place. -->
 
 ### 5.12 ⚪ `parse_module` scans the references twice and keeps the scans in step with an index
-**File:** `rtasm/src/linker.rs:66-90, 94, 198-207, 631-649` (`scan_referenced_symbols_mut`)
+**File:** `rtasm/src/linker.rs:66-89, 92, 199-205, 627-645` (`scan_referenced_symbols_mut`)
 
 **Problem:**
-- `parse_module` first collects every referenced symbol immutably (`all_ext_symbols`, line 66). It then collects mutable references to the external argument symbols (`ext_symbols`, line 84), and copies the routines (`module_routines_clone`, line 81) so it can search them while `ext_symbols` borrows the module.
-- `mut_symbols_array_idx` (lines 94, 203-206) assumes that the non-flag entries of the first list line up one-to-one with the second. That only holds because both scans happen to skip local arguments in the same order. A change to either scan breaks the pairing silently.
+- `parse_module` first collects every referenced symbol immutably (`all_ext_symbols`, line 66). It then collects mutable references to the external argument symbols (`ext_symbols`, line 83), and copies the routines (`module_routines_clone`, line 80) so it can search them while `ext_symbols` borrows the module.
+- `mut_symbols_array_idx` (lines 92, 201-204) assumes that the non-flag entries of the first list line up one-to-one with the second. That only holds because both scans happen to skip local arguments in the same order. A change to either scan breaks the pairing silently.
 
 **Potential fixes:**
 - Resolve first, then assign. Walk `all_ext_symbols` and store each result in a `HashMap<SymbolPathIdentifier, SymbolValue>` (or the `(PathBuf, String)` key from 5.10).
 - Then do one `iter_mut` pass over `module.routines`, setting `assigned_value` on every external `RoutineRef` from the map.
-- This removes `scan_referenced_symbols_mut`, `mut_symbols_array_idx` and `module_routines_clone`, since the local-flag branch at line 102 can search `module.routines` directly once nothing borrows it mutably.
+- This removes `scan_referenced_symbols_mut`, `mut_symbols_array_idx` and `module_routines_clone`, since the local-flag branch at line 100 can search `module.routines` directly once nothing borrows it mutably.
 
-### 5.13 ⚪ `scan_referenced_symbols` duplicates its branch, and dead lines remain
+<!-- ### 5.13 ⚪ `scan_referenced_symbols` duplicates its branch, and dead lines remain
 **File:** `rtasm/src/linker.rs:72, 91, 652-701`
 
 **Problem:** The two branches of `if ignore_local_symbols_in_args` (lines 660-678) differ only in the match guard. The flag scan (lines 681-697) builds a `Vec` per instruction and then flattens it. Lines 72 and 91 are commented-out `retain` calls.
 
-**Potential fixes:** Use one filter, `TasmValue::RoutineRef(r) if r.is_external() || !ignore_local_symbols_in_args`, and push directly into `symbols` with `extend` over iterators. Delete lines 72 and 91.
+**Potential fixes:** Use one filter, `TasmValue::RoutineRef(r) if r.is_external() || !ignore_local_symbols_in_args`, and push directly into `symbols` with `extend` over iterators. Delete lines 72 and 91. -->
 
 <!-- ### 5.14 ⚪ `post_link_processing` takes `&mut self` but never changes the linker
 **File:** `rtasm/src/linker.rs:406-410, 537-541`
@@ -320,23 +319,23 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 **Potential fixes:** Take `&self` and `module_path: &Path`, and drop the clones at lines 540-541, borrowing `dep_module` directly. If nothing is needed from the linker after linking, `fn finish(self, module: &mut Tasm)` would also say that linking is over. -->
 
 ### 5.16 🟠 `index_routine_deps` skips the circular-import check
-**File:** `rtasm/src/linker.rs:338-342, 264-286`
+**File:** `rtasm/src/linker.rs:334-338, 255-285`
 
-**Problem:** `cache_module` reports E0045 when the module it is asked for is still being parsed (`is_done == false`). `index_routine_deps` only calls `cache_module` when the module isn't in the cache at all (line 338). So when a routine reaches a module that is still being parsed, there's no error. Line 342 then reads the half-finished entry inserted at line 61, whose external references aren't resolved yet. Not verified with a program. It may be relied on for modules that reference each other's routines, in which case it needs a comment instead.
+**Problem:** `cache_module` reports E0045 when the module it is asked for is still being parsed (`is_done == false`). `index_routine_deps` only calls `cache_module` when the module isn't in the cache at all (line 334). So when a routine reaches a module that is still being parsed, there's no error. Line 338 then reads the half-finished entry inserted at lines 61-62, whose external references aren't resolved yet. Not verified with a program. It may be relied on for modules that reference each other's routines, in which case it needs a comment instead.
 
 **Potential fixes:** Decide whether mutual references between modules are allowed.
-- If not, call `cache_module` unconditionally at line 338, since it already returns early for finished modules.
+- If not, call `cache_module` unconditionally at line 334, since it already returns early for finished modules.
 - If they are, document it here, and make sure routines read from an in-progress module are resolved later (see 5.17).
 
 ### 5.17 🟡 Arguments of linked routines are resolved in two places
-**File:** `rtasm/src/linker.rs:138-139, 198-207, 529-570`
+**File:** `rtasm/src/linker.rs:136-137, 199-205, 521-572`
 
 **Problem:**
-- External arguments of the module being parsed are resolved in `parse_module` (lines 198-207), using that module's own imports.
-- Routines copied in from dependencies keep their unresolved references. These are resolved later, in `post_link_processing` (lines 529-570), through `dependency_map`. That map is a single map from module name to path for the whole program (filled at line 138), so it has the 5.3 problem: two modules that import different files with the same stem resolve to whichever was inserted last.
-- The comment at line 530 ("this only happens for **ONLY** external symbols in specific routines") describes this second path, but it is the normal path for every library routine with an external reference.
+- External arguments of the module being parsed are resolved in `parse_module` (lines 199-205), using that module's own imports.
+- Routines copied in from dependencies keep their unresolved references. These are resolved later, in `post_link_processing` (lines 521-572), through `dependency_map`. That map is a single map from module name to path for the whole program (filled at line 136), so it has the 5.3 problem: two modules that import different files with the same stem resolve to whichever was inserted last.
+- The comment at line 526 ("this only happens for **ONLY** external symbols in specific routines") describes this second path, but it is the normal path for every library routine with an external reference.
 
-**Potential fixes:** Resolve the module of every external symbol once, while linking, when the importing module's `imports` are known: in `index_routine_deps`, `routine_dependency_path` at line 336 is exactly this. Store it on the symbol (for example a `module_path: Option<PathBuf>` on `SymbolPath`, or by setting `assigned_value` in the mangled copy). `post_link_processing` then looks modules up by path in `module_cache`, and `dependency_map` can be removed. This fixes the linker half of 5.3.
+**Potential fixes:** Resolve the module of every external symbol once, while linking, when the importing module's `imports` are known: in `index_routine_deps`, `routine_dependency_path` at lines 331-332 is exactly this. Store it on the symbol (for example a `module_path: Option<PathBuf>` on `SymbolPath`, or by setting `assigned_value` in the mangled copy). `post_link_processing` then looks modules up by path in `module_cache`, and `dependency_map` can be removed. This fixes the linker half of 5.3.
 
 ---
 
@@ -345,7 +344,7 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 <!-- All issues in this section are fixed. -->
 
 ### 6.4 🟡 Error codes reused for different situations, or missing docs
-**Files:** `rtasm/src/lexer.rs:144, 159, 210`, `rtasm/src/linker.rs:211, 418, 701`, `rtasm/src/instr/fns.rs:916, 958`, `rtasm/src/core/error.rs`
+**Files:** `rtasm/src/lexer.rs:112, 372, 408, 568`, `rtasm/src/linker.rs:107, 559, 708, 894`, `rtasm/src/instr/fns.rs:1007, 1050`, `rtasm/src/core/structs.rs:161`, `rtasm/src/core/mod.rs:269`, `rtasm/src/core/error.rs`
 
 **Problem:**
 - E0043 is used for "flag references a missing routine", "unable to resolve module path" and "unable to find routine".

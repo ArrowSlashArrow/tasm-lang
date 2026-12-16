@@ -210,7 +210,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         println!("Using dependencies:");
         for k in linker.module_cache.keys() {
             if k != &main_path {
-                println!("* {}", k.to_string_lossy());
+                println!("* {}", k.to_string_lossy().trim_start_matches(r"\\?\"));
             }
         }
     }

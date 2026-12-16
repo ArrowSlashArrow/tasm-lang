@@ -415,7 +415,7 @@ fn item_remaps_of_groups_warn() {
 #[test]
 fn waits_uses_spawn_order_speed() {
     use crate::core::structs::{HandlerArgs, TasmValue};
-    let spaces = |seconds: f32, is_release: bool| {
+    let spaces = |seconds: f64, is_release: bool| {
         crate::instr::fns::waits(HandlerArgs {
             args: &[TasmValue::Number(seconds)],
             is_release,
@@ -462,4 +462,93 @@ fn only_reachable_routines_are_linked() {
         linked,
         ["_start", "lazy_link_dep::needed", "lazy_link_lib::used"]
     );
+}
+
+// ---- linker: references between modules link to the right routine ----
+
+/// Links `tests/{file}.tasm` (without placing any objects) and returns the linked program.
+fn link(file: &str) -> crate::core::structs::Tasm {
+    match crate::parse_main(&crate::Args::test_args(
+        format!("../tests/{file}.tasm"),
+        true,
+    )) {
+        Ok((tasm, _)) => tasm,
+        Err(e) => panic!("linking {file}.tasm failed: {e}"),
+    }
+}
+
+/// The linked routine called `name`: `module::routine` for a library routine, or just `routine`
+/// for one in the main module.
+fn routine<'a>(
+    program: &'a crate::core::structs::Tasm,
+    name: &str,
+) -> &'a crate::core::structs::Routine {
+    use crate::core::display_name;
+    let mut found = program
+        .routines
+        .iter()
+        .filter(|r| display_name(&r.ident) == name);
+    let r = found
+        .next()
+        .unwrap_or_else(|| panic!("routine {name} was not linked"));
+    assert!(found.next().is_none(), "routine {name} was linked twice");
+    r
+}
+
+/// The group spawned by instruction `idx` of `r`, which must be a `SPAWN <routine>`.
+fn spawned_group(r: &crate::core::structs::Routine, idx: usize) -> i16 {
+    match r.instructions[idx].args[0] {
+        TasmValue::Group(g) => g,
+        ref other => panic!(
+            "{} instruction {idx} spawns {other:?}, not a group",
+            r.ident
+        ),
+    }
+}
+
+/// main -> lib1, lib2 -> lib3: `lib3::routine3` is linked once, and both libraries spawn it.
+#[test]
+fn diamond_dependency_links_shared_routine_once() {
+    let program = link("diamond_dependency");
+    let start = routine(&program, "_start");
+    let routine1 = routine(&program, "lib1::routine1");
+    let routine2 = routine(&program, "lib2::routine2");
+    // `routine` also checks that lib3::routine3 is linked only once
+    let routine3 = routine(&program, "lib3::routine3");
+
+    assert_eq!(spawned_group(start, 0), routine1.group);
+    assert_eq!(spawned_group(start, 1), routine2.group);
+    assert_eq!(spawned_group(routine1, 0), routine3.group);
+    assert_eq!(spawned_group(routine2, 0), routine3.group);
+}
+
+/// The main module and a library both have a routine called `helper`. A local `spawn helper`
+/// links to the `helper` of the module it is written in.
+#[test]
+fn same_named_routines_link_to_their_own_module() {
+    let program = link("link_same_name");
+    let start = routine(&program, "_start");
+    let main_helper = routine(&program, "helper");
+    let run = routine(&program, "link_same_name_lib::run");
+    let lib_helper = routine(&program, "link_same_name_lib::helper");
+
+    assert_ne!(main_helper.group, lib_helper.group);
+    assert_eq!(spawned_group(start, 0), main_helper.group);
+    assert_eq!(spawned_group(start, 1), run.group);
+    assert_eq!(spawned_group(run, 0), lib_helper.group);
+}
+
+/// Two libraries both have a local routine called `helper`, and both are used.
+#[test]
+#[ignore = "known bug, unresolved_issues.md issue 5.10"]
+fn local_routines_of_different_libraries_dont_collide() {
+    let program = link("link_local_collision");
+    let used = routine(&program, "link_local_a::used");
+    let a_helper = routine(&program, "link_local_a::helper");
+    let x = routine(&program, "link_local_b::x");
+    let b_helper = routine(&program, "link_local_b::helper");
+
+    assert_eq!(spawned_group(used, 0), a_helper.group);
+    assert_eq!(spawned_group(used, 1), x.group);
+    assert_eq!(spawned_group(x, 0), b_helper.group);
 }

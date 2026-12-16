@@ -117,7 +117,7 @@ impl Flag {
 #[derive(Debug, Clone)]
 pub enum FlagValue {
     RoundSign((RoundMode, SignMode)),
-    Float(f32),
+    Float(f64),
     Op(Op),
     Dict(Vec<(i32, i32)>),
     Bool(bool),
@@ -178,9 +178,15 @@ fn string_to_roundsign(s: &str) -> Option<FlagValue> {
 
 impl From<FlagValue> for f32 {
     fn from(val: FlagValue) -> Self {
+        val.to_float().unwrap() as f32
+    }
+}
+impl From<FlagValue> for f64 {
+    fn from(val: FlagValue) -> Self {
         val.to_float().unwrap()
     }
 }
+
 impl From<FlagValue> for bool {
     fn from(val: FlagValue) -> Self {
         val.to_bool().unwrap()
@@ -238,7 +244,7 @@ impl FlagValue {
                 Some(x) => x,
                 None => value,
             }
-            .parse::<f32>()
+            .parse::<f64>()
             .map(Self::Float)
             .map_err(|e| e.to_string()),
             FlagValueType::Op => match value {
@@ -339,7 +345,7 @@ impl FlagValue {
         }
     }
 
-    pub fn to_float(&self) -> Option<f32> {
+    pub fn to_float(&self) -> Option<f64> {
         match self {
             Self::Float(f) => Some(*f),
             _ => None,

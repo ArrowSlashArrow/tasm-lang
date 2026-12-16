@@ -112,7 +112,7 @@ pub fn waits(args: HandlerArgs) -> HandlerReturn {
     } else {
         DEBUG_SPACING
     };
-    let seconds = args.args[0].to_float().unwrap();
+    let seconds = args.args[0].to_float().unwrap() as f32;
     wait_internal((seconds * SPAWN_ORDER / spacing).round() as i32, args.line)
 }
 
@@ -197,7 +197,7 @@ pub fn arithmetic_3items(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDOb
 pub fn arithmetic_item_num(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDObject> {
     let res = get_item_spec(&args.args[0]).unwrap();
     // second arg should always be a number
-    let mut modifier = args.args[1].to_float().unwrap();
+    let mut modifier = args.args[1].to_float().unwrap() as f32;
     flag_override(&mut modifier, "itemmod", &args);
     let mut resmode = (RoundMode::None, SignMode::None);
     flag_override(&mut resmode, "resmode", &args);
@@ -237,7 +237,7 @@ pub fn arithmetic_item_num(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GD
 pub fn arithmetic_2items_num(args: HandlerArgs, op: Op, round_res: bool) -> Vec<GDObject> {
     let res = get_item_spec(&args.args[0]).unwrap();
     let op1 = get_item_spec(&args.args[1]).unwrap();
-    let mut modifier = args.args[2].to_float().unwrap();
+    let mut modifier = args.args[2].to_float().unwrap() as f32;
     flag_override(&mut modifier, "itemmod", &args);
     let mut resmode = (
         if round_res {
@@ -353,7 +353,7 @@ pub fn spawn_compare(
 
     let existing_rhs_mod = iargs[2].to_float().unwrap_or(1.0);
     let mut rhs = if num_2nd_arg {
-        CompareOperand::number_literal(iargs[2].to_float().unwrap())
+        CompareOperand::number_literal(iargs[2].to_float().unwrap() as f32)
     } else {
         get_item_spec(&iargs[2]).unwrap().into()
     };
@@ -403,8 +403,12 @@ pub fn spawn_compare(
                 &spawn_cfg,
                 SpawnTrigger {
                     spawn_id: target_group,
-                    delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY))
-                        .into(),
+                    delay: get_flag_value(
+                        &args,
+                        "delay",
+                        FlagValue::Float(GROUP_SPAWN_DELAY as f64),
+                    )
+                    .into(),
                     delay_variation: 0.0,
                     reset_remap: noremap,
                     spawn_ordered: ordered,
@@ -449,8 +453,10 @@ pub fn fork_compare(
 
     let iargs = &args.args;
 
-    let tdelay: f32 = get_flag_value(&args, "tdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
-    let fdelay: f32 = get_flag_value(&args, "fdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let tdelay: f32 =
+        get_flag_value(&args, "tdelay", FlagValue::Float(GROUP_SPAWN_DELAY as f64)).into();
+    let fdelay: f32 =
+        get_flag_value(&args, "fdelay", FlagValue::Float(GROUP_SPAWN_DELAY as f64)).into();
     let tordered: bool = get_flag_value(&args, "tordered", FlagValue::Bool(true)).into();
     let fordered: bool = get_flag_value(&args, "fordered", FlagValue::Bool(true)).into();
     let tnoremap: bool = get_flag_value(&args, "tnoremap", FlagValue::Bool(false)).into();
@@ -469,7 +475,7 @@ pub fn fork_compare(
 
     let existing_rhs_mod = iargs[3].to_float().unwrap_or(1.0);
     let mut rhs = if num_2nd_arg {
-        CompareOperand::number_literal(iargs[3].to_float().unwrap())
+        CompareOperand::number_literal(iargs[3].to_float().unwrap() as f32)
     } else {
         get_item_spec(&iargs[3]).unwrap().into()
     };
@@ -584,7 +590,7 @@ pub fn spawn_random(args: HandlerArgs) -> HandlerReturn {
 
     let iargs = args.args;
     let spawning_group = iargs[0].to_group_id().unwrap();
-    let chance = iargs[1].to_float().unwrap();
+    let chance = iargs[1].to_float().unwrap() as f32;
 
     let aux_group = args.curr_group;
     let spawn_cfg = cfg
@@ -607,7 +613,8 @@ pub fn spawn_random(args: HandlerArgs) -> HandlerReturn {
             &spawn_cfg,
             SpawnTrigger {
                 spawn_id: spawning_group,
-                delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY)).into(),
+                delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY as f64))
+                    .into(),
                 delay_variation: 0.0,
                 reset_remap: noremap,
                 spawn_ordered: ordered,
@@ -626,8 +633,10 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
         .with_pos(cfg.pos.0, cfg.pos.1 - 7.5)
         .with_scale(0.5, 0.5);
 
-    let ldelay: f32 = get_flag_value(&args, "ldelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
-    let rdelay: f32 = get_flag_value(&args, "rdelay", FlagValue::Float(GROUP_SPAWN_DELAY)).into();
+    let ldelay: f32 =
+        get_flag_value(&args, "ldelay", FlagValue::Float(GROUP_SPAWN_DELAY as f64)).into();
+    let rdelay: f32 =
+        get_flag_value(&args, "rdelay", FlagValue::Float(GROUP_SPAWN_DELAY as f64)).into();
     let lordered: bool = get_flag_value(&args, "lordered", FlagValue::Bool(true)).into();
     let rordered: bool = get_flag_value(&args, "rordered", FlagValue::Bool(true)).into();
     let lnoremap: bool = get_flag_value(&args, "lnoremap", FlagValue::Bool(false)).into();
@@ -636,7 +645,7 @@ pub fn fork_random(args: HandlerArgs) -> HandlerReturn {
     let iargs = args.args;
     let spawning_group1 = iargs[0].to_group_id().unwrap();
     let spawning_group2 = iargs[1].to_group_id().unwrap();
-    let chance = iargs[2].to_float().unwrap();
+    let chance = iargs[2].to_float().unwrap() as f32;
 
     let aux_group1 = args.curr_group;
     let aux_group2 = args.curr_group + 1;
@@ -695,7 +704,7 @@ pub fn instant_spawn_random(args: HandlerArgs) -> HandlerReturn {
 
     let iargs = args.args;
     let spawning_group = iargs[0].to_group_id().unwrap();
-    let chance = iargs[1].to_float().unwrap();
+    let chance = iargs[1].to_float().unwrap() as f32;
 
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &random_cfg,
@@ -714,7 +723,7 @@ pub fn instant_fork_random(args: HandlerArgs) -> HandlerReturn {
     let iargs = args.args;
     let spawning_group1 = iargs[0].to_group_id().unwrap();
     let spawning_group2 = iargs[1].to_group_id().unwrap();
-    let chance = iargs[2].to_float().unwrap();
+    let chance = iargs[2].to_float().unwrap() as f32;
 
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &random_cfg,
@@ -736,7 +745,8 @@ pub fn spawn(args: HandlerArgs) -> HandlerReturn {
         &cfg,
         SpawnTrigger {
             spawn_id: spawning_group,
-            delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY)).into(),
+            delay: get_flag_value(&args, "delay", FlagValue::Float(GROUP_SPAWN_DELAY as f64))
+                .into(),
             delay_variation: 0.0,
             reset_remap: get_flag_value(&args, "noremap", FlagValue::Bool(false)).into(),
             spawn_ordered: get_flag_value(&args, "ordered", FlagValue::Bool(true)).into(),
@@ -803,8 +813,8 @@ pub fn tstop(args: HandlerArgs) -> HandlerReturn {
 
 pub fn tspawn(args: HandlerArgs) -> HandlerReturn {
     let timer = args.args[1].to_timer_id().unwrap();
-    let start_time = args.args[2].to_float().unwrap();
-    let stop_time = args.args[3].to_float().unwrap();
+    let start_time = args.args[2].to_float().unwrap() as f32;
+    let stop_time = args.args[3].to_float().unwrap() as f32;
     Ok(HandlerData::from_objects(vec![GDObject::from_config(
         &args.cfg,
         TimeTrigger {

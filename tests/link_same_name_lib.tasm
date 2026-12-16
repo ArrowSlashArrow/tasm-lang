@@ -1,0 +1,7 @@
+; Library for link_same_name.tasm.
+
+run:
+    spawn helper
+
+helper:
+    add c2, 1

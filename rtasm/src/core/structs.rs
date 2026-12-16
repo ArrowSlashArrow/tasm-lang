@@ -35,7 +35,7 @@ pub enum TasmValue {
     /// Used for MainTime, Attempts and Points counters
     GDItem(Item),
     CollBlock(Hitbox),
-    Number(f32),
+    Number(f64),
     Group(i16),
     RoutineRef(SymbolPath),
     ModulePath(PathBuf), // PathBuf serves the same function here
@@ -236,13 +236,12 @@ impl TasmValue {
                     unreachable_unchecked()
                 },
             }
-        } else if let Ok(n) = s.parse::<f32>() {
-            /* errcode 18 is defunct */
+        } else if let Ok(n) = s.parse::<f64>() {
             Ok(Self::Number(n))
         } else if s.len() > 2 && (s.starts_with("0x") || s.starts_with("0X")) {
             // check for hex int literal
             if let Ok(h) = i32::from_str_radix(&s[2..], 16) {
-                Ok(Self::Number(h as f32))
+                Ok(Self::Number(h as f64))
             } else {
                 Err((
                     ParseErrorType::BadHexLiteral,
@@ -306,7 +305,7 @@ impl TasmValue {
         }
     }
 
-    pub fn to_float(&self) -> Option<f32> {
+    pub fn to_float(&self) -> Option<f64> {
         match self {
             Self::Number(n) => Some(*n),
             _ => None,

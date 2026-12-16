@@ -1,0 +1,13 @@
+; A routine in the main module and a routine in a library have the same name (`helper`).
+; Each `spawn helper` must link to the `helper` of its own module.
+; See the test `same_named_routines_link_to_their_own_module` in rtasm/src/tests.rs.
+
+_init:
+    import link_same_name_lib
+
+_start:
+    spawn helper
+    spawn link_same_name_lib::run
+
+helper:
+    add c1, 1

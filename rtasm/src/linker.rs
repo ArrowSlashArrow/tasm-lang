@@ -11,7 +11,7 @@ use crate::{
         error::{TasmError, TasmErrorType},
         flags::{
             FlagValue::{self, ExternRefsDict},
-            UnparsedDictFlagEntry, resolve_flag_int,
+            UnparsedDictFlagEntry,
         },
         print_errors,
         structs::{
@@ -23,6 +23,7 @@ use crate::{
     lexer, log,
 };
 use anyhow::{Result, anyhow};
+use tasmc::core::structs::Hitbox;
 
 use crate::Args;
 
@@ -194,7 +195,7 @@ impl<'a> Linker<'a> {
         let file = match fs::read_to_string(path) {
             Ok(f) => f,
             Err(e) => {
-                let msg = format!("Couldn't read file {path:?}! {e}");
+                let msg = format!("Couldn't read file {}! {e}", display_path(&path));
                 log!(self.verbose, err "{msg}");
                 return Err(anyhow!("{msg}"));
             }
@@ -214,7 +215,7 @@ impl<'a> Linker<'a> {
                 if !self.args.no_log {
                     print_errors(
                         es,
-                        &format!("[E0044] Unable to compile {}", &path.display()),
+                        &format!("[E0044] Unable to compile {}", display_path(&path)),
                     );
                 }
                 return Err(anyhow!("lexing failed"));
@@ -308,8 +309,6 @@ impl<'a> Linker<'a> {
                 }
 
                 let routine_dependency = self.module_cache.get(&routine_dependency_path).unwrap();
-                let routines = routine_dependency.0.routines.clone();
-
                 let r = match self.find_symbol(&routine_dependency.0, &symbol) {
                     Ok(Symbol::Routine(r)) => r,
                     Ok(Symbol::Alias(_)) => continue, // alias resolved in parse_module
@@ -319,7 +318,7 @@ impl<'a> Linker<'a> {
                 self.index_routine_deps(
                     routine_cache,
                     &r.clone(),
-                    &routines,
+                    &routine_dependency.0.routines.clone(),
                     &routine_dependency_path,
                     &symbol,
                 )?;
@@ -389,7 +388,7 @@ impl<'a> Linker<'a> {
                 None => {
                     errors.push(format!(
                     "{} [E0040] Routine {symbol} is referenced but was not linked into the program",
-                    module_path.to_string_lossy()
+                    display_path(&module_path)
                 ));
                     0
                 }
@@ -427,41 +426,38 @@ impl<'a> Linker<'a> {
                     let symbol_name = p.ident.clone();
                     let dep_module = self.module_cache.get(dep_path).unwrap();
 
-                    // an ID literal is kept as is, a routine of the dependency gets its linked group
-                    let resolve_int =
-                        |s: &str, errors: &mut Vec<String>| -> Option<i32> {
-                            resolve_flag_int(s).or_else(|| {
-                                dep_module.0.routine_group_map.get(s).map(|&g| {
-                                    regroup(g, &format!("{dep_name}::{s}"), errors) as i32
-                                })
-                            })
-                        };
-
-                    match dep_module.0.routines.iter().find(|&r| r.ident == p.ident) {
-                        Some(r) => {
-                            // referencing a routine; get its group
+                    match self.find_symbol(&dep_module.0, p) {
+                        Ok(Symbol::Routine(r)) => {
                             regroup(r.group, &format!("{dep_name}::{symbol_name}"), errors) as i32
                         }
-                        None => {
-                            match dep_module.0.defined_aliases.get(&symbol_name) {
-                                Some(alias) => {
-                                    // accept alias only if it has a value that can be coercible to an int
-                                    match resolve_int(alias, errors) {
-                                        Some(value) => value,
-                                        None => {
-                                            errors.push(format!(
-                                                "{} [E0041] Invalid external alias dict value",
-                                                module_path.to_string_lossy()
-                                            ));
-                                            0
-                                        }
-                                    }
-                                }
-                                None => {
-                                    errors.push(format!("{} [E0040] Could not find external symbol {dep_name}::{symbol_name}", module_path.to_string_lossy()));
+                        Ok(Symbol::Alias(a)) => match a {
+                            // an ID literal is kept as is, a routine of the dependency gets its linked group
+                            TasmValue::CollBlock(Hitbox::CollBlock(b)) => b as i32,
+                            TasmValue::Counter(c) => c as i32,
+                            TasmValue::GDItem(i) => i.id() as i32,
+                            TasmValue::Group(g) => g as i32,
+                            TasmValue::Timer(t) => t as i32,
+                            TasmValue::Number(n) if n.fract() == 0.0 => n as i32,
+                            _ => {
+                                if let TasmValue::String(s) = a
+                                    && let Some(g) =
+                                        dep_module.0.routine_group_map.get(&s).map(|&g| {
+                                            regroup(g, &format!("{dep_name}::{s}"), errors) as i32
+                                        })
+                                {
+                                    g
+                                } else {
+                                    errors.push(format!(
+                                        "{} [E0041] Invalid external alias dict value",
+                                        module_path.to_string_lossy()
+                                    ));
                                     0
                                 }
                             }
+                        },
+                        Err(e) => {
+                            errors.push(format!("{} [E0040] Error parsing external symbol {dep_name}::{symbol_name} : {e}", display_path(&module_path)));
+                            0
                         }
                     }
                 }
@@ -667,8 +663,8 @@ pub fn resolve_dependency_path(
                 Err(e) => {
                     return Err(anyhow!(
                         "[E0043] Unable to resolve path for module {} in {}: {e}",
-                        path.to_str().unwrap(),
-                        parent_module_path.to_str().unwrap(),
+                        display_path(&path),
+                        display_path(&parent_module_path),
                     ));
                 }
             }
@@ -676,7 +672,7 @@ pub fn resolve_dependency_path(
         None => {
             return Err(anyhow!(
                 "[E0038] Unable to find module {dependency} (imported at {}).",
-                parent_module_path.to_string_lossy()
+                display_path(&parent_module_path)
             ));
         }
     };
@@ -687,7 +683,11 @@ pub fn resolve_dependency_path(
 /// `routine`, named `<module path>::<ident>` after the module that defines it, so that routines
 /// from different modules can't collide and labels and warnings point at the right file.
 fn mangled(routine: &Routine, module_path: &Path) -> Routine {
-    let name = format!("{}::{}", module_path.to_str().unwrap(), routine.ident);
+    let name = format!(
+        "{}::{}",
+        module_path.to_str().unwrap().trim_start_matches(r"\\?\"),
+        routine.ident
+    );
     routine.clone().ident(&name)
 }
 
@@ -845,6 +845,12 @@ fn find_handler_for_instr(
             })
         }
     }
+}
+
+fn display_path(path: &Path) -> String {
+    path.to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string()
 }
 
 enum Symbol<'a> {
