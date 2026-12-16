@@ -48,7 +48,7 @@ impl<'a> Linker<'a> {
         }
     }
     pub fn parse_module(&mut self, module_path: &PathBuf, has_entry_point: bool) -> Result<Tasm> {
-        log!(self.verbose, "Parsing {}", module_path.to_str().unwrap());
+        log!(self.verbose, "> Parsing {} <", display_path(&module_path));
         // lexed tasm output
         let prev_used_groups = self.start_using_this_group;
         let mut module = self.compile_tasm_module(module_path, has_entry_point)?;
@@ -93,7 +93,7 @@ impl<'a> Linker<'a> {
         for (symbol, is_in_flag) in all_ext_symbols.iter() {
             // symbol may be either external or local
             // if local, we need to find the routine in this module and cache that routine.
-            if !symbol.is_external() {
+            if symbol.is_local {
                 // this branch is only entered when a routine in this module is referenced in a flag
                 let routine_ident = &symbol.ident;
                 let routine = match module_routines_clone
@@ -133,7 +133,7 @@ impl<'a> Linker<'a> {
                 module_path,
             )?;
             self.dependency_map
-                .insert(symbol.root.clone().unwrap(), dependency_path.clone());
+                .insert(symbol.root.clone(), dependency_path.clone());
 
             // get module from cache
             // here, it is guaranteed to be in the cache
@@ -144,7 +144,7 @@ impl<'a> Linker<'a> {
             // may only be used by routines of the dependency that this module never references.
             // fetch routine and all its subsequent dependency routines.
             // element: (routine, is done)
-            let mut routine_cache: HashMap<SymbolPathIdentifier, (Routine, bool)> = HashMap::new();
+            let mut routine_cache: HashMap<SymbolPathIdentifier, Routine> = HashMap::new();
 
             let replace_with_value = match self.find_symbol(&dependency_module, &symbol) {
                 Ok(Symbol::Routine(r)) => {
@@ -158,7 +158,7 @@ impl<'a> Linker<'a> {
                         &symbol,
                     )?;
                     // replace existing symbol with this value
-                    SymbolValue::Group(routine_cache.get(&symbol.hashable()).unwrap().0.group)
+                    SymbolValue::Group(routine_cache.get(&symbol.hashable()).unwrap().group)
                 }
                 Ok(Symbol::Alias(a)) => SymbolValue::TasmValue(Box::new(a)),
                 Err(e) => return Err(anyhow!("{e}")),
@@ -176,7 +176,7 @@ impl<'a> Linker<'a> {
             }
             // the routines in the cache are already named after the module they come from
             // defer pushing to module's routines to avoid creating two simultaneous mutable references
-            for (dep_routine, _) in routine_cache.into_values() {
+            for dep_routine in routine_cache.into_values() {
                 added_routines.push(dep_routine);
             }
         }
@@ -232,8 +232,12 @@ impl<'a> Linker<'a> {
     ) -> Result<(PathBuf, String)> {
         // this is the module identifier, not its path. look this up in the current module.
         log!(self.verbose, "called cache module with symbol {symbol:?}");
-        let (dependency_path, dependency) =
-            resolve_dependency_path(symbol, parent_module_imports, parent_module_path)?;
+        let (dependency_path, dependency) = resolve_dependency_path(
+            symbol,
+            parent_module_imports,
+            parent_module_path,
+            self.verbose,
+        )?;
 
         match self.module_cache.get(&dependency_path) {
             Some((_mod, is_done)) => {
@@ -260,8 +264,7 @@ impl<'a> Linker<'a> {
     // so a symbol here can refer to just a SymbolPath and also doesn't need to be mutable
     pub fn index_routine_deps(
         &mut self,
-        routine_cache: &mut HashMap<SymbolPathIdentifier, (Routine, bool)>,
-        // routine that is being scanned
+        routine_cache: &mut HashMap<SymbolPathIdentifier, Routine>,
         routine: &Routine,
         local_routines: &[Routine],
         dependency_path: &PathBuf,
@@ -272,18 +275,16 @@ impl<'a> Linker<'a> {
         // in favour of the latter. this code will likely be refactored due to being too slow.
         log!(
             self.verbose,
-            "Scanning {dependency_path:?}::{} for external symbols.",
+            "Scanning {}::{} for external symbols.",
+            display_path(&dependency_path),
             routine.ident
         );
         // log this routine as "incomplete" in the cache
-        routine_cache.insert(symbol_path.hashable(), (Routine::default(), false));
+        routine_cache.insert(symbol_path.hashable(), Routine::default());
         let symbols = scan_referenced_symbols(routine, false);
         if symbols.is_empty() {
             log!(self.verbose, "Routine has no external symbols.");
-            routine_cache.insert(
-                symbol_path.hashable(),
-                (mangled(routine, dependency_path), true),
-            );
+            routine_cache.insert(symbol_path.hashable(), mangled(routine, dependency_path));
             return Ok(());
         }
 
@@ -297,10 +298,10 @@ impl<'a> Linker<'a> {
                 continue; // routine is confirmed to exist and we can assume that it will get parsed
             }
 
-            if symbol.is_external() {
+            if !symbol.is_local {
                 // this branch assumes that symbol is a routine. it could also be an alias.
                 let (routine_dependency_path, _) =
-                    resolve_dependency_path(&symbol, &imports, dependency_path)?;
+                    resolve_dependency_path(&symbol, &imports, dependency_path, self.verbose)?;
 
                 if !self.module_cache.contains_key(&routine_dependency_path) {
                     self.cache_module(&symbol, &imports[..], fname.clone(), dependency_path)?;
@@ -332,7 +333,7 @@ impl<'a> Linker<'a> {
                     );
                     return Err(anyhow!(
                         "[E0037] Unable to find routine {}::{}",
-                        symbol.root.unwrap_or("<Module>".to_string()),
+                        symbol.root,
                         symbol.ident
                     ));
                 };
@@ -346,10 +347,7 @@ impl<'a> Linker<'a> {
             }
         }
 
-        routine_cache.insert(
-            symbol_path.hashable(),
-            (mangled(routine, dependency_path), true),
-        );
+        routine_cache.insert(symbol_path.hashable(), mangled(routine, dependency_path));
         Ok(())
     }
 
@@ -405,9 +403,9 @@ impl<'a> Linker<'a> {
                 UnparsedDictFlagEntry::Path(p) => {
                     // this can be either a routine id or an alias
                     // since an alias and routine can't have a name collision, order shouldn't matter here
-                    let dep_name = match &p.root {
-                        Some(r) => r,
-                        None => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
+                    let dep_name = match &p.is_local {
+                        true => &p.root,
+                        false => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
                     };
 
                     let dep_path = match self.dependency_map.get(dep_name) {
@@ -481,7 +479,7 @@ impl<'a> Linker<'a> {
 
                             // first, find the symbol that is referenced
                             // these don't fail due to checks in index_routine_deps
-                            let module = symbol.root.clone().unwrap();
+                            let module = symbol.root.clone();
                             let dep_module_path = self.dependency_map.get(&module).unwrap();
                             let dep_module = self.module_cache.get(dep_module_path).unwrap();
 
@@ -589,7 +587,7 @@ pub fn scan_referenced_symbols_mut(routine: &mut Routine) -> Vec<&mut TasmValue>
             .iter_mut()
             .filter_map(|v| match v {
                 // only deal with external symbols since they are treated in parse_modul
-                TasmValue::RoutineRef(n) if n.is_external() => Some(v),
+                TasmValue::RoutineRef(n) if !n.is_local => Some(v),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -609,7 +607,7 @@ pub fn scan_referenced_symbols(
         // symbols: alias, routine
         // aliases are resolved* in lexing stage so we only care about routine idents
         symbols.extend(instr.args.iter().filter_map(|v| match v {
-            TasmValue::RoutineRef(r) if !ignore_local_symbols_in_args || r.is_external() => {
+            TasmValue::RoutineRef(r) if !ignore_local_symbols_in_args || !r.is_local => {
                 Some((r.clone(), false))
             }
             _ => None,
@@ -644,8 +642,9 @@ pub fn resolve_dependency_path(
     symbol: &SymbolPath,
     imports: &[PathBuf],
     parent_module_path: &Path,
+    verbose: bool,
 ) -> Result<(PathBuf, String)> {
-    let dependency = symbol.root.clone().unwrap();
+    let dependency = symbol.root.clone();
     let dependency_path = match imports
         .iter()
         .find(|i| i.file_stem().is_some_and(|f| f == dependency.as_str()))
@@ -668,6 +667,7 @@ pub fn resolve_dependency_path(
             }
         }
         None => {
+            log!(verbose, "imports: {imports:#?}");
             return Err(anyhow!(
                 "[E0038] Unable to find module {dependency} (imported at {}).",
                 display_path(&parent_module_path)

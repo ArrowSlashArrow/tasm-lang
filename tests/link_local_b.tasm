@@ -1,7 +1,0 @@
-; Library for link_local_a.tasm.
-
-x:
-    spawn helper
-
-helper:
-    add c2, 1

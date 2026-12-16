@@ -73,14 +73,15 @@ pub fn validate_hitboxes(a: Hitbox, b: Hitbox) -> bool {
 
 #[derive(Debug, Clone)]
 pub struct SymbolPath {
-    pub root: Option<String>,        // if None, this routine is local
+    pub root: String,                // path of parent module
+    pub is_local: bool,              // defined in parent?
     pub ident: String,               // ident of routine
     pub assigned_value: SymbolValue, // group assigned during binding stage for a single module
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SymbolPathIdentifier {
-    pub root: Option<String>,
+    pub root: String,
     pub ident: String,
 }
 
@@ -109,12 +110,6 @@ impl SymbolPath {
             root: self.root.clone(),
             ident: self.ident.clone(),
         }
-    }
-}
-
-impl SymbolPath {
-    pub fn is_external(&self) -> bool {
-        self.root.is_some()
     }
 }
 
@@ -182,7 +177,8 @@ impl TasmValue {
             && let Some((left, right)) = split_at_str_once(s, "::")
         {
             Ok(Self::RoutineRef(SymbolPath {
-                root: Some(left.to_owned()),
+                root: left.to_owned(),
+                is_local: false,
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
             }))
@@ -289,7 +285,7 @@ impl TasmValue {
 
     pub fn is_external_symbol(&self) -> bool {
         match self {
-            Self::RoutineRef(r) => r.is_external(),
+            Self::RoutineRef(r) => !r.is_local,
             _ => false,
         }
     }

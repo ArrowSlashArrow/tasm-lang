@@ -272,14 +272,16 @@ impl FlagValue {
                         match split_at_str_once(s, "::") {
                             Some((left, right)) => {
                                 UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: Some(left.to_owned()),
+                                    root: left.to_owned(),
+                                    is_local: false,
                                     ident: right.to_owned(),
                                     assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
                                 })
                             }
                             None => match group_map.get(s) {
                                 Some(routine) => UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: None, // this is a local routine
+                                    root: "TODO >:)".into(), // this is a local routine
+                                    is_local: true,
                                     ident: s.to_owned(),
                                     assigned_value: SymbolValue::Group(*routine),
                                 }),
@@ -671,7 +673,7 @@ mod tests {
         let d = dict(&f, "remap");
         match &d[0].0 {
             UnparsedDictFlagEntry::Path(p) => {
-                assert!(p.root.is_none());
+                assert!(p.is_local);
                 assert_eq!(p.ident, "helper");
                 assert!(matches!(p.assigned_value, SymbolValue::Group(5)));
             }
@@ -684,7 +686,7 @@ mod tests {
         let f = parse_ok("remap:{lib::sym=3}");
         match &dict(&f, "remap")[0].0 {
             UnparsedDictFlagEntry::Path(p) => {
-                assert_eq!(p.root.as_deref(), Some("lib"));
+                assert_eq!(p.root, "lib");
                 assert_eq!(p.ident, "sym");
                 assert!(matches!(p.assigned_value, SymbolValue::NotFound));
             }

@@ -784,9 +784,10 @@ pub fn validate_tasm_value(
                     // so that the linker can resolve any dependency routines of this routine.
                     // if this value were a group, it would be completely opaque and not resolvable.
                     Some(TasmValue::RoutineRef(SymbolPath {
-                        root: None,
+                        root: fname.to_string(),
+                        is_local: true,
                         ident: s,
-                        assigned_value: SymbolValue::Group(group), // save the group here for O(1) lookup
+                        assigned_value: SymbolValue::Group(group),
                     }))
                 } else {
                     // only throw err if the group is the _init group

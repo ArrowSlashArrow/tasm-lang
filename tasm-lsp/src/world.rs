@@ -249,7 +249,7 @@ impl World {
                 })
             }
             TasmValue::RoutineRef(r) => {
-                let module = r.root.clone().unwrap_or_default();
+                let module = r.root.clone();
                 match self.lookup(index, &module, &r.ident) {
                     External::Routine { path, line } => Ok(Resolved {
                         value: TasmValue::Group(1),

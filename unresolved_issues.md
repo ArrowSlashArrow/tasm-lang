@@ -67,6 +67,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 6.5. Fixed inaccurate error docs
 - 6.6. The linker's logging flag is named `verbose`
 - 6.7. Errors go to stderr
+- 6.8. Warning for floats with too much precision
 - 7.1. A missing savefile is reported as an error
 - 7.2. `--clipboard` no longer panics
 - 7.3. Some export options are mutually exclusive
@@ -262,7 +263,7 @@ This fails with `[E0040] Routine helper is referenced but was not linked into th
 The same key problem also works the other way. `b::x` reached from another module has the key `(Some("b"), "x")`, but reached from inside `b` it has the key `(None, "x")`, so the same routine is walked and copied twice. Only the sort-and-dedup by group at lines 415-416 hides this (see 5.6).
 
 Two smaller problems with `routine_cache`:
-- The `bool` in `(Routine, bool)` is never read. Lines 325 and 168 only check whether the key is there, or read the routine.
+<!-- - The `bool` in `(Routine, bool)` is never read. Lines 325 and 168 only check whether the key is there, or read the routine. -->
 - `Routine::default()` at line 308 is a placeholder that only marks a routine as in progress.
 
 **Potential fixes:**
@@ -363,11 +364,11 @@ Each call site then matches on `Symbol`. Where the result is passed to a `&mut s
 
 **Problem:** All diagnostics use `println!`. Use `eprintln!` so that `tasmc -d file > out.tasm` and similar redirections stay clean. -->
 
-### 6.8 🟠 Floats with more than 6 sigfigs are silently written
+<!-- ### 6.8 🟠 Floats with more than 6 sigfigs are silently written
 **Problem:** Floats with more than 6 sigfigs of precision are written to the level without any warning or error, which is a problem since GD will not save them correctly when saving the level - `1234567` is saved as `1.23456e6`.
   - A float will be saved correctly if it meets the condition: `format!("{num:.6}").parse::<f32>() == num` 
 
-**Potential fixes:** Throw an error or warning when there is a float that will not be saved by GD corretly.
+**Potential fixes:** Throw an error or warning when there is a float that will not be saved by GD corretly. -->
 
 ---
 

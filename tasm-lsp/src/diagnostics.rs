@@ -163,12 +163,12 @@ fn check_instruction(
     let mut args = instr.args.clone();
     for arg in args.iter_mut() {
         if let TasmValue::RoutineRef(symbol) = arg {
-            *arg = match &symbol.root {
-                None => TasmValue::Group(symbol.get_group().unwrap_or(1)),
-                Some(module) => match world.lookup(index, module, &symbol.ident) {
+            *arg = match symbol.is_local {
+                true => TasmValue::Group(symbol.get_group().unwrap_or(1)),
+                false => match world.lookup(index, &symbol.root, &symbol.ident) {
                     External::Routine { .. } => TasmValue::Group(1),
                     External::Alias { alias, .. } => crate::index::safe_to_value(&alias.value)?,
-                    other => return Err(external_error(other, module, &symbol.ident)),
+                    other => return Err(external_error(other, &symbol.root, &symbol.ident)),
                 },
             };
         }
@@ -257,9 +257,9 @@ fn dict_entry(
 ) -> Result<i32, CodedError> {
     match entry {
         UnparsedDictFlagEntry::Int(i) | UnparsedDictFlagEntry::Item(i) => Ok(*i),
-        UnparsedDictFlagEntry::Path(p) => match &p.root {
-            None => Ok(p.get_group().unwrap_or(1) as i32),
-            Some(module) => world.resolve_dict_entry(index, &format!("{module}::{}", p.ident)),
+        UnparsedDictFlagEntry::Path(p) => match p.is_local {
+            true => Ok(p.get_group().unwrap_or(1) as i32),
+            false => world.resolve_dict_entry(index, &format!("{}::{}", p.root, p.ident)),
         },
     }
 }

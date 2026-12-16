@@ -540,13 +540,12 @@ fn same_named_routines_link_to_their_own_module() {
 
 /// Two libraries both have a local routine called `helper`, and both are used.
 #[test]
-#[ignore = "known bug, unresolved_issues.md issue 5.10"]
 fn local_routines_of_different_libraries_dont_collide() {
-    let program = link("link_local_collision");
-    let used = routine(&program, "link_local_a::used");
-    let a_helper = routine(&program, "link_local_a::helper");
-    let x = routine(&program, "link_local_b::x");
-    let b_helper = routine(&program, "link_local_b::helper");
+    let program = link("5.10-fail/main");
+    let used = routine(&program, "a::used");
+    let a_helper = routine(&program, "a::helper");
+    let x = routine(&program, "b::x");
+    let b_helper = routine(&program, "b::helper");
 
     assert_eq!(spawned_group(used, 0), a_helper.group);
     assert_eq!(spawned_group(used, 1), x.group);
