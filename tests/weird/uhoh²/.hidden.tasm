@@ -1,0 +1,7 @@
+; a dotfile. its module name is .hidden
+_init:
+    import ./././util                               ; util A
+
+r:
+    add c175, 1
+    spawn util::same

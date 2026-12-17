@@ -1,0 +1,3 @@
+; module c1. `c1` on its own is still counter 1, everywhere, including in here
+r:
+    add c1, 1

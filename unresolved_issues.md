@@ -263,7 +263,7 @@ This fails with `[E0040] Routine helper is referenced but was not linked into th
 The same key problem also works the other way. `b::x` reached from another module has the key `(Some("b"), "x")`, but reached from inside `b` it has the key `(None, "x")`, so the same routine is walked and copied twice. Only the sort-and-dedup by group at lines 415-416 hides this (see 5.6).
 
 Two smaller problems with `routine_cache`:
-<!-- - The `bool` in `(Routine, bool)` is never read. Lines 325 and 168 only check whether the key is there, or read the routine. -->
+- The `bool` in `(Routine, bool)` is never read. Lines 325 and 168 only check whether the key is there, or read the routine.
 - `Routine::default()` at line 308 is a placeholder that only marks a routine as in progress.
 
 **Potential fixes:**

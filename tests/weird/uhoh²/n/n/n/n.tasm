@@ -1,0 +1,16 @@
+; the third n. util here is util E, the file next to this one
+_init:
+    import n/n
+    import util
+
+n:
+    spawn n::n
+    add c113, 1
+    spawn util::go                                  ; util E's f
+
+down:
+    spawn n::down
+    spawn n | remap: {973 = n::mark, 984 = util::go, util::go = 986}
+
+mark:
+    add c123, 1

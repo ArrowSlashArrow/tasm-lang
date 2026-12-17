@@ -1,0 +1,9 @@
+; lib.v2. a module with a dot in its name. it is not lib
+a:
+    add c150, 1
+
+b:
+    add c151, 1
+
+c:
+    add c152, 1                                     ; only lib's unused routine uses this

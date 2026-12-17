@@ -1,0 +1,9 @@
+; the sixth n, off to the side. the bottom of the tower imports it as `n`
+n:
+    add c116, 1
+
+down:
+    add c117, 1
+
+mark:
+    add c126, 1

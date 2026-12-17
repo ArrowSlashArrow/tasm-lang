@@ -1,0 +1,10 @@
+; lattice level 15, the bottom
+_init:
+    import ../../uhoh²/n/n                          ; the top of the tower, after leaving this folder twice
+
+f:
+    spawn n::n
+    add c299, 1
+
+g:
+    add c215, 1

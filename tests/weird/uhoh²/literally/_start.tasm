@@ -1,0 +1,3 @@
+; module _start, with a routine called _start. neither of them is the entry point
+_start:
+    add c173, 1

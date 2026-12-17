@@ -1,0 +1,17 @@
+; the fifth and last n of the tower. the n it imports isn't below it, it's m/n.tasm
+_init:
+    import ../../../../../m/n
+
+n:
+    spawn n::n
+    add c115, 1
+
+down:
+    spawn n::down
+    spawn n | remap: {975 = n::mark}
+
+mark:
+    add c125, 1
+
+_start:
+    add c98, 1                                      ; not an entry point, never linked

@@ -1,0 +1,18 @@
+; lib. lib.v2 and lib (1) are their own modules, not versions or copies of this one
+_init:
+    import vendor/consts                            ; not the consts main imports
+    import lib.v2
+    import ../../nope/nope                          ; doesn't exist, never used
+    alias go, b                                     ; lib::go is this b, wherever it's used from
+
+a:
+    add c140, 1
+    spawn lib.v2::a
+    spawn b | remap: {9998 = consts::MAX_GROUP}     ; this consts: 942
+
+b:
+    add c141, 1
+    add c142, consts::MAX_SAFE_INT                  ; this consts: 7
+
+unused:
+    spawn lib.v2::c                                 ; never linked, so neither is lib.v2::c

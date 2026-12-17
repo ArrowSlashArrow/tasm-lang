@@ -1,0 +1,14 @@
+; lattice level 7
+_init:
+    import l8
+    import l9
+
+f:
+    spawn l8::f
+    srand l8::f, 50
+    kill l8::f
+    spawn l9::f
+    spawn g | remap: {607 = l8::g}
+
+g:
+    add c207, 1

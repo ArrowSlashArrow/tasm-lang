@@ -1,0 +1,116 @@
+; uhoh, squared.
+;
+; uhoh had rules so the linker could survive it. this one has none: it only links if every name is
+; resolved from the module that wrote it, and nowhere else. every routine bumps its own counter so
+; you can tell them apart in the linker output. `link::uhoh_squared` in rtasm/src/tests.rs says
+; where every single reference has to end up.
+;
+; what's in here, so you know what you're crying about:
+; * five files called util. two of them are the same file byte for byte and are still two modules.
+;   depending on who's asking, `util::go` is a routine, a counter, a group, or a different routine.
+;   one of them imports another, so in there `same` and `util::same` aren't even the same kind of thing
+; * five modules called n stacked inside each other, each importing the one below it as `n`. the
+;   bottom one imports a sixth n from a different folder
+; * lib, lib.v2 and lib (1): three modules, none of them a version or copy of another
+; * two modules called consts with different numbers in them, and one called remap that's only
+;   ever named inside remaps
+; * modules called c1, g5, POINTS, 0x1F, _start, main and .hidden
+; * an emoji, unicode, and a file name with an apostrophe, an equals sign, brackets and a hash in it
+; * a 16-level lattice. walked without remembering what was already visited, l0::f alone is
+;   tens of millions of paths
+; * remaps through all of the above, in main and in libraries, some of them the only way to reach
+;   a routine
+; * imports of files that don't exist, which nothing uses
+_init:
+    IMPORT util                                     ; util A
+    import ./util                                   ; util A again
+    import ../uhoh²/./util                          ; util A, after leaving this folder and coming back
+    import ./n/n                                    ; the top of the tower
+    import lib
+    import lib.v2                                   ; not lib
+    import lib (1)                                  ; not lib either
+    import consts                                   ; lib imports the other one
+    import remap                                    ; only ever named inside remaps
+    import \c1                                      ; escaped, or it'd be counter 1
+    import ./g5
+    import literally/POINTS
+    import literally/0x1F
+    import literally/_start
+    import literally/main                           ; yes, another main
+    import ./.hidden
+    import ünïcödé/🔥
+    import lattice/l0
+    import this/does/not/exist                      ; never used, never loaded
+    import ../../../nope                            ; same
+    alias util, c940                                ; `util` is counter 940. `util::` is still the module
+    alias b, c943                                   ; lib has an alias whose value is `b`. it isn't this
+    event util::same, 1                             ; util A's same, from _init
+    event lib::go, 1                                ; lib's b, through lib's alias, from _init
+
+_start:
+    spawn util::same                                ; util A's same
+    spawn util::go                                  ; util A's alias of same, so util A's same again
+    add util, b                                     ; add c940, c943
+    spawn n                                         ; ours
+    spawn n::n                                      ; the top of the tower's n
+    spawn n::down
+    spawn same                                      ; ours, not util::same
+    spawn go                                        ; ours, not util::go
+    spawn a                                         ; ours, not lib::a
+    spawn lib                                       ; ours
+    spawn lib::a
+    spawn lib.v2::a                                 ; not lib::a
+    spawn lib (1)::a                                ; not that one either
+    spawn lib::go                                   ; lib's alias of its own b. not our alias b
+    spawn c1::r
+    spawn g5::r
+    spawn POINTS::r
+    add POINTS, 1                                   ; still the points item
+    spawn 0x1F::r
+    spawn _start::_start                            ; not us
+    spawn main::main                                ; literally/main's main
+    spawn main                                      ; ours
+    spawn .hidden::r
+    spawn 🔥::burn
+    add c44, consts::MAX_SAFE_INT                   ; this consts: 1000000
+    spawn l0::f
+    spawn helper | remap: {990 = util::go, util::same = 991, 992 = n::mark, 993 = lib.v2::a, consts::MAX_GROUP = 994, util = 995, 996 = helper, 997 = lib::go, remap::t = 989}
+    fe util::same, n::n, c1, 3                      ; c1 is counter 1. `c1::` is the module
+    frand lib::a, lib (1)::a, 50
+    instcoll 🔥::burn, .hidden::r, COLL_P1, b7
+    coll c1::r, COLL_P2, b8 | onexit: true
+    tspawn g5::r, t3, 2, 1
+    kill 0x1F::r
+    pause POINTS::r
+    resume POINTS::r
+    toggleon _start::_start
+    toggleoff main::main
+    srand lib.v2::b, 25
+    isrand l0::g, 75
+    ise util::go, c2, 0
+    ifne n::down, util::same, c3, c4
+    ~spawn lib::go
+    spawn g951                                      ; a group literal, not a routine
+
+n:
+    spawn n::mark                                   ; the top of the tower's mark
+    add c2, 1
+
+lib:
+    spawn lib::b
+    add c3, 1
+
+main:
+    add c5, 1
+
+helper:
+    add c6, 1
+
+same:
+    add c7, 1
+
+go:
+    spawn util::go | remap: {998 = go, util::go = 999, lib::go = lib::b}  ; `go` on its own is this routine
+
+a:
+    add c8, 1

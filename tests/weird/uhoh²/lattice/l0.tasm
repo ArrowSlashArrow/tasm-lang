@@ -1,0 +1,15 @@
+; the lattice. every level imports the next two, and f reaches the next level three times and the
+; one after that once. a linker that doesn't remember what it already walked is still going
+_init:
+    import l1
+    import l2
+
+f:
+    spawn l1::f
+    srand l1::f, 50
+    kill l1::f
+    spawn l2::f
+    spawn g | remap: {600 = l1::g}
+
+g:
+    add c200, 1

@@ -1,0 +1,12 @@
+; a module called remap. nothing spawns anything in here, it's only ever named inside remaps
+r:
+    add c180, 1
+
+s:
+    add c181, 1
+
+t:
+    add c182, 1
+
+u:
+    add c183, 1                                     ; never linked

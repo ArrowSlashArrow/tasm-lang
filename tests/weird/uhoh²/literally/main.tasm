@@ -1,0 +1,7 @@
+; module main. the real main imports this as `main`, so `main::main` there is the routine below
+_init:
+    import ../n//n                                  ; the top of the tower, with an extra slash
+
+main:
+    add c174, 1
+    spawn n::n

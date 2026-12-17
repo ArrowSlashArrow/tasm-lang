@@ -719,7 +719,8 @@ mod link {
                 })
                 .unwrap_or_else(|| panic!("{name} instruction {idx} has no remap"));
             let show = |id: i32| match i16::try_from(id) {
-                Ok(g) if !self.group_name(g).starts_with('g') => self.group_name(g),
+                // not `starts_with('g')`: routines can be called that too
+                Ok(g) if self.group_name(g) != format!("g{g}") => self.group_name(g),
                 _ => id.to_string(),
             };
             dict.iter().map(|&(k, v)| (show(k), show(v))).collect()
@@ -1240,6 +1241,284 @@ mod link {
             ])
         );
         assert_eq!(l.calls("a::shallow"), vec![why("why2")]);
+    }
+
+    // uhoh with none of uhoh's rules. it's meant to pass only once every name is resolved from the
+    // module that wrote it, in arguments and in remaps alike. see the comments at the top of
+    // tests/weird/uhoh²/main.tasm for what's in it
+    #[test]
+    #[ignore = "remaps in libraries resolve through dependency_map (5.3, 5.17), and `import lib.v2` is registered as `lib`"]
+    fn uhoh_squared() {
+        let l = link("uhoh²");
+
+        // tower(1) is n/n.tasm and tower(5) is n/n/n/n/n/n.tasm. tower(6) is the n off to the side,
+        // which the bottom of the tower imports as the next one down
+        let tower = |k: usize| match k {
+            6 => "m/n".to_string(),
+            k => format!("{}n", "n/".repeat(k)),
+        };
+        let lattice = |k: usize| format!("lattice/l{k}");
+        let at = |module: &str, routine: &str| format!("{module}::{routine}");
+        const FIRE: &str = "ünïcödé/🔥";
+        const FINAL: &str = "new folder (2)/it's final=FINAL (copy) #2";
+
+        // every file in the folder except main. the imports that don't exist are never loaded
+        let mut modules = s(&[
+            ".hidden",
+            "c1",
+            "consts",
+            "g5",
+            "lib",
+            "lib (1)",
+            "lib.v2",
+            "literally/0x1F",
+            "literally/POINTS",
+            "literally/_start",
+            "literally/main",
+            "n/n/n/util",
+            "remap",
+            "util",
+            "vendor/consts",
+            "x/util",
+            "y/util",
+            "z/util",
+            FIRE,
+            FINAL,
+        ]);
+        modules.extend((1..=6).map(tower));
+        modules.extend((0..=15).map(lattice));
+        modules.sort();
+        assert_eq!(l.modules, modules);
+
+        // not linked: util::other, x/util::unused, z/util::unused, y/util::f, n/n/n/util::nope,
+        // n/n/n/n/n/n::_start, lib::unused, lib.v2::c (only lib::unused uses it), remap::u, and nothing
+        // at all from either consts
+        let mut routines = s(&[
+            "_start",
+            "a",
+            "go",
+            "helper",
+            "lib",
+            "main",
+            "n",
+            "same",
+            ".hidden::r",
+            "c1::r",
+            "g5::r",
+            "lib (1)::a",
+            "lib.v2::a",
+            "lib.v2::b",
+            "lib::a",
+            "lib::b",
+            "literally/0x1F::r",
+            "literally/POINTS::r",
+            "literally/_start::_start",
+            "literally/main::main",
+            "n/n/n/util::f",
+            "remap::r",
+            "remap::s",
+            "remap::t",
+            "util::same",
+            "x/util::f",
+            "y/util::same",
+            "z/util::f",
+        ]);
+        routines.extend([at(FIRE, "burn"), at(FINAL, "r")]);
+        for k in 1..=6 {
+            routines.extend(["n", "down", "mark"].map(|r| at(&tower(k), r)));
+        }
+        for k in 0..=15 {
+            routines.extend(["f", "g"].map(|r| at(&lattice(k), r)));
+        }
+        routines.sort();
+        assert_eq!(l.routines(), routines);
+
+        // ---- main ----
+        assert_eq!(l.calls("_init"), s(&["util::same", "lib::b"]));
+
+        let start = &l.routine("_start").instructions;
+        // `util` and `b` are main's own aliases, `POINTS` is the item, `c1` is the counter
+        assert!(matches!(
+            start[2].args.as_slice(),
+            [TasmValue::Counter(940), TasmValue::Counter(943)]
+        ));
+        assert!(matches!(start[17].args[0], TasmValue::GDItem(_)));
+        assert!(matches!(
+            start[24].args.as_slice(),
+            [TasmValue::Counter(44), TasmValue::Number(n)] if *n == 1_000_000.0
+        ));
+        assert!(matches!(start[27].args[2], TasmValue::Counter(1)));
+
+        let mut start_calls = s(&[
+            "util::same",
+            "util::same",
+            "n",
+            "n/n::n",
+            "n/n::down",
+            "same",
+            "go",
+            "a",
+            "lib",
+            "lib::a",
+            "lib.v2::a",
+            "lib (1)::a",
+            "lib::b",
+            "c1::r",
+            "g5::r",
+            "literally/POINTS::r",
+            "literally/0x1F::r",
+            "literally/_start::_start",
+            "literally/main::main",
+            "main",
+            ".hidden::r",
+        ]);
+        start_calls.extend([at(FIRE, "burn"), "lattice/l0::f".into()]);
+        start_calls.extend(s(&[
+            "helper",
+            "util::same", // fe
+            "n/n::n",
+            "lib::a", // frand
+            "lib (1)::a",
+        ]));
+        start_calls.extend([at(FIRE, "burn"), ".hidden::r".into()]); // instcoll
+        start_calls.extend(s(&[
+            "c1::r",                    // coll
+            "g5::r",                    // tspawn
+            "literally/0x1F::r",        // kill
+            "literally/POINTS::r",      // pause
+            "literally/POINTS::r",      // resume
+            "literally/_start::_start", // toggleon
+            "literally/main::main",     // toggleoff
+            "lib.v2::b",                // srand
+            "lattice/l0::g",            // isrand
+            "util::same",               // ise
+            "n/n::down",                // ifne
+            "util::same",
+            "lib::b", // ~spawn
+            "g951",
+        ]));
+        assert_eq!(l.calls("_start"), start_calls);
+        assert_eq!(
+            l.remap("_start", 26),
+            pairs(&[
+                ("990", "util::same"),
+                ("util::same", "991"),
+                ("992", "n/n::mark"),
+                ("993", "lib.v2::a"),
+                ("9999", "994"), // main's consts
+                ("940", "995"),  // main's alias util
+                ("996", "helper"),
+                ("997", "lib::b"),
+                ("remap::t", "989"), // only reachable through this remap
+            ])
+        );
+
+        assert_eq!(l.calls("n"), s(&["n/n::mark"]));
+        assert_eq!(l.calls("lib"), s(&["lib::b"]));
+        assert_eq!(l.calls("go"), s(&["util::same"]));
+        assert_eq!(
+            l.remap("go", 0),
+            pairs(&[("998", "go"), ("util::same", "999"), ("lib::b", "lib::b")])
+        );
+
+        // ---- the tower. in tower(k), `n::` is tower(k + 1) ----
+        for k in 1..=5 {
+            let (this, next) = (tower(k), tower(k + 1));
+            let mut n_calls = vec![at(&next, "n")];
+            if k == 3 {
+                n_calls.push("n/n/n/util::f".into()); // util E's go
+            }
+            assert_eq!(l.calls(&at(&this, "n")), n_calls, "{this}::n");
+            assert_eq!(
+                l.calls(&at(&this, "down")),
+                vec![at(&next, "down"), at(&this, "n")],
+                "{this}::down"
+            );
+
+            // the next n's mark is only reachable through this remap
+            let mut remap = vec![((970 + k).to_string(), at(&next, "mark"))];
+            let utils: &[(&str, &str)] = match k {
+                2 => &[("982", "x/util::f"), ("933", "983")], // util B's f and its counter go
+                3 => &[("984", "n/n/n/util::f"), ("n/n/n/util::f", "986")], // util E's go is its f
+                4 => &[("985", "z/util::f")],                 // util C's f, not util B's
+                _ => &[],
+            };
+            remap.extend(pairs(utils));
+            assert_eq!(l.remap(&at(&this, "down"), 1), remap, "{this}::down");
+        }
+        // add util::go, util::same with util B's and util C's aliases
+        for routine in [at(&tower(2), "n"), at(&tower(4), "n")] {
+            assert!(matches!(
+                l.routine(&routine).instructions[2].args.as_slice(),
+                [TasmValue::Counter(933), TasmValue::Number(n)] if *n == 7.0
+            ));
+        }
+
+        // ---- the utils ----
+        // util B's and util C's f, and util D's same, which imports util C
+        for (routine, idx) in [("x/util::f", 0), ("z/util::f", 0), ("y/util::same", 1)] {
+            assert!(matches!(
+                l.routine(routine).instructions[idx].args.as_slice(),
+                [TasmValue::Counter(933), TasmValue::Number(n)] if *n == 7.0
+            ));
+        }
+        assert_eq!(l.calls("n/n/n/util::f"), s(&["n/n/n/util::f"]));
+
+        // ---- lib, lib.v2, lib (1) and the two consts ----
+        assert_eq!(l.calls("lib::a"), s(&["lib.v2::a", "lib::b"]));
+        assert_eq!(l.remap("lib::a", 2), pairs(&[("9998", "942")])); // lib's consts
+        assert!(matches!(
+            l.routine("lib::b").instructions[1].args.as_slice(),
+            [TasmValue::Counter(142), TasmValue::Number(n)] if *n == 7.0
+        ));
+        assert_eq!(
+            l.calls("lib (1)::a"),
+            s(&["lib::a", "g950", "y/util::same"])
+        );
+        assert_eq!(
+            l.remap("lib (1)::a", 3),
+            pairs(&[
+                ("987", "950"), // util D's go is a group
+                ("y/util::same", "988"),
+                ("remap::r", "remap::s"), // only reachable through this remap
+            ])
+        );
+
+        // ---- names that look like something else ----
+        assert!(matches!(
+            l.routine("c1::r").instructions[0].args[0],
+            TasmValue::Counter(1)
+        ));
+        assert_eq!(l.calls("g5::r"), s(&["g951"]));
+        assert!(matches!(
+            l.routine("literally/POINTS::r").instructions[0].args[0],
+            TasmValue::GDItem(_)
+        ));
+        assert!(matches!(
+            l.routine("literally/0x1F::r").instructions[0].args[1],
+            TasmValue::Number(n) if n == 31.0
+        ));
+        assert_eq!(l.calls("literally/main::main"), s(&["n/n::n"]));
+        assert_eq!(l.calls(".hidden::r"), s(&["util::same"]));
+        assert_eq!(l.calls(&at(FIRE, "burn")), vec![at(FINAL, "r")]);
+
+        // ---- the lattice ----
+        for k in 0..=14 {
+            let (this, next) = (lattice(k), lattice(k + 1));
+            let mut calls = vec![at(&next, "f"); 3];
+            if k < 14 {
+                calls.push(at(&lattice(k + 2), "f"));
+            }
+            calls.push(at(&this, "g"));
+            assert_eq!(l.calls(&at(&this, "f")), calls, "{this}::f");
+            // `spawn g | remap` is the last instruction, and every instruction before it calls once
+            assert_eq!(
+                l.remap(&at(&this, "f"), calls.len() - 1),
+                vec![((600 + k).to_string(), at(&next, "g"))],
+                "{this}::f"
+            );
+        }
+        assert_eq!(l.calls("lattice/l15::f"), s(&["n/n::n"]));
     }
 
     // ---- things that have to fail ----

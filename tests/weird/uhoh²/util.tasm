@@ -1,0 +1,11 @@
+; util A, the one next to main. there are five files called util in here
+_init:
+    alias go, same                                  ; util::go is util::same, but only in this util
+    alias helper, c41                               ; main has a routine called helper. this is a counter
+
+same:
+    add c101, 1
+
+other:
+    spawn same
+    add helper, 1                                   ; never linked
