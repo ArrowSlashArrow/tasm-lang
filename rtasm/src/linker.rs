@@ -560,10 +560,22 @@ impl<'a> Linker<'a> {
                 .iter()
                 .find(|(a, _)| **a == symbol.ident)
             {
-                Some((_, alias_value)) => match TasmValue::to_value(alias_value) {
-                    Ok(v) => Ok(Symbol::Alias(v)),
-                    Err((etype, msg, code)) => Err(format!("[E{code:0>4}] {etype:?} {msg}")),
-                },
+                Some((_, alias_value)) => {
+                    match tasm.routines.iter().find(|r| r.ident == *alias_value) {
+                        Some(r) => Ok(Symbol::Routine(r)), // if the alias refers to a local routine
+                        None => match TasmValue::to_value(alias_value) {
+                            Ok(TasmValue::RoutineRef(r)) => Err(format!(
+                                "[E0050] Cannot reference an imported routine `{}::{}` by external alias `{alias_value}`.",
+                                r.root.trim_start_matches(r"\\?\"),
+                                r.ident
+                            )),
+                            Ok(v) => Ok(Symbol::Alias(v)),
+                            Err((etype, msg, code)) => {
+                                Err(format!("[E{code:0>4}] {etype:?} {msg}"))
+                            }
+                        },
+                    }
+                }
                 None => Err(format!(
                     "[E0035] Unable to find symbol {}::{}",
                     tasm.fname.trim_start_matches(r"\\?\"),

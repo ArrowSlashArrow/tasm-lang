@@ -289,6 +289,32 @@ IDs used to pass arguments. Check the groups with `tasmc -l`, and pass arguments
 IDs that no spawned routine uses as a group, or copy the result after the spawn instead
 of remapping it. Remap keys written as plain numbers or groups are not checked, since
 those are often meant to remap groups.",
+    "E0050: Cannot reference an imported routine by external alias
+    
+Spawning an external routine that was referenced by an external alias is not allowed:
+
+; main.tasm
+_init:
+    import lib
+    
+_start:
+    spawn lib::runner
+    
+; lib.tasm
+_init:
+    import lib2
+    alias runner, lib2::helper  ; not allowed.
+    
+This is a bad practice that would lead to recursive import resolution, when the smarter
+thing is to just import the library that needs to be spawned, since all items of a
+module are accessible by any other module:
+
+; main.tasm
+_init:
+    import lib2
+
+_start:
+    spawn lib2::helper"
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.

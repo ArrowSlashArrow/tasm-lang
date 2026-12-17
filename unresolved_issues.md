@@ -235,10 +235,10 @@ wontfix -->
 
 **Potential fixes:** Deduplicate by mangled identity, and assert that groups are unique.
 
-### 5.7 🟡 Imported aliases aren't resolved like local ones
+<!-- ### 5.7 🟡 Imported aliases aren't resolved like local ones
 **Files:** `rtasm/src/linker.rs:170-193, 545-556`
 
-**Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines.
+**Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines. -->
 
 <!-- ### 5.9 ⚪ Windows verbatim paths in output
 **Files:** `rtasm/src/main.rs:174`, `rtasm/src/linker.rs:704`

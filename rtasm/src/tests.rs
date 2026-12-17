@@ -132,7 +132,7 @@ tasm_test!("remap_group_collision", true);
 tasm_test!("modifier_limit", true);
 tasm_test!("fork_flags", true);
 tasm_test!("fork_old_flags", false);
-tasm_test!("unlinked_alias_routine", false);
+tasm_test!("unlinked_alias_routine", true);
 tasm_test!("concurrent", true);
 tasm_test!("correct", true);
 tasm_test!("diamond_dependency", true);
@@ -155,6 +155,7 @@ tasm_test!("no_entry_point", false);
 // tasm_test!("no_memory", false, compile);
 tasm_test!("recursive", true);
 tasm_test!("remap_alias", true);
+tasm_test!("spawn_external_aliased_routine", true);
 tasm_test!("tab_spacing", true);
 tasm_test!("timer_not_counter", false);
 tasm_test!("timerops", true);
@@ -529,8 +530,8 @@ fn same_named_routines_link_to_their_own_module() {
     let program = link("link_same_name");
     let start = routine(&program, "_start");
     let main_helper = routine(&program, "helper");
-    let run = routine(&program, "link_same_name_lib::run");
-    let lib_helper = routine(&program, "link_same_name_lib::helper");
+    let run = routine(&program, "test_lib::run_helper");
+    let lib_helper = routine(&program, "test_lib::helper");
 
     assert_ne!(main_helper.group, lib_helper.group);
     assert_eq!(spawned_group(start, 0), main_helper.group);

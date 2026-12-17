@@ -8,6 +8,6 @@ _init:
     mov c2, 3
 
 _start:
-    spawn math::mod             | ordered:false
+    spawn math::modulo          | ordered:false
     mov c4, 2
     spawn debug::assert_eq_int  | ordered:false remap: {c1 = c3, c2 = c4}
