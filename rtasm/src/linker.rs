@@ -244,7 +244,7 @@ impl<'a> Linker<'a> {
                 if !is_done {
                     return Err(anyhow!(
                         "[E0045] Circular dependency detected between {} and {dependency}",
-                        parent_module_fname
+                        parent_module_fname.trim_start_matches(r"\\?\")
                     ));
                 }
             }
@@ -566,7 +566,8 @@ impl<'a> Linker<'a> {
                 },
                 None => Err(format!(
                     "[E0035] Unable to find symbol {}::{}",
-                    tasm.fname, symbol.ident
+                    tasm.fname.trim_start_matches(r"\\?\"),
+                    symbol.ident
                 )),
             },
         }

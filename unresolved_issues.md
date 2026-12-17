@@ -240,14 +240,14 @@ wontfix -->
 
 **Problem:** External alias values go through `TasmValue::to_value` only. An alias in a library whose value is a routine name becomes a `String`, not that library's routine. Local aliases do resolve to routines.
 
-### 5.9 ⚪ Windows verbatim paths in output
+<!-- ### 5.9 ⚪ Windows verbatim paths in output
 **Files:** `rtasm/src/main.rs:174`, `rtasm/src/linker.rs:704`
 
 **Problem:** `canonicalize()` produces `\\?\C:\...` paths, which appear in every error message. Error headers also print them Debug-escaped (`"\\\\?\\C:\\..."`).
 
-**Potential fixes:** Use the `dunce` crate, or strip the prefix for display. Print paths with `Display`.
+**Potential fixes:** Use the `dunce` crate, or strip the prefix for display. Print paths with `Display`. -->
 
-### 5.10 🔴 Local routines with the same name in different modules collide during linking (verified)
+<!-- ### 5.10 🔴 Local routines with the same name in different modules collide during linking (verified)
 **File:** `rtasm/src/linker.rs:148, 292, 308, 312-315, 325-327, 394-397` (`routine_cache` in `parse_module` and `index_routine_deps`)
 
 **Problem:** `index_routine_deps` records the routines it has visited in `routine_cache`, keyed by `symbol.hashable()`, which is only `(root, ident)`. A local reference has `root = None`, so a local `helper` in module `a` and a local `helper` in module `b` both get the key `(None, "helper")`. The check at line 325 then skips whichever is reached second, and it never gets linked:
@@ -271,7 +271,7 @@ Two smaller problems with `routine_cache`:
 - At line 325, build the key from the symbol's resolved module: `dependency_path` for a local symbol, or `routine_dependency_path` from lines 331-332 for an external one. That means the check moves after line 332 in the external branch.
 - Line 168 (`routine_cache.get(&symbol.hashable()).unwrap().0.group`) can become `r.group` (line 154): mangling doesn't change the group.
 - Lines 208-210 become `added_routines.extend(linked)`.
-- The regression test exists: `tests/link_local_collision.tasm` and the test `local_routines_of_different_libraries_dont_collide`, which is `#[ignore]`d until this is fixed. Remove the `#[ignore]`.
+- The regression test exists: `tests/link_local_collision.tasm` and the test `local_routines_of_different_libraries_dont_collide`, which is `#[ignore]`d until this is fixed. Remove the `#[ignore]`. -->
 
 <!-- ### 5.11 ⚪ Symbol lookup is written four times
 **File:** `rtasm/src/linker.rs:149-194` (`parse_module`), `338-390` (`index_routine_deps`), `482-508` (`resolve_unparsed_entry` in `post_link_processing`), `532-565` (routine arguments in `post_link_processing`)
