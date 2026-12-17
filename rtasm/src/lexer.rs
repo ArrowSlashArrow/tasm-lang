@@ -369,7 +369,7 @@ impl Tasm {
                     curr_line,
                     curr_routine.ident.clone(),
                     "Trailing commas are not allowed.".to_string(),
-                    22,
+                    16,
                 );
                 return;
             }

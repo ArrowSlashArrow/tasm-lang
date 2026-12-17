@@ -1007,17 +1007,7 @@ pub fn instcoll(args: HandlerArgs) -> HandlerReturn {
     let c1 = args.args[2].to_collblock().unwrap();
     let c2 = args.args[3].to_collblock().unwrap();
 
-    if !validate_hitboxes(c1, c2) {
-        return Err(TasmError {
-            etype: TasmErrorType::InvalidInstruction,
-            file: String::new(),
-            routine: String::new(),
-            line: Some(args.line),
-            details: format!("Cannot detect collision between {c1:?} and {c2:?}"),
-            errcode: 48,
-            is_warn: false,
-        });
-    }
+    validate_hitboxes(c1, c2, args.line)?;
 
     let mut coll_cfg = InstantCollTrigger {
         true_id: g1,
@@ -1050,17 +1040,7 @@ pub fn coll(args: HandlerArgs) -> HandlerReturn {
     let c1 = args.args[1].to_collblock().unwrap();
     let c2 = args.args[2].to_collblock().unwrap();
 
-    if !validate_hitboxes(c1, c2) {
-        return Err(TasmError {
-            etype: TasmErrorType::InvalidInstruction,
-            file: String::new(),
-            routine: String::new(),
-            line: Some(args.line),
-            details: format!("Cannot detect collision between {c1:?} and {c2:?}"),
-            errcode: 48,
-            is_warn: false,
-        });
-    }
+    validate_hitboxes(c1, c2, args.line)?;
 
     let mut coll_cfg = CollisionTrigger {
         target_id: g1,

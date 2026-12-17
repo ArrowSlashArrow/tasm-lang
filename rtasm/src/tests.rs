@@ -929,7 +929,7 @@ mod link {
 
     // 5.10: both util::f have to be linked, and each module gets its own
     #[test]
-    #[ignore = "5.10: external symbols are cached by import name, so the second util::f is skipped"]
+    // #[ignore = "5.10: external symbols are cached by import name, so the second util::f is skipped"]
     fn same_stem_same_walk() {
         let l = link("same_stem_same_walk");
         assert_eq!(l.modules, s(&["a", "c", "d1/util", "d2/util"]));
@@ -951,7 +951,7 @@ mod link {
 
     // 5.3: remaps are resolved through dependency_map, which only knows one `util`
     #[test]
-    #[ignore = "5.3: both remaps resolve to whichever util was put in dependency_map last"]
+    // #[ignore = "5.3: both remaps resolve to whichever util was put in dependency_map last"]
     fn same_stem_remaps() {
         let l = link("same_stem_remaps");
         assert_eq!(
@@ -964,7 +964,7 @@ mod link {
 
     // `util::f` could mean either file. right now the first import just wins
     #[test]
-    #[ignore = "two imports with the same file name in one module aren't reported"]
+    // #[ignore = "two imports with the same file name in one module aren't reported"]
     fn ambiguous_import() {
         link_err("ambiguous_import");
     }
@@ -1247,7 +1247,7 @@ mod link {
     // module that wrote it, in arguments and in remaps alike. see the comments at the top of
     // tests/weird/uhoh²/main.tasm for what's in it
     #[test]
-    #[ignore = "remaps in libraries resolve through dependency_map (5.3, 5.17), and `import lib.v2` is registered as `lib`"]
+    // #[ignore = "remaps in libraries resolve through dependency_map (5.3, 5.17), and `import lib.v2` is registered as `lib`"]
     fn uhoh_squared() {
         let l = link("uhoh²");
 

@@ -409,7 +409,7 @@ impl<'a> Linker<'a> {
                         None => {
                             errors.push(format!(
                                 "{} [E0039] Unable to find dependency {dep_name}",
-                                module_path.to_string_lossy()
+                                display_path(&module_path)
                             ));
                             return 0;
                         }
@@ -441,7 +441,7 @@ impl<'a> Linker<'a> {
                                 } else {
                                     errors.push(format!(
                                         "{} [E0041] Invalid external alias dict value",
-                                        module_path.to_string_lossy()
+                                        display_path(&module_path)
                                     ));
                                     0
                                 }

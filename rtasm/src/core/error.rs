@@ -154,11 +154,7 @@ This error is emitted if the compiler tries to parse an invalid hexadecimal valu
 This error is emitted if there is more than one pipe | in an instruction line. This character
 is used to denote that flag arguments follow it on this line. In TASM, only one pipe is used
 to denote this.",
-    "E0022: Trailing commas are not allowed.
-    
-Usually this is unintentional and happens when there is a trailing comma at the end 
-of the line, causing the compiler to parse an extra string argument, which may trip E0027.
-This is caught by this error to prevent such mistakes.",
+    "E0022: ---",
     "E0023: Cannot define an alias outside of the init routine.
 
 The ALIAS instruction is an instruction for the compiler and less so for the program.
@@ -314,7 +310,12 @@ _init:
     import lib2
 
 _start:
-    spawn lib2::helper"
+    spawn lib2::helper",
+    "E0051: Cannot detect collision between hitboxes.
+    
+This error is emitted when a pair of hitboxes not representible in a collision 
+trigger (or instant collision trigger, depending on the instruction) is passed
+to a COLL instruction."
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.

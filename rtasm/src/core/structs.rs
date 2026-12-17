@@ -11,7 +11,7 @@ use gdlib::cclocallevels::gdobj::{GDObject, meta::GDObjConfig, structs::Item};
 use crate::core::{
     HandlerFn,
     consts::GROUP_LIMIT,
-    error::{ParseErrorType, TasmError},
+    error::{ParseErrorType, TasmError, TasmErrorType},
     flags::Flag,
     structs::SymbolValue::NotFound,
 };
@@ -62,12 +62,24 @@ impl Hitbox {
     }
 }
 
-pub fn validate_hitboxes(a: Hitbox, b: Hitbox) -> bool {
-    match b {
+pub fn validate_hitboxes(a: Hitbox, b: Hitbox, line: usize) -> Result<(), TasmError> {
+    if match b {
         Hitbox::Player1 => false,
         Hitbox::EitherPlayer => false,
         Hitbox::Player2 => matches!(a, Hitbox::Player1),
         Hitbox::CollBlock(_) => true,
+    } {
+        Ok(())
+    } else {
+        Err(TasmError {
+            etype: TasmErrorType::InvalidInstruction,
+            file: String::new(),
+            routine: String::new(),
+            line: Some(line),
+            details: format!("Cannot detect collision between {a:?} and {b:?}"),
+            errcode: 51,
+            is_warn: false,
+        })
     }
 }
 
