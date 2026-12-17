@@ -15,8 +15,7 @@ use crate::{
         },
         print_errors,
         structs::{
-            Instruction, Routine, SymbolPath, SymbolPathIdentifier, SymbolValue, Tasm, TasmValue,
-            fits_arg_signature,
+            Instruction, Routine, SymbolPath, SymbolValue, Tasm, TasmValue, fits_arg_signature,
         },
     },
     instr::{INSTR_SPEC, placeholder_panic_fn},
@@ -35,6 +34,9 @@ pub struct Linker<'a> {
     start_using_this_group: i16,
     verbose: bool,
 }
+
+// key for routine cache
+type RoutineKey = (PathBuf, String);
 
 impl<'a> Linker<'a> {
     pub fn init(args: &'a Args, stdlib_path: &Path, start_group: i16) -> Self {
@@ -117,7 +119,6 @@ impl<'a> Linker<'a> {
                     local_routines,
                     // this module
                     module_path,
-                    &symbol.clone(),
                 )?;
 
                 // aliases will be resolved in `post_processing`
@@ -144,21 +145,20 @@ impl<'a> Linker<'a> {
             // may only be used by routines of the dependency that this module never references.
             // fetch routine and all its subsequent dependency routines.
             // element: (routine, is done)
-            let mut routine_cache: HashMap<SymbolPathIdentifier, Routine> = HashMap::new();
+            let mut routine_cache: HashMap<RoutineKey, Routine> = HashMap::new();
 
             let replace_with_value = match self.find_symbol(&dependency_module, &symbol) {
                 Ok(Symbol::Routine(r)) => {
                     // routines in the same module as that external routine
                     // .clone() is necessary to use routine_cache mutably
+                    let group = r.group;
                     self.index_routine_deps(
                         &mut routine_cache,
                         &r.clone(),
                         &dependency_module.routines.clone(),
                         &dependency_path,
-                        &symbol,
                     )?;
-                    // replace existing symbol with this value
-                    SymbolValue::Group(routine_cache.get(&symbol.hashable()).unwrap().group)
+                    SymbolValue::Group(group)
                 }
                 Ok(Symbol::Alias(a)) => SymbolValue::TasmValue(Box::new(a)),
                 Err(e) => return Err(anyhow!("{e}")),
@@ -264,27 +264,24 @@ impl<'a> Linker<'a> {
     // so a symbol here can refer to just a SymbolPath and also doesn't need to be mutable
     pub fn index_routine_deps(
         &mut self,
-        routine_cache: &mut HashMap<SymbolPathIdentifier, Routine>,
+        routine_cache: &mut HashMap<RoutineKey, Routine>,
         routine: &Routine,
         local_routines: &[Routine],
         dependency_path: &PathBuf,
-        symbol_path: &SymbolPath,
     ) -> Result<()> {
-        // as a rust developer, using all of these .clone()s feels like driving a stake through my heart.
-        // this langauge was made to be performant and memory safe, yet here i am sacrificing the former
-        // in favour of the latter. this code will likely be refactored due to being too slow.
         log!(
             self.verbose,
             "Scanning {}::{} for external symbols.",
             display_path(&dependency_path),
             routine.ident
         );
+        let key = (dependency_path.clone(), routine.ident.clone());
         // log this routine as "incomplete" in the cache
-        routine_cache.insert(symbol_path.hashable(), Routine::default());
+        routine_cache.insert(key.clone(), Routine::default());
         let symbols = scan_referenced_symbols(routine, false);
         if symbols.is_empty() {
             log!(self.verbose, "Routine has no external symbols.");
-            routine_cache.insert(symbol_path.hashable(), mangled(routine, dependency_path));
+            routine_cache.insert(key, mangled(routine, dependency_path));
             return Ok(());
         }
 
@@ -294,14 +291,16 @@ impl<'a> Linker<'a> {
 
         for (symbol, _) in symbols {
             log!(self.verbose, "checking symbol {symbol:?}");
-            if routine_cache.get(&symbol.hashable()).is_some() {
-                continue; // routine is confirmed to exist and we can assume that it will get parsed
-            }
-
             if !symbol.is_local {
                 // this branch assumes that symbol is a routine. it could also be an alias.
                 let (routine_dependency_path, _) =
                     resolve_dependency_path(&symbol, &imports, dependency_path, self.verbose)?;
+
+                if routine_cache
+                    .contains_key(&(routine_dependency_path.clone(), symbol.ident.clone()))
+                {
+                    continue; // routine is confirmed to exist and we can assume that it will get parsed
+                }
 
                 if !self.module_cache.contains_key(&routine_dependency_path) {
                     self.cache_module(&symbol, &imports[..], fname.clone(), dependency_path)?;
@@ -319,9 +318,12 @@ impl<'a> Linker<'a> {
                     &r.clone(),
                     &routine_dependency.0.routines.clone(),
                     &routine_dependency_path,
-                    &symbol,
                 )?;
             } else {
+                if routine_cache.contains_key(&(dependency_path.clone(), symbol.ident.clone())) {
+                    continue;
+                }
+
                 let Some(r) = local_routines.iter().find(|r| r.ident == symbol.ident) else {
                     log!(
                         self.verbose,
@@ -337,17 +339,11 @@ impl<'a> Linker<'a> {
                         symbol.ident
                     ));
                 };
-                self.index_routine_deps(
-                    routine_cache,
-                    r,
-                    local_routines,
-                    dependency_path,
-                    &symbol,
-                )?;
+                self.index_routine_deps(routine_cache, r, local_routines, dependency_path)?;
             }
         }
 
-        routine_cache.insert(symbol_path.hashable(), mangled(routine, dependency_path));
+        routine_cache.insert(key, mangled(routine, dependency_path));
         Ok(())
     }
 
@@ -404,8 +400,8 @@ impl<'a> Linker<'a> {
                     // this can be either a routine id or an alias
                     // since an alias and routine can't have a name collision, order shouldn't matter here
                     let dep_name = match &p.is_local {
-                        true => &p.root,
-                        false => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
+                        false => &p.root,
+                        true => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
                     };
 
                     let dep_path = match self.dependency_map.get(dep_name) {

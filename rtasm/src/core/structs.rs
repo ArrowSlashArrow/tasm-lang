@@ -79,12 +79,6 @@ pub struct SymbolPath {
     pub assigned_value: SymbolValue, // group assigned during binding stage for a single module
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SymbolPathIdentifier {
-    pub root: String,
-    pub ident: String,
-}
-
 impl SymbolPath {
     pub fn has_known_value(&self) -> bool {
         !matches!(self.assigned_value, SymbolValue::NotFound)
@@ -102,13 +96,6 @@ impl SymbolPath {
             SymbolValue::NotFound => None,
             SymbolValue::Group(g) => Some(TasmValue::Group(*g)),
             SymbolValue::TasmValue(t) => Some(*t.clone()),
-        }
-    }
-
-    pub fn hashable(&self) -> SymbolPathIdentifier {
-        SymbolPathIdentifier {
-            root: self.root.clone(),
-            ident: self.ident.clone(),
         }
     }
 }
