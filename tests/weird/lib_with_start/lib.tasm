@@ -1,0 +1,5 @@
+_start:
+    add c1, 1
+
+unused:
+    add c2, 1

@@ -1,0 +1,16 @@
+; external symbols in args and remaps, on the same lines and mixed with local ones.
+; the linker keeps two lists of these and walks them side by side (5.12), so the order matters
+_init:
+    import a
+    import b
+
+_start:
+    fe a::x, b::y, c1, 1
+    spawn local | remap: {901 = b::x, a::x = 902}
+    fe local, a::y, c2, 3
+    spawn b::y | remap: {local = a::x, 903 = b::y, a::y = local}
+    sl a::x, c1, 5
+    spawn a::y
+
+local:
+    add c3, 1

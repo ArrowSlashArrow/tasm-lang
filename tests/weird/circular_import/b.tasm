@@ -1,0 +1,5 @@
+_init:
+    import a
+
+pong:
+    spawn a::ping

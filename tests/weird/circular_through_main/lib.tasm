@@ -1,0 +1,5 @@
+_init:
+    import main
+
+call_back:
+    spawn main::target

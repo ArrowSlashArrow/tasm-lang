@@ -1,0 +1,7 @@
+_init:
+    import c
+    import d
+
+top:
+    spawn c::mid
+    spawn d::mid

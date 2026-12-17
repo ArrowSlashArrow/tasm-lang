@@ -1,0 +1,6 @@
+hot:
+    add c1, 1
+
+other:
+    spawn hot
+    spawn hot

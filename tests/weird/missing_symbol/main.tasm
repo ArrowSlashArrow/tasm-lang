@@ -1,0 +1,6 @@
+; lib exists but has no routine or alias called `nope`
+_init:
+    import lib
+
+_start:
+    spawn lib::nope

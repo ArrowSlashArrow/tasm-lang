@@ -1,0 +1,11 @@
+; every module has a routine called `f` (and one called `g`), and each local `spawn f`
+; has to go to the `f` of the module it's written in
+_init:
+    import a
+
+_start:
+    spawn f
+    spawn a::g
+
+f:
+    add c1, 1

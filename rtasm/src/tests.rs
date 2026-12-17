@@ -551,3 +551,459 @@ fn local_routines_of_different_libraries_dont_collide() {
     assert_eq!(spawned_group(used, 1), x.group);
     assert_eq!(spawned_group(x, 0), b_helper.group);
 }
+
+// weird linker cases. each folder in tests/weird is its own program with main.tasm as the entry point.
+// these don't just check that it compiles, they check that every module, routine and reference
+// ended up where it should.
+mod link {
+    use std::path::PathBuf;
+
+    use crate::{
+        Args,
+        core::{
+            consts::INIT_ROUTINE,
+            flags::FlagValue,
+            structs::{Routine, Tasm, TasmValue},
+        },
+        linker::Linker,
+    };
+
+    struct Linked {
+        program: Tasm,
+        // every module the linker loaded (not main), relative to the case folder, e.g. `d1/util`
+        modules: Vec<String>,
+        dir: String,
+    }
+
+    // windows canonical paths start with \\?\ and mangled names don't, so get rid of it
+    // and use / everywhere so the names look the same on every os
+    fn normalize(path: &str) -> String {
+        path.trim_start_matches(r"\\?\").replace('\\', "/")
+    }
+
+    // case folder relative path of a module, without the .tasm
+    fn module_name(dir: &str, path: &str) -> String {
+        let path = normalize(path);
+        let rel = path
+            .strip_prefix(dir)
+            .and_then(|p| p.strip_prefix('/'))
+            .unwrap_or(&path);
+        rel.strip_suffix(".tasm").unwrap_or(rel).to_string()
+    }
+
+    // same steps as parse_main, but the linker sticks around so we can see what modules it loaded.
+    // errors come back as text instead of getting printed
+    fn try_link(case: &str) -> Result<Linked, String> {
+        let dir = PathBuf::from("../tests/weird")
+            .join(case)
+            .canonicalize()
+            .unwrap_or_else(|e| panic!("no case called {case}: {e}"));
+        let main = dir.join("main.tasm");
+
+        let mut args = Args::test_args(main.to_string_lossy().into(), true);
+        args.no_log = true;
+        let stdlib = tasmc::lexer::stdlib_dir();
+        let mut linker = Linker::init(&args, &stdlib, args.group_offset);
+
+        let mut program = linker
+            .parse_module(&main, true)
+            .map_err(|e| e.to_string())?;
+        linker
+            .post_link_processing(&mut program, &main)
+            .map_err(|e| e.join("\n"))?;
+
+        let dir = normalize(&dir.to_string_lossy());
+        let mut modules = linker
+            .module_cache
+            .keys()
+            .filter(|k| **k != main)
+            .map(|k| module_name(&dir, &k.to_string_lossy()))
+            .collect::<Vec<_>>();
+        modules.sort();
+
+        let linked = Linked {
+            program,
+            modules,
+            dir,
+        };
+        linked.check();
+        Ok(linked)
+    }
+
+    fn link(case: &str) -> Linked {
+        try_link(case).unwrap_or_else(|e| panic!("linking {case} failed:\n{e}"))
+    }
+
+    // the error text, for cases that have to fail
+    fn link_err(case: &str) -> String {
+        match try_link(case) {
+            Ok(l) => panic!(
+                "{case} linked but it shouldn't have. routines: {:?}",
+                l.routines()
+            ),
+            Err(e) => e,
+        }
+    }
+
+    impl Linked {
+        // `module::routine` with module relative to the case folder, or just `routine` if it's from main
+        fn name(&self, r: &Routine) -> String {
+            match r.ident.rsplit_once("::") {
+                Some((path, ident)) => format!("{}::{ident}", module_name(&self.dir, path)),
+                None => r.ident.clone(),
+            }
+        }
+
+        // everything that got linked, minus _init
+        fn routines(&self) -> Vec<String> {
+            let mut names = self
+                .program
+                .routines
+                .iter()
+                .filter(|r| r.ident != INIT_ROUTINE)
+                .map(|r| self.name(r))
+                .collect::<Vec<_>>();
+            names.sort();
+            names
+        }
+
+        fn routine(&self, name: &str) -> &Routine {
+            let mut found = self
+                .program
+                .routines
+                .iter()
+                .filter(|r| self.name(r) == name);
+            let r = found
+                .next()
+                .unwrap_or_else(|| panic!("{name} wasn't linked. got {:?}", self.routines()));
+            assert!(found.next().is_none(), "{name} was linked twice");
+            r
+        }
+
+        // routine that owns this group, or `g<id>` if it's just a group literal
+        fn group_name(&self, g: i16) -> String {
+            match self
+                .program
+                .routines
+                .iter()
+                .find(|r| r.group == g && r.ident != INIT_ROUTINE)
+            {
+                Some(r) => self.name(r),
+                None => format!("g{g}"),
+            }
+        }
+
+        // every group arg in the routine, in order, as routine names
+        fn calls(&self, name: &str) -> Vec<String> {
+            self.routine(name)
+                .instructions
+                .iter()
+                .flat_map(|i| i.args.iter())
+                .filter_map(|a| match a {
+                    TasmValue::Group(g) => Some(self.group_name(*g)),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        // remap of instruction `idx`. ids that belong to a routine get its name, the rest stay numbers
+        fn remap(&self, name: &str, idx: usize) -> Vec<(String, String)> {
+            let instr = &self.routine(name).instructions[idx];
+            let dict = instr
+                .flags
+                .iter()
+                .find_map(|f| match &f.value {
+                    FlagValue::Dict(d) => Some(d),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{name} instruction {idx} has no remap"));
+            let show = |id: i32| match i16::try_from(id) {
+                Ok(g) if !self.group_name(g).starts_with('g') => self.group_name(g),
+                _ => id.to_string(),
+            };
+            dict.iter().map(|&(k, v)| (show(k), show(v))).collect()
+        }
+
+        // stuff that has to hold for every program that links
+        fn check(&self) {
+            let mut groups = std::collections::HashSet::new();
+            let mut names = std::collections::HashSet::new();
+            for r in self
+                .program
+                .routines
+                .iter()
+                .filter(|r| r.ident != INIT_ROUTINE)
+            {
+                assert!(r.group > 0, "{} has no group", self.name(r));
+                assert!(groups.insert(r.group), "group {} is used twice", r.group);
+                assert!(
+                    names.insert(self.name(r)),
+                    "{} is linked twice",
+                    self.name(r)
+                );
+
+                // nothing should be left unresolved after linking
+                for instr in &r.instructions {
+                    for arg in &instr.args {
+                        assert!(
+                            !matches!(arg, TasmValue::RoutineRef(_)),
+                            "{} still has an unresolved reference {arg:?}",
+                            self.name(r)
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // helper so the expected lists don't need .to_string() everywhere
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    fn pairs(v: &[(&str, &str)]) -> Vec<(String, String)> {
+        v.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
+    }
+
+    // ---- shapes of the import graph ----
+
+    #[test]
+    fn diamond() {
+        let l = link("diamond");
+        assert_eq!(l.modules, s(&["a", "b", "c"]));
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::left", "b::right", "c::leaf"])
+        );
+        assert_eq!(l.calls("_start"), s(&["a::left", "b::right"]));
+        // both sides land on the same copy of leaf
+        assert_eq!(l.calls("a::left"), s(&["c::leaf"]));
+        assert_eq!(l.calls("b::right"), s(&["c::leaf"]));
+    }
+
+    #[test]
+    fn diamond_of_diamonds() {
+        let l = link("diamond_of_diamonds");
+        assert_eq!(l.modules, s(&["a", "b", "c", "d", "e"]));
+        assert_eq!(
+            l.routines(),
+            s(&[
+                "_start",
+                "a::top",
+                "b::top",
+                "c::mid",
+                "d::mid",
+                "e::bottom"
+            ])
+        );
+        for top in ["a::top", "b::top"] {
+            assert_eq!(l.calls(top), s(&["c::mid", "d::mid"]));
+        }
+        for mid in ["c::mid", "d::mid"] {
+            assert_eq!(l.calls(mid), s(&["e::bottom"]));
+        }
+    }
+
+    #[test]
+    fn long_chain() {
+        let l = link("long_chain");
+        let ms = (1..=8).map(|i| format!("m{i}")).collect::<Vec<_>>();
+        assert_eq!(l.modules, ms);
+        assert_eq!(l.calls("_start"), s(&["m1::step", "m8::step"]));
+        for i in 1..8 {
+            assert_eq!(
+                l.calls(&format!("m{i}::step")),
+                vec![format!("m{}::step", i + 1)]
+            );
+        }
+        // end of the chain, also reached straight from main
+        assert!(l.calls("m8::step").is_empty());
+        assert_eq!(l.routines().len(), 9);
+    }
+
+    #[test]
+    fn circular_import() {
+        assert!(link_err("circular_import").contains("[E0045]"));
+    }
+
+    #[test]
+    fn circular_through_main() {
+        assert!(link_err("circular_through_main").contains("[E0045]"));
+    }
+
+    // importing yourself counts as a circle too
+    #[test]
+    fn self_import() {
+        assert!(link_err("self_import").contains("[E0045]"));
+    }
+
+    #[test]
+    fn unused_import() {
+        let l = link("unused_import");
+        // lib isn't even loaded since nothing points into it
+        assert_eq!(l.modules, s(&["used"]));
+        assert_eq!(l.routines(), s(&["_start", "used::thing"]));
+    }
+
+    // same file through `shared/s` and `../shared/s` is one module
+    #[test]
+    fn same_file_two_paths() {
+        let l = link("same_file_two_paths");
+        assert_eq!(l.modules, s(&["shared/s", "sub/b"]));
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "shared/s::thing", "sub/b::other"])
+        );
+        assert_eq!(l.calls("_start"), s(&["shared/s::thing", "sub/b::other"]));
+        assert_eq!(l.calls("sub/b::other"), s(&["shared/s::thing"]));
+    }
+
+    // ---- routines that reference each other ----
+
+    #[test]
+    fn recursion_in_lib() {
+        let l = link("recursion_in_lib");
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "lib::r1", "lib::r2", "lib::r3", "lib::self_loop"])
+        );
+        assert_eq!(
+            l.calls("_start"),
+            s(&["lib::self_loop", "lib::r1", "lib::r3"])
+        );
+        assert_eq!(l.calls("lib::self_loop"), s(&["lib::self_loop"]));
+        assert_eq!(l.calls("lib::r1"), s(&["lib::r2"]));
+        assert_eq!(l.calls("lib::r2"), s(&["lib::r3"]));
+        assert_eq!(l.calls("lib::r3"), s(&["lib::r1"]));
+    }
+
+    #[test]
+    fn reached_twice() {
+        let l = link("reached_twice");
+        assert_eq!(l.routines(), s(&["_start", "b::x", "b::y"]));
+        assert_eq!(l.calls("_start"), s(&["b::x", "b::y"]));
+        assert_eq!(l.calls("b::y"), s(&["b::x"]));
+    }
+
+    #[test]
+    fn many_refs() {
+        let l = link("many_refs");
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "lib::hot", "lib::other", "one", "two"])
+        );
+        assert_eq!(
+            l.calls("_start"),
+            s(&["lib::hot", "lib::hot", "one", "two"])
+        );
+        assert_eq!(l.remap("_start", 3), pairs(&[("901", "lib::hot")]));
+        assert_eq!(
+            l.calls("one"),
+            s(&["lib::hot", "lib::hot", "lib::hot", "lib::hot"])
+        );
+        assert_eq!(l.calls("two"), s(&["lib::hot", "lib::other"]));
+        assert_eq!(l.remap("two", 0), pairs(&[("lib::hot", "902")]));
+        assert_eq!(l.calls("lib::other"), s(&["lib::hot", "lib::hot"]));
+    }
+
+    // ---- names that clash ----
+
+    #[test]
+    fn same_name_everywhere() {
+        let l = link("same_name_everywhere");
+        assert_eq!(
+            l.routines(),
+            s(&[
+                "_start", "a::f", "a::g", "b::f", "b::g", "c::f", "c::g", "f"
+            ])
+        );
+        assert_eq!(l.calls("_start"), s(&["f", "a::g"]));
+        assert_eq!(l.calls("a::g"), s(&["a::f", "b::g"]));
+        assert_eq!(l.calls("b::g"), s(&["b::f", "c::g"]));
+        assert_eq!(l.calls("c::g"), s(&["c::f"]));
+    }
+
+    // 5.10: both util::f have to be linked, and each module gets its own
+    #[test]
+    #[ignore = "5.10: external symbols are cached by import name, so the second util::f is skipped"]
+    fn same_stem_same_walk() {
+        let l = link("same_stem_same_walk");
+        assert_eq!(l.modules, s(&["a", "c", "d1/util", "d2/util"]));
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::used", "c::z", "d1/util::f", "d2/util::f"])
+        );
+        assert_eq!(l.calls("a::used"), s(&["d1/util::f", "c::z"]));
+        assert_eq!(l.calls("c::z"), s(&["d2/util::f"]));
+    }
+
+    #[test]
+    fn same_stem_separate_walks() {
+        let l = link("same_stem_separate_walks");
+        assert_eq!(l.modules, s(&["a", "c", "d1/util", "d2/util"]));
+        assert_eq!(l.calls("a::used"), s(&["d1/util::f"]));
+        assert_eq!(l.calls("c::z"), s(&["d2/util::f"]));
+    }
+
+    // 5.3: remaps are resolved through dependency_map, which only knows one `util`
+    #[test]
+    #[ignore = "5.3: both remaps resolve to whichever util was put in dependency_map last"]
+    fn same_stem_remaps() {
+        let l = link("same_stem_remaps");
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::used", "c::z", "d1/util::f", "d2/util::f"])
+        );
+        assert_eq!(l.remap("a::used", 0), pairs(&[("901", "d1/util::f")]));
+        assert_eq!(l.remap("c::z", 0), pairs(&[("902", "d2/util::f")]));
+    }
+
+    // `util::f` could mean either file. right now the first import just wins
+    #[test]
+    #[ignore = "two imports with the same file name in one module aren't reported"]
+    fn ambiguous_import() {
+        link_err("ambiguous_import");
+    }
+
+    #[test]
+    fn module_named_main() {
+        let l = link("module_named_main");
+        assert_eq!(l.modules, s(&["lib/main"]));
+        assert_eq!(l.routines(), s(&["_start", "f", "lib/main::f"]));
+        assert_eq!(l.calls("_start"), s(&["f", "lib/main::f"]));
+    }
+
+    #[test]
+    fn names_like_modules() {
+        let l = link("names_like_modules");
+        assert_eq!(l.routines(), s(&["_start", "a", "a::a", "a::b", "b::a"]));
+        assert_eq!(l.calls("_start"), s(&["a", "a::a", "a::b", "b::a"]));
+    }
+
+    // the lib's _start is a normal routine, it doesn't replace ours
+    #[test]
+    fn lib_with_start() {
+        let l = link("lib_with_start");
+        assert_eq!(l.routines(), s(&["_start", "lib::_start"]));
+        assert_eq!(l.calls("_start"), s(&["lib::_start"]));
+    }
+
+
+    #[test]
+    fn external_aliases() {
+        let l = link("external_aliases");
+        assert_eq!(l.routines(), s(&["_start", "lib::target"]));
+        let start = &l.routine("_start").instructions;
+        // add lib::COUNTER, lib::AMOUNT -> add c7, 5
+        assert!(matches!(start[0].args[0], TasmValue::Counter(7)));
+        assert!(matches!(start[0].args[1], TasmValue::Number(n) if n == 5.0));
+        // spawn lib::GROUP -> spawn g50
+        assert_eq!(l.calls("_start"), s(&["g50", "lib::target", "g900"]));
+        assert_eq!(
+            l.remap("_start", 3),
+            pairs(&[("901", "lib::target"), ("5", "50")])
+        );
+    }
+}

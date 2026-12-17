@@ -1,0 +1,6 @@
+; the library has its own _start. it's just a routine there, it isn't the program's entry point
+_init:
+    import lib
+
+_start:
+    spawn lib::_start

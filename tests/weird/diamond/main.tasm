@@ -1,0 +1,9 @@
+; main -> a, b -> c
+; c::leaf must be linked once and both a and b must spawn that one copy
+_init:
+    import a
+    import b
+
+_start:
+    spawn a::left
+    spawn b::right

@@ -1,0 +1,8 @@
+_init:
+    alias COUNTER, c7
+    alias AMOUNT, 5
+    alias GROUP, g50
+    alias TARGET, target  ; alias of a routine
+
+target:
+    add c1, 1

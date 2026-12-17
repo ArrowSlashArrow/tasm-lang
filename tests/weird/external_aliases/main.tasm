@@ -1,0 +1,11 @@
+; aliases from another module, used as args and in remaps.
+; an alias of a routine doesn't pull the routine in (see unlinked_alias_routine.tasm),
+; so lib::target gets spawned too
+_init:
+    import lib
+
+_start:
+    add lib::COUNTER, lib::AMOUNT
+    spawn lib::GROUP
+    spawn lib::target
+    spawn g900 | remap: {901 = lib::TARGET, lib::AMOUNT = lib::GROUP}

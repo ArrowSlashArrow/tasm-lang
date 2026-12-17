@@ -1,0 +1,9 @@
+; the library imports the main module back and spawns a routine in it
+_init:
+    import lib
+
+_start:
+    spawn lib::call_back
+
+target:
+    add c1, 1

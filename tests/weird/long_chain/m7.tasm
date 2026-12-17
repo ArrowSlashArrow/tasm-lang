@@ -1,0 +1,6 @@
+_init:
+    import m8
+
+step:
+    add c7, 1
+    spawn m8::step

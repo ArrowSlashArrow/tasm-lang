@@ -1,0 +1,19 @@
+; one routine referenced over and over, from different routines, in args and in remaps.
+; it still gets linked once and every reference gets the same group
+_init:
+    import lib
+
+_start:
+    spawn lib::hot
+    spawn lib::hot
+    spawn one
+    spawn two | remap: {901 = lib::hot}
+
+one:
+    spawn lib::hot
+    se lib::hot, c1, 1
+    fe lib::hot, lib::hot, c1, 2
+
+two:
+    spawn lib::hot | remap: {lib::hot = 902}
+    spawn lib::other

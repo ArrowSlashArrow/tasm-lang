@@ -1,0 +1,8 @@
+; two different modules called util imported into the same file.
+; `util::f` could be either, so this has to be an error instead of picking one
+_init:
+    import d1/util
+    import d2/util
+
+_start:
+    spawn util::f

@@ -1,0 +1,4 @@
+; nothing but aliases
+_init:
+    alias CTR, c21
+    alias AMT, 0x10

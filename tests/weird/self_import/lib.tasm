@@ -1,0 +1,8 @@
+_init:
+    import lib
+
+outer:
+    spawn lib::inner
+
+inner:
+    add c1, 1

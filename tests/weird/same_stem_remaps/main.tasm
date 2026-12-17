@@ -1,0 +1,9 @@
+; like same_stem_separate_walks, but the util routines are only referenced in remaps.
+; remaps get resolved after linking, by module name (5.3)
+_init:
+    import a
+    import c
+
+_start:
+    spawn a::used
+    spawn c::z

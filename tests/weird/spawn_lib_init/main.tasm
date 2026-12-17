@@ -1,0 +1,6 @@
+; _init can't be spawned, not even another module's
+_init:
+    import lib
+
+_start:
+    spawn lib::_init

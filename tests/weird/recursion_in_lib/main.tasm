@@ -1,0 +1,9 @@
+; routine cycles inside a library: one routine spawns itself, and three routines
+; spawn each other in a loop. main enters the loop at two different points.
+_init:
+    import lib
+
+_start:
+    spawn lib::self_loop
+    spawn lib::r1
+    spawn lib::r3

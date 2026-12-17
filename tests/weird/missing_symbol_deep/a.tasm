@@ -1,0 +1,5 @@
+_init:
+    import b
+
+fine:
+    spawn b::nope

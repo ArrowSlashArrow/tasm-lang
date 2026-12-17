@@ -1,0 +1,7 @@
+; a imports b imports a, and the routines actually go around the loop.
+; this has to fail (E0045) instead of looping forever
+_init:
+    import a
+
+_start:
+    spawn a::ping

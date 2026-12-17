@@ -1,0 +1,14 @@
+; routines named the same as modules. `a` is the local routine, `a::a` is a's routine `a`,
+; and `a::b` is a's routine `b`, not the module b
+_init:
+    import a
+    import b
+
+_start:
+    spawn a
+    spawn a::a
+    spawn a::b
+    spawn b::a
+
+a:
+    add c1, 1

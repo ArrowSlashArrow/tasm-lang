@@ -1,0 +1,7 @@
+; `ghost` was never imported
+_init:
+    import lib
+
+_start:
+    spawn lib::yep
+    spawn ghost::boo
