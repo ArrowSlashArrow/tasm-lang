@@ -1,0 +1,10 @@
+; module `main`. `main::` in here means main/main.tasm, not this file and not the real main
+_init:
+    import ../main
+
+main:
+    spawn main::inner
+    spawn f
+
+f:
+    add c9, 1

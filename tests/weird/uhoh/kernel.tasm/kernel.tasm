@@ -1,0 +1,6 @@
+; kernel #2
+quiet:
+    add c20, 1
+
+boot:
+    add c98, 1                                  ; same name as kernel #1's boot, never linked

@@ -1,0 +1,10 @@
+; the shallow `a`
+_init:
+    import ./why would you do this/no really/why
+
+shallow:
+    spawn why::why2
+    add c23, 1
+
+deep:
+    add c24, 1                                  ; not the deep one

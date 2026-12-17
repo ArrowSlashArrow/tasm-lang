@@ -1,0 +1,6 @@
+; util #3
+u2:
+    add c15, 1
+
+same:
+    add c16, 1

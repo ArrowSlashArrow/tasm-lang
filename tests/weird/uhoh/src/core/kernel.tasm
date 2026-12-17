@@ -1,0 +1,18 @@
+; kernel #1. there's another one in kernel.tasm/ (that's a folder)
+_init:
+    import ../src/src/hub                       ; same hub as main's
+    import ../lib/lib/lib/lib
+    import ../../util/util                      ; util #2
+    import ../../nope/nope                      ; also doesn't exist, also never used
+
+boot:
+    spawn hub::tick
+    spawn lib::lib
+    spawn hub                                   ; local routine called hub
+    spawn util::u1 | remap: {904 = lib::lib, kernel = 905}
+
+hub:
+    spawn hub::hub
+
+kernel:
+    add c6, 1

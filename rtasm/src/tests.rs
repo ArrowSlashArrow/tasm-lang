@@ -990,6 +990,56 @@ mod link {
         assert_eq!(l.calls("_start"), s(&["lib::_start"]));
     }
 
+    // ---- flags and aliases ----
+
+    #[test]
+    fn flag_only_reference() {
+        let l = link("flag_only_reference");
+        assert_eq!(l.modules, s(&["dep", "lib"]));
+        // lib::never isn't referenced anywhere
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "dep::deep", "lib::entry", "lib::hidden"])
+        );
+        assert_eq!(l.remap("_start", 0), pairs(&[("901", "lib::entry")]));
+        assert_eq!(l.remap("lib::entry", 0), pairs(&[("902", "lib::hidden")]));
+        assert_eq!(l.calls("lib::hidden"), s(&["dep::deep"]));
+    }
+
+    #[test]
+    fn mixed_args_and_flags() {
+        let l = link("mixed_args_and_flags");
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::x", "a::y", "b::x", "b::y", "local"])
+        );
+        let start = &l.routine("_start").instructions;
+        let group_args = |idx: usize| {
+            start[idx]
+                .args
+                .iter()
+                .filter_map(|a| match a {
+                    TasmValue::Group(g) => Some(l.group_name(*g)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        // one instruction at a time so a shifted index shows up right where it happens
+        assert_eq!(group_args(0), s(&["a::x", "b::y"]));
+        assert_eq!(group_args(1), s(&["local"]));
+        assert_eq!(
+            l.remap("_start", 1),
+            pairs(&[("901", "b::x"), ("a::x", "902")])
+        );
+        assert_eq!(group_args(2), s(&["local", "a::y"]));
+        assert_eq!(group_args(3), s(&["b::y"]));
+        assert_eq!(
+            l.remap("_start", 3),
+            pairs(&[("local", "a::x"), ("903", "b::y"), ("a::y", "local")])
+        );
+        assert_eq!(group_args(4), s(&["a::x"]));
+        assert_eq!(group_args(5), s(&["a::y"]));
+    }
 
     #[test]
     fn external_aliases() {
@@ -1005,5 +1055,211 @@ mod link {
             l.remap("_start", 3),
             pairs(&[("901", "lib::target"), ("5", "50")])
         );
+    }
+
+    // ---- the cursed one ----
+
+    // see the comments in tests/weird/uhoh/main.tasm. checks every module, every routine and every
+    // reference, so if something moves this will tell you exactly what
+    #[test]
+    fn uhoh() {
+        let l = link("uhoh");
+        const WHY: &str = "why would you do this/no really/why";
+        let why = |r: &str| format!("{WHY}::{r}");
+
+        // ./util is the same file as util, so it isn't in here twice. the two that don't exist
+        // and the unused ones never get loaded
+        let mut modules = s(&[
+            "404-consts",
+            "404-not-found",
+            "Shouty",
+            "a",
+            "a/a/a/a/a/a/a/a",
+            "kernel.tasm/kernel",
+            "main/main",
+            "main/main/main",
+            "src/core/kernel",
+            "src/lib/lib/lib/lib",
+            "src/src/src/hub",
+            "util",
+            "util/util",
+            "util/util/util",
+        ]);
+        modules.push(WHY.to_string());
+        modules.sort();
+        assert_eq!(l.modules, modules);
+
+        // not linked: hub::unused_in_hub, lib::_start, util::u0, util::nothing, kernel.tasm/kernel::boot,
+        // a::deep (the shallow one's)
+        let mut routines = s(&[
+            "_start",
+            "f",
+            "hidden",
+            "hub",
+            "404-not-found::found",
+            "Shouty::LOUD",
+            "a::shallow",
+            "a/a/a/a/a/a/a/a::deep",
+            "a/a/a/a/a/a/a/a::deep2",
+            "kernel.tasm/kernel::quiet",
+            "main/main::inner",
+            "main/main/main::f",
+            "main/main/main::main",
+            "src/core/kernel::boot",
+            "src/core/kernel::hub",
+            "src/core/kernel::kernel",
+            "src/lib/lib/lib/lib::lib",
+            "src/lib/lib/lib/lib::lib2",
+            "src/lib/lib/lib/lib::lib3",
+            "src/src/src/hub::_start",
+            "src/src/src/hub::hub",
+            "src/src/src/hub::loop",
+            "src/src/src/hub::secret",
+            "src/src/src/hub::tick",
+            "util::same",
+            "util/util::same",
+            "util/util::u1",
+            "util/util/util::same",
+            "util/util/util::u2",
+        ]);
+        routines.extend([why("why"), why("why2")]);
+        routines.sort();
+        assert_eq!(l.routines(), routines);
+
+        let start = &l.routine("_start").instructions;
+        assert!(matches!(start[7].args[0], TasmValue::Counter(21)));
+        assert!(matches!(start[7].args[1], TasmValue::Number(n) if n == 16.0));
+        let mut start_calls = s(&[
+            "src/src/src/hub::_start",
+            "src/core/kernel::boot",
+            "main/main/main::main",
+            "f",
+            "util::same",
+        ]);
+        start_calls.push(why("why"));
+        start_calls.extend(s(&[
+            "Shouty::LOUD",
+            "a/a/a/a/a/a/a/a::deep",
+            "g900",
+            "src/src/src/hub::tick",
+            "src/core/kernel::boot",
+            "hub",
+            "hidden",
+        ]));
+        assert_eq!(l.calls("_start"), start_calls);
+        assert_eq!(
+            l.remap("_start", 9),
+            pairs(&[
+                ("901", "src/src/src/hub::secret"),
+                ("src/src/src/hub::tick", "902"),
+                ("903", "hidden"),
+            ])
+        );
+        assert_eq!(l.calls("hub"), s(&["src/src/src/hub::hub"]));
+
+        // hub
+        assert_eq!(
+            l.calls("src/src/src/hub::_start"),
+            s(&["src/src/src/hub::tick"])
+        );
+        assert_eq!(
+            l.calls("src/src/src/hub::loop"),
+            s(&["src/src/src/hub::loop"])
+        );
+        assert_eq!(
+            l.calls("src/src/src/hub::secret"),
+            s(&["src/src/src/hub::loop"])
+        );
+        assert_eq!(
+            l.remap("src/src/src/hub::secret", 0),
+            pairs(&[("77", "src/src/src/hub::tick")])
+        );
+
+        // kernel #1 and lib
+        assert_eq!(
+            l.calls("src/core/kernel::boot"),
+            s(&[
+                "src/src/src/hub::tick",
+                "src/lib/lib/lib/lib::lib",
+                "src/core/kernel::hub",
+                "util/util::u1",
+            ])
+        );
+        assert_eq!(
+            l.remap("src/core/kernel::boot", 3),
+            pairs(&[
+                ("904", "src/lib/lib/lib/lib::lib"),
+                ("src/core/kernel::kernel", "905"),
+            ])
+        );
+        assert_eq!(
+            l.calls("src/core/kernel::hub"),
+            s(&["src/src/src/hub::hub"])
+        );
+        assert_eq!(
+            l.calls("src/lib/lib/lib/lib::lib"),
+            s(&["src/lib/lib/lib/lib::lib2", "src/src/src/hub::loop"])
+        );
+        assert_eq!(
+            l.calls("src/lib/lib/lib/lib::lib2"),
+            s(&["src/lib/lib/lib/lib::lib3"])
+        );
+        assert_eq!(
+            l.calls("src/lib/lib/lib/lib::lib3"),
+            s(&["src/lib/lib/lib/lib::lib"])
+        );
+        assert_eq!(
+            l.remap("src/lib/lib/lib/lib::lib3", 0),
+            pairs(&[("906", "src/src/src/hub::hub")])
+        );
+
+        // the utils, mains and kernels that share a name
+        assert_eq!(l.calls("util/util::u1"), s(&["util/util::same"]));
+        assert_eq!(
+            l.calls("main/main/main::main"),
+            s(&["main/main::inner", "main/main/main::f"])
+        );
+        assert_eq!(l.calls("main/main::inner"), s(&["util/util/util::u2"]));
+        assert_eq!(l.calls("Shouty::LOUD"), s(&["kernel.tasm/kernel::quiet"]));
+
+        // why gets reached from main and from ./a.tasm, it's still one module
+        assert_eq!(
+            l.calls(&why("why")),
+            vec!["404-not-found::found".to_string(), why("why2")]
+        );
+        assert_eq!(l.calls(&why("why2")), vec![why("why2")]);
+
+        // the two a's
+        assert_eq!(
+            l.calls("a/a/a/a/a/a/a/a::deep"),
+            s(&[
+                "a::shallow",
+                "util/util/util::same",
+                "a/a/a/a/a/a/a/a::deep2",
+            ])
+        );
+        assert_eq!(l.calls("a::shallow"), vec![why("why2")]);
+    }
+
+    // ---- things that have to fail ----
+
+    #[test]
+    fn missing_symbol() {
+        assert!(link_err("missing_symbol").contains("[E0035]"));
+    }
+
+    #[test]
+    fn missing_symbol_deep() {
+        assert!(link_err("missing_symbol_deep").contains("[E0035]"));
+    }
+
+    #[test]
+    fn missing_module() {
+        assert!(link_err("missing_module").contains("[E0038]"));
+    }
+
+    #[test]
+    fn spawn_lib_init() {
+        link_err("spawn_lib_init");
     }
 }

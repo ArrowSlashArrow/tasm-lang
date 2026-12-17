@@ -1,0 +1,25 @@
+; everyone imports this from somewhere different
+_init:
+    alias SECRET_GROUP, g77
+    alias TICKS, c50
+
+_start:
+    spawn tick
+    add c3, 1
+
+tick:
+    add TICKS, 1
+
+loop:
+    add c4, 1
+    sl loop, c4, 10
+
+hub:
+    add c5, 1
+
+; only ever reached through main's remap
+secret:
+    spawn loop | remap: {SECRET_GROUP = tick}
+
+unused_in_hub:
+    add c99, 1
