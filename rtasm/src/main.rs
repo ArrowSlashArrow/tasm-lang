@@ -200,9 +200,9 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
         Ok(m) => m,
         Err(e) => {
             if !args.no_log {
-                eprintln!("Unable to parse main module: {e}");
+                print_errors(e, "Unable to compile main module");
             }
-            return Err(anyhow!(""));
+            return Err(anyhow!("compile fail"));
         }
     };
 

@@ -245,9 +245,7 @@ in a library file that is only referenced in a flag in the same library file.",
     
 The linker was not able to resolve an imported module's path. Similar to E0038, but 
 tends to occur rarely and on niche edge cases.",
-    "E0044: Unable to compile module
-    
-The linker encountered an error while lexing an imported module.",
+    "E0044: ---",
     "E0045: Circular dependency between modules
     
 The linker encountered a module which indirectly imports itself through another module.
@@ -315,7 +313,12 @@ _start:
     
 This error is emitted when a pair of hitboxes not representible in a collision 
 trigger (or instant collision trigger, depending on the instruction) is passed
-to a COLL instruction."
+to a COLL instruction.",
+    "E0052: Couldn't read file.
+
+A module (the main file or an imported one) exists but could not be read, for example
+because it isn't valid UTF-8 or the compiler isn't allowed to open it. The message
+includes the reason given by the operating system."
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -363,6 +366,11 @@ pub enum TasmErrorType {
     NonInitImport,
     TrailingComma,
     TooMuchPrecision,
+    AliasToImportedRoutine,
+    RoutineNotLinked,
+    CircularDependency,
+    IoError,
+    ModuleNotFound,
 }
 
 impl Error for TasmError {

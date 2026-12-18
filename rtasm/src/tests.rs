@@ -559,6 +559,8 @@ fn local_routines_of_different_libraries_dont_collide() {
 mod link {
     use std::path::PathBuf;
 
+    use tasmc::core::error::TasmError;
+
     use crate::{
         Args,
         core::{
@@ -606,12 +608,17 @@ mod link {
         let stdlib = tasmc::lexer::stdlib_dir();
         let mut linker = Linker::init(&args, &stdlib, args.group_offset);
 
-        let mut program = linker
-            .parse_module(&main, true)
-            .map_err(|e| e.to_string())?;
+        let errmap = |e: Vec<TasmError>| {
+            e.iter()
+                .map(|e| format!("{e}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+
+        let mut program = linker.parse_module(&main, true).map_err(errmap)?;
         linker
             .post_link_processing(&mut program, &main)
-            .map_err(|e| e.join("\n"))?;
+            .map_err(errmap)?;
 
         let dir = normalize(&dir.to_string_lossy());
         let mut modules = linker

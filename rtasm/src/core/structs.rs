@@ -89,6 +89,7 @@ pub struct SymbolPath {
     pub is_local: bool,              // defined in parent?
     pub ident: String,               // ident of routine
     pub assigned_value: SymbolValue, // group assigned during binding stage for a single module
+    pub line: usize,                 // line it was referenced on
 }
 
 impl SymbolPath {
@@ -180,6 +181,7 @@ impl TasmValue {
                 is_local: false,
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
+                line: 0,                  // line maybe filled in later
             }))
         } else if let Some(v) = Self::get_alias_value(s) {
             Ok(v)

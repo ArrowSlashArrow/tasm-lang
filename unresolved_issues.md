@@ -60,6 +60,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
+- 5.4. All errors are TasmErrors that are emitted from the compiler
 - 5.7. An imported alias whose value is a routine of its module resolves to that routine; an imported alias of another module's routine is an error (E0050)
 - 5.8. The MSRV is 1.91.1, which `PathBuf::add_extension` needs
 - 5.9. Paths in output no longer show the Windows `\\?\` prefix or Debug escaping
@@ -211,14 +212,14 @@ wontfix -->
 
 **Potential fixes:** Key dependencies by `(importing module, stem)` or by canonical path, add `IMPORT path AS name`, and error on ambiguous stems.
 
-### 5.4 🟠 Linker errors stop at the first error and use ad-hoc formats
+<!-- ### 5.4 🟠 Linker errors stop at the first error and use ad-hoc formats
 **Files:** `rtasm/src/linker.rs` (many `anyhow!` returns), `rtasm/src/main.rs:199-230`
 
 **Problem:**
 - Linking stops at the first error in `parse_module` (`?`).
 - Errors are formatted strings with hand-written `[E00NN]`, no line numbers or routine names, in three different styles.
 
-**Potential fixes:** Return `Vec<TasmError>` from the linker, and include the file, line and routine of the referencing instruction.
+**Potential fixes:** Return `Vec<TasmError>` from the linker, and include the file, line and routine of the referencing instruction. -->
 
 ### 5.5 🟠 Errors in imported modules can be reported against the wrong file
 **File:** `rtasm/src/linker.rs:508`

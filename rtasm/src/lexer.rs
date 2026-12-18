@@ -330,7 +330,9 @@ impl Tasm {
                     (left, vec![])
                 } else {
                     let flags_parsed =
-                        match FlagParser::init(right, gm, &self.defined_aliases).parse_flags() {
+                        match FlagParser::init(curr_line, right, gm, &self.defined_aliases)
+                            .parse_flags()
+                        {
                             Ok(flags) => flags,
                             Err((err, code)) => {
                                 self.push_error(
@@ -776,32 +778,32 @@ pub fn validate_tasm_value(
     curr_line: usize,
 ) -> Option<TasmValue> {
     // if this is a routine ident, add corresponding group
-    if let TasmValue::String(s) = t {
-        match routine_group_map.get(&s) {
-            Some(&group) => {
-                if group != INIT_PLACEHOLDER_GROUP {
-                    // we must return a routine reference even if this routine has a known assigned group
-                    // so that the linker can resolve any dependency routines of this routine.
-                    // if this value were a group, it would be completely opaque and not resolvable.
-                    Some(TasmValue::RoutineRef(SymbolPath {
-                        root: fname.to_string(),
-                        is_local: true,
-                        ident: s,
-                        assigned_value: SymbolValue::Group(group),
-                    }))
-                } else {
-                    // only throw err if the group is the _init group
-                    errors.push(TasmError {
-                        etype: TasmErrorType::InitRoutineSpawnError,
-                        file: fname.to_string(),
-                        routine: routine.to_string(),
-                        line: Some(curr_line),
-                        details: "Cannot spawn init routine.".to_string(),
-                        errcode: 33,
-                        is_warn: false,
-                    });
-                    None
-                }
+    match t {
+        TasmValue::String(s) => match routine_group_map.get(&s) {
+            Some(&group) if group != INIT_PLACEHOLDER_GROUP => {
+                // we must return a routine reference even if this routine has a known assigned group
+                // so that the linker can resolve any dependency routines of this routine.
+                // if this value were a group, it would be completely opaque and not resolvable.
+                Some(TasmValue::RoutineRef(SymbolPath {
+                    root: fname.to_string(),
+                    is_local: true,
+                    ident: s,
+                    assigned_value: SymbolValue::Group(group),
+                    line: curr_line,
+                }))
+            }
+            Some(_) => {
+                // only throw err if the group is the _init group
+                errors.push(TasmError {
+                    etype: TasmErrorType::InitRoutineSpawnError,
+                    file: fname.to_string(),
+                    routine: routine.to_string(),
+                    line: Some(curr_line),
+                    details: "Cannot spawn init routine.".to_string(),
+                    errcode: 33,
+                    is_warn: false,
+                });
+                None
             }
             None if empty_routines.contains(&s) => {
                 errors.push(TasmError {
@@ -818,9 +820,13 @@ pub fn validate_tasm_value(
                 None
             }
             None => Some(TasmValue::String(s)),
+        },
+        TasmValue::RoutineRef(s) => {
+            let mut symbol = s;
+            symbol.line = curr_line;
+            Some(TasmValue::RoutineRef(symbol))
         }
-    } else {
-        Some(t)
+        _ => Some(t),
     }
 }
 

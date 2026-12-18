@@ -13,7 +13,6 @@ use crate::{
             FlagValue::{self, ExternRefsDict},
             UnparsedDictFlagEntry,
         },
-        print_errors,
         structs::{
             Instruction, Routine, SymbolPath, SymbolValue, Tasm, TasmValue, fits_arg_signature,
         },
@@ -21,13 +20,12 @@ use crate::{
     instr::{INSTR_SPEC, placeholder_panic_fn},
     lexer, log,
 };
-use anyhow::{Result, anyhow};
+
 use tasmc::core::structs::Hitbox;
 
 use crate::Args;
 
-pub struct Linker<'a> {
-    args: &'a Args,
+pub struct Linker {
     pub module_cache: HashMap<PathBuf, (Tasm, bool)>,
     pub dependency_map: HashMap<String, PathBuf>,
     stdlib_path: PathBuf,
@@ -38,10 +36,9 @@ pub struct Linker<'a> {
 // key for routine cache
 type RoutineKey = (PathBuf, String);
 
-impl<'a> Linker<'a> {
-    pub fn init(args: &'a Args, stdlib_path: &Path, start_group: i16) -> Self {
+impl Linker {
+    pub fn init(args: &Args, stdlib_path: &Path, start_group: i16) -> Self {
         Self {
-            args,
             module_cache: HashMap::new(),
             dependency_map: HashMap::new(),
             stdlib_path: stdlib_path.to_path_buf(),
@@ -49,7 +46,11 @@ impl<'a> Linker<'a> {
             verbose: !args.no_log && args.verbose_logs,
         }
     }
-    pub fn parse_module(&mut self, module_path: &PathBuf, has_entry_point: bool) -> Result<Tasm> {
+    pub fn parse_module(
+        &mut self,
+        module_path: &PathBuf,
+        has_entry_point: bool,
+    ) -> Result<Tasm, Vec<TasmError>> {
         log!(self.verbose, "> Parsing {} <", display_path(&module_path));
         // lexed tasm output
         let prev_used_groups = self.start_using_this_group;
@@ -69,7 +70,11 @@ impl<'a> Linker<'a> {
         let all_ext_symbols = module
             .routines
             .iter()
-            .flat_map(|routine| scan_referenced_symbols(routine, true))
+            .flat_map(|routine| {
+                scan_referenced_symbols(routine, true)
+                    .into_iter()
+                    .map(|(symbol, is_in_flag)| (routine.ident.clone(), symbol, is_in_flag))
+            })
             .collect::<Vec<_>>(); // any symbols whose index >= this do not get replaced
 
         if all_ext_symbols.is_empty() {
@@ -92,7 +97,7 @@ impl<'a> Linker<'a> {
 
         let mut mut_symbols_array_idx = 0;
         // evaluate external symbols from here
-        for (symbol, is_in_flag) in all_ext_symbols.iter() {
+        for (referenced_in, symbol, is_in_flag) in all_ext_symbols.iter() {
             // symbol may be either external or local
             // if local, we need to find the routine in this module and cache that routine.
             if symbol.is_local {
@@ -104,9 +109,15 @@ impl<'a> Linker<'a> {
                 {
                     Some(r) => r.clone(),
                     None => {
-                        return Err(anyhow!(
-                            "[E0043] Flag references a routine that does not exist."
-                        ));
+                        return Err(vec![TasmError {
+                            etype: TasmErrorType::BadFlag,
+                            file: display_path(module_path),
+                            routine: referenced_in.clone(),
+                            line: Some(symbol.line),
+                            details: "Flag referenced a routine that does not exist".into(),
+                            errcode: 43,
+                            is_warn: false,
+                        }]);
                     }
                 };
 
@@ -132,6 +143,7 @@ impl<'a> Linker<'a> {
                 &module.imports[..],
                 module.fname.clone(),
                 module_path,
+                referenced_in,
             )?;
             self.dependency_map
                 .insert(symbol.root.clone(), dependency_path.clone());
@@ -161,7 +173,7 @@ impl<'a> Linker<'a> {
                     SymbolValue::Group(group)
                 }
                 Ok(Symbol::Alias(a)) => SymbolValue::TasmValue(Box::new(a)),
-                Err(e) => return Err(anyhow!("{e}")),
+                Err(e) => return Err(vec![located(e, module_path, referenced_in, symbol.line)]),
             };
 
             // now, routine_cache has all the routines this one needs
@@ -189,13 +201,21 @@ impl<'a> Linker<'a> {
         &mut self,
         path: &PathBuf,
         expect_entry_point: bool,
-    ) -> Result<Tasm> {
+    ) -> Result<Tasm, Vec<TasmError>> {
         let file = match fs::read_to_string(path) {
             Ok(f) => f,
             Err(e) => {
                 let msg = format!("Couldn't read file {}! {e}", display_path(&path));
                 log!(self.verbose, err "{msg}");
-                return Err(anyhow!("{msg}"));
+                return Err(vec![TasmError {
+                    etype: TasmErrorType::IoError,
+                    file: display_path(&path),
+                    routine: String::new(),
+                    line: None,
+                    details: msg,
+                    errcode: 52,
+                    is_warn: false,
+                }]);
             }
         };
 
@@ -209,15 +229,7 @@ impl<'a> Linker<'a> {
             &self.stdlib_path,
         ) {
             Ok(t) => t,
-            Err(es) => {
-                if !self.args.no_log {
-                    print_errors(
-                        es,
-                        &format!("[E0044] Unable to compile {}", display_path(&path)),
-                    );
-                }
-                return Err(anyhow!("lexing failed"));
-            }
+            Err(es) => return Err(es),
         };
 
         Ok(tasm)
@@ -229,7 +241,8 @@ impl<'a> Linker<'a> {
         parent_module_imports: &[PathBuf],
         parent_module_fname: String,
         parent_module_path: &Path,
-    ) -> Result<(PathBuf, String)> {
+        referenced_in: &str,
+    ) -> Result<(PathBuf, String), Vec<TasmError>> {
         // this is the module identifier, not its path. look this up in the current module.
         log!(self.verbose, "called cache module with symbol {symbol:?}");
         let (dependency_path, dependency) = resolve_dependency_path(
@@ -237,15 +250,24 @@ impl<'a> Linker<'a> {
             parent_module_imports,
             parent_module_path,
             self.verbose,
-        )?;
+        )
+        .map_err(|e| vec![located(e, parent_module_path, referenced_in, symbol.line)])?;
 
         match self.module_cache.get(&dependency_path) {
-            Some((_mod, is_done)) => {
+            Some((_, is_done)) => {
                 if !is_done {
-                    return Err(anyhow!(
-                        "[E0045] Circular dependency detected between {} and {dependency}",
-                        parent_module_fname.trim_start_matches(r"\\?\")
-                    ));
+                    return Err(vec![TasmError {
+                        etype: TasmErrorType::CircularDependency,
+                        file: display_path(parent_module_path),
+                        routine: referenced_in.to_string(),
+                        line: Some(symbol.line),
+                        details: format!(
+                            "Circular dependency detected between {} and {dependency}",
+                            parent_module_fname.trim_start_matches(r"\\?\")
+                        ),
+                        errcode: 45,
+                        is_warn: false,
+                    }]);
                 }
             }
             None => {
@@ -268,7 +290,7 @@ impl<'a> Linker<'a> {
         routine: &Routine,
         local_routines: &[Routine],
         dependency_path: &PathBuf,
-    ) -> Result<()> {
+    ) -> Result<(), Vec<TasmError>> {
         log!(
             self.verbose,
             "Scanning {}::{} for external symbols.",
@@ -294,7 +316,10 @@ impl<'a> Linker<'a> {
             if !symbol.is_local {
                 // this branch assumes that symbol is a routine. it could also be an alias.
                 let (routine_dependency_path, _) =
-                    resolve_dependency_path(&symbol, &imports, dependency_path, self.verbose)?;
+                    resolve_dependency_path(&symbol, &imports, dependency_path, self.verbose)
+                        .map_err(|e| {
+                            vec![located(e, dependency_path, &routine.ident, symbol.line)]
+                        })?;
 
                 if routine_cache
                     .contains_key(&(routine_dependency_path.clone(), symbol.ident.clone()))
@@ -303,14 +328,27 @@ impl<'a> Linker<'a> {
                 }
 
                 if !self.module_cache.contains_key(&routine_dependency_path) {
-                    self.cache_module(&symbol, &imports[..], fname.clone(), dependency_path)?;
+                    self.cache_module(
+                        &symbol,
+                        &imports[..],
+                        fname.clone(),
+                        dependency_path,
+                        &routine.ident,
+                    )?;
                 }
 
                 let routine_dependency = self.module_cache.get(&routine_dependency_path).unwrap();
                 let r = match self.find_symbol(&routine_dependency.0, &symbol) {
                     Ok(Symbol::Routine(r)) => r,
                     Ok(Symbol::Alias(_)) => continue, // alias resolved in parse_module
-                    Err(e) => return Err(anyhow!(e)),
+                    Err(e) => {
+                        return Err(vec![located(
+                            e,
+                            dependency_path,
+                            &routine.ident,
+                            symbol.line,
+                        )]);
+                    }
                 };
 
                 self.index_routine_deps(
@@ -333,11 +371,18 @@ impl<'a> Linker<'a> {
                             .map(|r| r.ident.clone())
                             .collect::<Vec<_>>()
                     );
-                    return Err(anyhow!(
-                        "[E0037] Unable to find routine {}::{}",
-                        symbol.root,
-                        symbol.ident
-                    ));
+                    return Err(vec![TasmError {
+                        etype: TasmErrorType::InvalidIdentifier,
+                        file: display_path(dependency_path),
+                        routine: routine.ident.clone(),
+                        line: Some(symbol.line),
+                        details: format!(
+                            "Unable to find routine {}::{}",
+                            symbol.root, symbol.ident
+                        ),
+                        errcode: 37,
+                        is_warn: false,
+                    }]);
                 };
                 self.index_routine_deps(routine_cache, r, local_routines, dependency_path)?;
             }
@@ -352,7 +397,7 @@ impl<'a> Linker<'a> {
         &self,
         module: &mut Tasm,
         module_path: &Path,
-    ) -> Result<i16, Vec<String>> {
+    ) -> Result<i16, Vec<TasmError>> {
         // these happen here:
         // * remove duplicate routines and compress the routine groups
         // * re-parse ExternRefDict flags with new aliases
@@ -373,15 +418,29 @@ impl<'a> Linker<'a> {
             .copied()
             .max()
             .unwrap_or(module.group_offset);
-        // a group without a mapping belongs to a routine that was never linked
-        let regroup = |group: i16, symbol: &str, errors: &mut Vec<String>| -> i16 {
+        // a group without a mapping belongs to a routine that was never linked.
+        // `referenced_in` and `line` are where `symbol` is referenced.
+        let regroup = |group: i16,
+                       symbol: &str,
+                       referenced_in: &str,
+                       line: usize,
+                       errors: &mut Vec<TasmError>|
+         -> i16 {
             match group_map.get(&group) {
                 Some(&g) => g,
                 None => {
-                    errors.push(format!(
-                    "{} [E0040] Routine {symbol} is referenced but was not linked into the program",
-                    display_path(&module_path)
-                ));
+                    let (file, routine) = routine_location(referenced_in, module_path);
+                    errors.push(TasmError {
+                        etype: TasmErrorType::RoutineNotLinked,
+                        file,
+                        routine,
+                        line: Some(line),
+                        details: format!(
+                            "Routine {symbol} is referenced but was not linked into the program"
+                        ),
+                        errcode: 40,
+                        is_warn: false,
+                    });
                     0
                 }
             }
@@ -393,7 +452,8 @@ impl<'a> Linker<'a> {
         }
 
         let resolve_unparsed_entry = |foreign_key: &UnparsedDictFlagEntry,
-                                      errors: &mut Vec<String>|
+                                      errors: &mut Vec<TasmError>,
+                                      routine_ident: &str|
          -> i32 {
             match foreign_key {
                 UnparsedDictFlagEntry::Path(p) => {
@@ -401,16 +461,30 @@ impl<'a> Linker<'a> {
                     // since an alias and routine can't have a name collision, order shouldn't matter here
                     let dep_name = match &p.is_local {
                         false => &p.root,
-                        true => return regroup(p.get_group().unwrap(), &p.ident, errors) as i32,
+                        true => {
+                            return regroup(
+                                p.get_group().unwrap(),
+                                &p.ident,
+                                routine_ident,
+                                p.line,
+                                errors,
+                            ) as i32;
+                        }
                     };
 
                     let dep_path = match self.dependency_map.get(dep_name) {
                         Some(dep) => dep,
                         None => {
-                            errors.push(format!(
-                                "{} [E0039] Unable to find dependency {dep_name}",
-                                display_path(&module_path)
-                            ));
+                            let (file, routine) = routine_location(routine_ident, module_path);
+                            errors.push(TasmError {
+                                etype: TasmErrorType::ModuleNotFound,
+                                file,
+                                routine,
+                                line: Some(p.line),
+                                details: format!("Unable to find dependency {dep_name}"),
+                                errcode: 39,
+                                is_warn: false,
+                            });
                             return 0;
                         }
                     };
@@ -419,9 +493,13 @@ impl<'a> Linker<'a> {
                     let dep_module = self.module_cache.get(dep_path).unwrap();
 
                     match self.find_symbol(&dep_module.0, p) {
-                        Ok(Symbol::Routine(r)) => {
-                            regroup(r.group, &format!("{dep_name}::{symbol_name}"), errors) as i32
-                        }
+                        Ok(Symbol::Routine(r)) => regroup(
+                            r.group,
+                            &format!("{dep_name}::{symbol_name}"),
+                            routine_ident,
+                            p.line,
+                            errors,
+                        ) as i32,
                         Ok(Symbol::Alias(a)) => match a {
                             // an ID literal is kept as is, a routine of the dependency gets its linked group
                             TasmValue::CollBlock(Hitbox::CollBlock(b)) => b as i32,
@@ -434,21 +512,40 @@ impl<'a> Linker<'a> {
                                 if let TasmValue::String(s) = a
                                     && let Some(g) =
                                         dep_module.0.routine_group_map.get(&s).map(|&g| {
-                                            regroup(g, &format!("{dep_name}::{s}"), errors) as i32
+                                            regroup(
+                                                g,
+                                                &format!("{dep_name}::{s}"),
+                                                routine_ident,
+                                                p.line,
+                                                errors,
+                                            ) as i32
                                         })
                                 {
                                     g
                                 } else {
-                                    errors.push(format!(
-                                        "{} [E0041] Invalid external alias dict value",
-                                        display_path(&module_path)
-                                    ));
+                                    let (file, routine) =
+                                        routine_location(routine_ident, module_path);
+                                    errors.push(TasmError {
+                                        etype: TasmErrorType::InvalidIdentifier,
+                                        file,
+                                        routine,
+                                        line: Some(p.line),
+                                        details: format!("Invalid external alias dict value"),
+                                        errcode: 41,
+                                        is_warn: false,
+                                    });
                                     0
                                 }
                             }
                         },
                         Err(e) => {
-                            errors.push(format!("{} [E0040] Error parsing external symbol {dep_name}::{symbol_name} : {e}", display_path(&module_path)));
+                            let (file, routine) = routine_location(routine_ident, module_path);
+                            errors.push(TasmError {
+                                file,
+                                routine,
+                                line: Some(p.line),
+                                ..e
+                            });
                             0
                         }
                     }
@@ -484,18 +581,33 @@ impl<'a> Linker<'a> {
                                 Ok(Symbol::Routine(r)) => TasmValue::Group(regroup(
                                     r.group,
                                     &format!("{module}::{}", symbol.ident),
+                                    &routine.ident,
+                                    symbol.line,
                                     &mut errors,
                                 )),
                                 Ok(Symbol::Alias(a)) => a,
                                 Err(e) => {
-                                    errors.push(e);
+                                    let (file, rname) =
+                                        routine_location(&routine.ident, module_path);
+                                    errors.push(TasmError {
+                                        file,
+                                        routine: rname,
+                                        line: Some(symbol.line),
+                                        ..e
+                                    });
                                     continue 'instrs;
                                 }
                             };
                             value
                         } else if let Some(group) = symbol.get_group() {
                             // a routine (an alias value stays as it is, even if it is a group)
-                            TasmValue::Group(regroup(group, &symbol.ident, &mut errors))
+                            TasmValue::Group(regroup(
+                                group,
+                                &symbol.ident,
+                                &routine.ident,
+                                symbol.line,
+                                &mut errors,
+                            ))
                         } else {
                             symbol.get_value().unwrap()
                         };
@@ -505,14 +617,17 @@ impl<'a> Linker<'a> {
                 if instr.handler_fn as usize == placeholder_panic_fn as *const () as usize {
                     // find the handler function
 
-                    match find_handler_for_instr(instr, &module.fname, routine.ident.clone()) {
+                    let (file, rname) = routine_location(&routine.ident, module_path);
+                    match find_handler_for_instr(instr, &file, rname) {
                         Ok(f) => instr.handler_fn = f,
                         Err(e) => {
-                            errors.push(format!("{e}"));
+                            errors.push(e);
                             continue;
                         }
                     };
                 }
+
+                let rtn_ident = &routine.ident;
 
                 // replace all ExternRefsDict flags with Dicts since they are now linked and ready to be used in trigger constructors
                 for flag in &mut instr.flags {
@@ -532,8 +647,12 @@ impl<'a> Linker<'a> {
                                 .iter()
                                 .map(|(foreign_key, foreign_value)| {
                                     (
-                                        resolve_unparsed_entry(foreign_key, &mut errors),
-                                        resolve_unparsed_entry(foreign_value, &mut errors),
+                                        resolve_unparsed_entry(foreign_key, &mut errors, rtn_ident),
+                                        resolve_unparsed_entry(
+                                            foreign_value,
+                                            &mut errors,
+                                            rtn_ident,
+                                        ),
                                     )
                                 })
                                 .collect(),
@@ -552,7 +671,11 @@ impl<'a> Linker<'a> {
         }
     }
 
-    fn find_symbol<'b>(&self, tasm: &'b Tasm, symbol: &SymbolPath) -> Result<Symbol<'b>, String> {
+    fn find_symbol<'b>(
+        &self,
+        tasm: &'b Tasm,
+        symbol: &SymbolPath,
+    ) -> Result<Symbol<'b>, TasmError> {
         match tasm.routines.iter().find(|r| r.ident == symbol.ident) {
             Some(r) => Ok(Symbol::Routine(r)),
             None => match tasm
@@ -564,23 +687,43 @@ impl<'a> Linker<'a> {
                     match tasm.routines.iter().find(|r| r.ident == *alias_value) {
                         Some(r) => Ok(Symbol::Routine(r)), // if the alias refers to a local routine
                         None => match TasmValue::to_value(alias_value) {
-                            Ok(TasmValue::RoutineRef(r)) => Err(format!(
-                                "[E0050] Cannot reference an imported routine `{}::{}` by external alias `{alias_value}`.",
-                                r.root.trim_start_matches(r"\\?\"),
-                                r.ident
-                            )),
+                            Ok(TasmValue::RoutineRef(r)) => Err(TasmError {
+                                etype: TasmErrorType::AliasToImportedRoutine,
+                                file: tasm.fname.clone(),
+                                routine: "_init".to_string(),
+                                line: Some(symbol.line),
+                                details: format!(
+                                    "Cannot reference the imported routine `{}::{}` through the external alias `{}::{}`.",
+                                    r.root.trim_start_matches(r"\\?\"),
+                                    r.ident,
+                                    symbol.root,
+                                    symbol.ident
+                                ),
+                                errcode: 50,
+                                is_warn: false,
+                            }),
                             Ok(v) => Ok(Symbol::Alias(v)),
-                            Err((etype, msg, code)) => {
-                                Err(format!("[E{code:0>4}] {etype:?} {msg}"))
-                            }
+                            Err((etype, msg, code)) => Err(TasmError {
+                                etype: etype.into(),
+                                file: tasm.fname.clone(),
+                                routine: "_init".into(),
+                                line: Some(symbol.line),
+                                details: msg,
+                                errcode: code,
+                                is_warn: false,
+                            }),
                         },
                     }
                 }
-                None => Err(format!(
-                    "[E0035] Unable to find symbol {}::{}",
-                    tasm.fname.trim_start_matches(r"\\?\"),
-                    symbol.ident
-                )),
+                None => Err(TasmError {
+                    etype: TasmErrorType::InvalidIdentifier,
+                    file: tasm.fname.clone(),
+                    routine: "".into(),
+                    line: None,
+                    details: format!("Unable to find symbol {}::{}", symbol.root, symbol.ident),
+                    errcode: 35,
+                    is_warn: false,
+                }),
             },
         }
     }
@@ -652,7 +795,7 @@ pub fn resolve_dependency_path(
     imports: &[PathBuf],
     parent_module_path: &Path,
     verbose: bool,
-) -> Result<(PathBuf, String)> {
+) -> Result<(PathBuf, String), TasmError> {
     let dependency = symbol.root.clone();
     let dependency_path = match imports
         .iter()
@@ -667,20 +810,33 @@ pub fn resolve_dependency_path(
             match mpath.canonicalize() {
                 Ok(m) => m,
                 Err(e) => {
-                    return Err(anyhow!(
-                        "[E0043] Unable to resolve path for module {} in {}: {e}",
-                        display_path(&path),
-                        display_path(&parent_module_path),
-                    ));
+                    return Err(TasmError {
+                        etype: TasmErrorType::ModuleNotFound,
+                        file: display_path(parent_module_path),
+                        routine: "_init".into(),
+                        line: Some(symbol.line),
+                        details: format!(
+                            "Unable to resolve path for module {} in {}: {e}",
+                            display_path(&path),
+                            display_path(&parent_module_path),
+                        ),
+                        errcode: 43,
+                        is_warn: false,
+                    });
                 }
             }
         }
         None => {
             log!(verbose, "imports: {imports:#?}");
-            return Err(anyhow!(
-                "[E0038] Unable to find module {dependency} (imported at {}).",
-                display_path(&parent_module_path)
-            ));
+            return Err(TasmError {
+                etype: TasmErrorType::ModuleNotFound,
+                file: display_path(parent_module_path),
+                routine: "_init".into(),
+                line: Some(symbol.line),
+                details: format!("Unable to find module {dependency}.",),
+                errcode: 38,
+                is_warn: false,
+            });
         }
     };
 
@@ -851,6 +1007,25 @@ fn find_handler_for_instr(
                 is_warn: false,
             })
         }
+    }
+}
+
+/// Moves an error about a reference to where the reference is
+fn located(e: TasmError, file: &Path, routine: &str, line: usize) -> TasmError {
+    TasmError {
+        file: display_path(file),
+        routine: routine.to_string(),
+        line: Some(line),
+        ..e
+    }
+}
+
+/// The file and plain name of a linked routine. Routines of the main module keep their name,
+/// the others are mangled as `<path>::<name>` (see `mangled`).
+fn routine_location(ident: &str, main_path: &Path) -> (String, String) {
+    match ident.rsplit_once("::") {
+        Some((file, name)) => (file.to_string(), name.to_string()),
+        None => (display_path(main_path), ident.to_string()),
     }
 }
 

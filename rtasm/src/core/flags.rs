@@ -13,15 +13,18 @@ pub struct FlagParser<'a> {
     pub haystack: &'a str,
     pub gm: &'a HashMap<String, i16>,
     pub aliases: &'a HashMap<String, String>,
+    pub line: usize,
 }
 
 impl<'a> FlagParser<'a> {
     pub fn init(
+        line: usize,
         s: &'a str,
         gm: &'a HashMap<String, i16>,
         aliases: &'a HashMap<String, String>,
     ) -> Self {
         Self {
+            line,
             kv: HashMap::new(),
             key: String::new(),
             value: String::new(),
@@ -47,6 +50,7 @@ impl<'a> FlagParser<'a> {
             get_flag_type(key).ok_or((format!("unknown flag `{key}`"), 31))?,
             self.gm,
             self.aliases,
+            self.line,
         )
         .map_err(|e| (e, 32))?;
 
@@ -105,9 +109,10 @@ impl Flag {
         t: FlagValueType,
         gm: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
+        line: usize,
     ) -> Result<Self, String> {
         Ok(Self {
-            value: FlagValue::try_from(val, &t, gm, aliases)?,
+            value: FlagValue::try_from(val, &t, gm, aliases, line)?,
             ident,
             _ftype: t,
         })
@@ -235,6 +240,7 @@ impl FlagValue {
         t: &FlagValueType,
         group_map: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
+        line: usize,
     ) -> Result<Self, String> {
         match t {
             FlagValueType::RoundSign => {
@@ -276,6 +282,7 @@ impl FlagValue {
                                     is_local: false,
                                     ident: right.to_owned(),
                                     assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
+                                    line,
                                 })
                             }
                             None => match group_map.get(s) {
@@ -284,6 +291,7 @@ impl FlagValue {
                                     is_local: true,
                                     ident: s.to_owned(),
                                     assigned_value: SymbolValue::Group(*routine),
+                                    line,
                                 }),
                                 None => {
                                     let id = parse_int(s, invalid_dict);
@@ -461,7 +469,7 @@ mod tests {
         gm: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
     ) -> Result<HashMap<String, Flag>, (String, i32)> {
-        FlagParser::init(s, gm, aliases)
+        FlagParser::init(0, s, gm, aliases)
             .parse_flags()
             .and_then(|f| {
                 Ok(f.iter()
