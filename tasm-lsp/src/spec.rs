@@ -12,23 +12,23 @@ use tasmc::{
         flags::{FlagValueType, get_flag_type},
         structs::{Hitbox, InstrType, TasmPrimitive, TasmValue, fits_arg_signature},
     },
-    instr::INSTR_SPEC,
+    instr::InstrIdent,
 };
 
 /// Instructions handled by the lexer itself rather than `INSTR_SPEC`. All are `_init`-only.
-pub const PSEUDO_INSTRS: &[(&str, &str, &str)] = &[
+pub const PSEUDO_INSTRS: &[(InstrIdent, &str, &str)] = &[
     (
-        "ALIAS",
+        InstrIdent::ALIAS,
         "ALIAS ident, value",
         "Names a value. Uses of `ident` are replaced with `value`.",
     ),
     (
-        "IMPORT",
+        InstrIdent::IMPORT,
         "IMPORT path",
         "Imports a module relative to this file. Its symbols are used as `module::symbol`.",
     ),
     (
-        "IMPORTSTD",
+        InstrIdent::IMPORTSTD,
         "IMPORTSTD path",
         "Imports a module from the standard library.",
     ),
@@ -199,7 +199,7 @@ pub fn value_kind(v: &TasmValue) -> String {
 }
 
 pub struct InstrInfo {
-    pub name: &'static str,
+    pub name: InstrIdent,
     pub init_only: bool,
     pub itype: Option<InstrType>,
     /// One entry per argset.
@@ -207,37 +207,38 @@ pub struct InstrInfo {
     pub flags: &'static [&'static str],
 }
 
-pub fn instr_info(name: &str) -> Option<InstrInfo> {
-    let upper = name.to_ascii_uppercase();
-    if let Some((key, (init_only, handlers, itype, flags))) = INSTR_SPEC.get_entry(upper.as_str()) {
-        return Some(InstrInfo {
-            name: key,
-            init_only: *init_only,
-            itype: Some(*itype),
-            argsets: handlers.iter().map(|(sig, _)| *sig).collect(),
-            flags,
-        });
-    }
-    PSEUDO_INSTRS
+pub fn instr_info(name: InstrIdent) -> InstrInfo {
+    if let Some(info) = PSEUDO_INSTRS
         .iter()
-        .find(|(n, _, _)| *n == upper)
+        .find(|(n, _, _)| *n == name)
         .map(|(n, _, _)| InstrInfo {
-            name: n,
+            name: *n,
             init_only: true,
             itype: None,
             argsets: vec![],
             flags: &[],
         })
+    {
+        return info;
+    }
+
+    InstrInfo {
+        name: name,
+        init_only: name.is_init(),
+        itype: Some(name.get_type()),
+        argsets: name.argsets().map(|(sig, _)| sig).collect(),
+        flags: name.flags(),
+    }
 }
 
 pub fn all_instrs() -> Vec<InstrInfo> {
-    let mut names: Vec<&str> = INSTR_SPEC.keys().copied().collect();
+    let mut names: Vec<InstrIdent> = InstrIdent::ALL.into_iter().copied().collect();
     names.extend(PSEUDO_INSTRS.iter().map(|p| p.0));
     names.sort();
-    names.into_iter().filter_map(instr_info).collect()
+    names.into_iter().map(instr_info).collect()
 }
 
-pub fn signature(name: &str, sig: &[TasmPrimitive]) -> String {
+pub fn signature(name: InstrIdent, sig: &[TasmPrimitive]) -> String {
     if sig.is_empty() {
         name.to_string()
     } else {
@@ -298,7 +299,7 @@ mod tests {
 
     #[test]
     fn flag_tables_match_compiler() {
-        for (_, _, _, flags) in INSTR_SPEC.values() {
+        for flags in InstrIdent::ALL.into_iter().map(|f| f.flags()) {
             for flag in flags.iter() {
                 assert!(
                     get_flag_type(flag).is_some(),
@@ -311,7 +312,7 @@ mod tests {
             "SPAWN", "TSPAWN", "IOBLOCK", "EVENT",
         ] {
             assert!(
-                INSTR_SPEC.contains_key(name),
+                InstrIdent::to_ident(name).is_some(),
                 "{name} is not an instruction"
             );
         }
@@ -319,10 +320,9 @@ mod tests {
 
     #[test]
     fn info() {
-        let add = instr_info("add").unwrap();
-        assert_eq!(add.name, "ADD");
+        let add = instr_info(InstrIdent::ADD);
+        assert_eq!(add.name, InstrIdent::ADD);
         assert!(add.argsets.len() >= 3);
-        assert!(instr_info("importstd").unwrap().init_only);
-        assert!(instr_info("nope").is_none());
+        assert!(instr_info(InstrIdent::to_ident("importstd").unwrap()).init_only);
     }
 }

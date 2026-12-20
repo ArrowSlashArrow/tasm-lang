@@ -15,7 +15,7 @@ use tasmc::{
         flags::{FlagValueType, get_flag_type, resolve_flag_int},
         structs::{Hitbox, InstrType, TasmPrimitive, TasmValue},
     },
-    instr::INSTR_SPEC,
+    instr::InstrIdent,
 };
 
 use crate::{
@@ -128,8 +128,9 @@ pub fn complete(world: &World, uri: &Url, text: &str, pos: Position) -> Vec<Comp
         return vec![];
     };
     let in_init = enclosing_routine(&lines, line_idx).as_deref() == Some(INIT_ROUTINE);
-    let mnemonic = parts.mnemonic_text(before);
-    let instr = mnemonic.to_ascii_uppercase();
+    let Some(mnemonic) = InstrIdent::to_ident(parts.mnemonic_text(before)) else {
+        return vec![];
+    };
     let index = world.index_for(uri, text);
 
     if let Some((flags_start, _)) = parts.flags {
@@ -142,7 +143,7 @@ pub fn complete(world: &World, uri: &Url, text: &str, pos: Position) -> Vec<Comp
             &Source { uri, lines: &lines },
             line_idx,
             line,
-            &instr,
+            mnemonic,
             flags_start,
             col,
             full,
@@ -166,11 +167,15 @@ pub fn complete(world: &World, uri: &Url, text: &str, pos: Position) -> Vec<Comp
     };
     let arg_idx = parts.args.len() - 1;
 
-    match instr.as_str() {
-        "IMPORT" | "IMPORTSTD" if arg_idx == 0 => {
+    match mnemonic {
+        InstrIdent::IMPORT | InstrIdent::IMPORTSTD if arg_idx == 0 => {
             complete_import(world, uri, &ctx, parts.mnemonic, mnemonic)
         }
-        "ALIAS" | "IMPORT" | "IMPORTSTD" | "RAW" | "RAWTRG" => vec![],
+        InstrIdent::ALIAS
+        | InstrIdent::IMPORT
+        | InstrIdent::IMPORTSTD
+        | InstrIdent::RAW
+        | InstrIdent::RAWTRG => vec![],
         _ => {
             let prior = parts.args[..arg_idx]
                 .iter()
@@ -179,7 +184,7 @@ pub fn complete(world: &World, uri: &Url, text: &str, pos: Position) -> Vec<Comp
             match prior {
                 Ok(prior) => {
                     let src = Source { uri, lines: &lines };
-                    complete_arg(world, &index, &src, &ctx, &instr, &prior)
+                    complete_arg(world, &index, &src, &ctx, mnemonic, &prior)
                 }
                 Err(_) => vec![],
             }
@@ -196,7 +201,7 @@ fn complete_mnemonic(ctx: &Ctx, in_init: bool) -> Vec<CompletionItem> {
             let name = if upper {
                 info.name.to_string()
             } else {
-                info.name.to_ascii_lowercase()
+                info.name.to_string().to_ascii_lowercase()
             };
             let has_args = info.argsets.is_empty() || info.argsets.iter().any(|s| !s.is_empty());
             let mut item = ctx.item(name.clone(), CompletionItemKind::KEYWORD, SORT_LOCAL);
@@ -229,12 +234,10 @@ fn complete_arg(
     index: &DocIndex,
     src: &Source,
     ctx: &Ctx,
-    instr: &str,
+    ident: InstrIdent,
     prior: &[TasmValue],
 ) -> Vec<CompletionItem> {
-    let Some(info) = instr_info(instr) else {
-        return vec![];
-    };
+    let info = instr_info(ident);
     let idx = prior.len();
     let allowed: Vec<&TasmPrimitive> = info
         .argsets
@@ -379,9 +382,9 @@ fn complete_import(
     uri: &Url,
     ctx: &Ctx,
     mnemonic_span: (usize, usize),
-    mnemonic: &str,
+    mnemonic: InstrIdent,
 ) -> Vec<CompletionItem> {
-    let is_std = mnemonic.eq_ignore_ascii_case("IMPORTSTD");
+    let is_std = mnemonic == InstrIdent::IMPORTSTD;
     let mut items = vec![];
     let this_file = uri.to_file_path().ok();
 
@@ -397,7 +400,6 @@ fn complete_import(
         }
     }
 
-    let upper = mnemonic.chars().any(|c| c.is_ascii_uppercase());
     for rel in tasm_files(&world.stdlib) {
         let label = if is_std {
             format!("{rel}.tasm")
@@ -410,7 +412,7 @@ fn complete_import(
         if !is_std {
             item.additional_text_edits = Some(vec![TextEdit::new(
                 range(ctx.line_idx, ctx.line, mnemonic_span.0, mnemonic_span.1),
-                if upper { "IMPORTSTD" } else { "importstd" }.into(),
+                "IMPORTSTD".into(),
             )]);
         }
         describe(&mut item, "stdlib");
@@ -460,7 +462,7 @@ fn complete_flags(
     src: &Source,
     line_idx: usize,
     line: &str,
-    instr: &str,
+    instr: InstrIdent,
     flags_start: usize,
     col: usize,
     full_region: (usize, usize),
@@ -522,10 +524,8 @@ fn complete_flags(
         end: col,
     };
 
-    INSTR_SPEC
-        .get(instr)
-        .unwrap()
-        .3
+    instr
+        .flags()
         .iter()
         .filter(|&&f| !used.iter().any(|u| u == f))
         .map(|f| flag_item(&ctx, get_flag_info(f)))

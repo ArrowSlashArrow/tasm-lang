@@ -162,481 +162,417 @@ impl LowerCompOp {
     }
 }
 
-/// Used to identify instructions instead of strings for consistency.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum InstrIdent {
-    PERS,
-    UNPERS,
-    UNPERSALL,
-    RPERSALL,
-    DISPLAY,
-    IOBLOCK,
-    MOV,
-    SPAWN,
-    NOP,
-    WAIT,
-    WAITS,
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    FLDIV,
-    SE,
-    SNE,
-    SL,
-    SLE,
-    SG,
-    SGE,
-    FE,
-    FNE,
-    FL,
-    FLE,
-    FG,
-    FGE,
-    SRAND,
-    FRAND,
-    ISE,
-    ISNE,
-    ISL,
-    ISLE,
-    ISG,
-    ISGE,
-    IFE,
-    IFNE,
-    IFL,
-    IFLE,
-    IFG,
-    IFGE,
-    ISRAND,
-    IFRAND,
-    TSPAWN,
-    TSTART,
-    TSTOP,
-    PAUSE,
-    RESUME,
-    KILL,
-    TOGGLEON,
-    TOGGLEOFF,
-    RAW,
-    RAWTRG,
-    INSTCOLL,
-    COLL,
-    EVENT,
-    // compiler directives
-    IMPORT,
-    IMPORTSTD,
-    ALIAS,
+/// Generates [`InstrIdent`] and its lookups from one table, with a row per instruction:
+/// `NAME => (is init, argsets, instr type, flags)`. The name is also the mnemonic.
+macro_rules! instructions {
+    ($($name:ident => ($init:expr, $argsets:expr, $itype:expr, $flags:expr $(,)?)),* $(,)?) => {
+        /// Used to identify instructions instead of strings for consistency.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum InstrIdent {
+            $($name,)*
+        }
+
+        impl InstrIdent {
+            /// Every instruction, in the order of the table.
+            pub const ALL: &'static [Self] = &[$(Self::$name,)*];
+
+            /// The instruction with this mnemonic, in any case.
+            pub fn to_ident<S: AsRef<str>>(s: S) -> Option<Self> {
+                match s.as_ref().to_ascii_uppercase().as_str() {
+                    $(stringify!($name) => Some(Self::$name),)*
+                    _ => None,
+                }
+            }
+
+            /// The mnemonic, in upper case.
+            pub fn static_ident(&self) -> &'static str {
+                match self {
+                    $(Self::$name => stringify!($name),)*
+                }
+            }
+
+            /// Whether this instruction is only allowed in the `_init` routine.
+            pub fn is_init(&self) -> bool {
+                match self {
+                    $(Self::$name => $init,)*
+                }
+            }
+
+            pub fn get_type(&self) -> InstrType {
+                match self {
+                    $(Self::$name => $itype,)*
+                }
+            }
+
+            /// Every overload of this instruction, with its handler.
+            /// Compiler directives have none, since the lexer handles them by itself.
+            pub fn argsets(&self) -> impl Iterator<Item = HandlerAssoc> {
+                let argsets: Handlers = match self {
+                    $(Self::$name => $argsets,)*
+                };
+                argsets.iter().copied()
+            }
+
+            /// The flags that this instruction reads.
+            pub fn flags(&self) -> &'static [&'static str] {
+                match self {
+                    $(Self::$name => $flags,)*
+                }
+            }
+        }
+    };
 }
 
-impl InstrIdent {
-    pub fn to_ident<S: AsRef<str>>(s: S) -> Option<Self> {
-        match s.as_ref().to_ascii_uppercase().as_str() {
-            "PERS" => Some(Self::PERS),
-            "UNPERS" => Some(Self::UNPERS),
-            "UNPERSALL" => Some(Self::UNPERSALL),
-            "RPERSALL" => Some(Self::RPERSALL),
-            "DISPLAY" => Some(Self::DISPLAY),
-            "IOBLOCK" => Some(Self::IOBLOCK),
-            "MOV" => Some(Self::MOV),
-            "SPAWN" => Some(Self::SPAWN),
-            "NOP" => Some(Self::NOP),
-            "WAIT" => Some(Self::WAIT),
-            "WAITS" => Some(Self::WAITS),
-            "ADD" => Some(Self::ADD),
-            "SUB" => Some(Self::SUB),
-            "MUL" => Some(Self::MUL),
-            "DIV" => Some(Self::DIV),
-            "FLDIV" => Some(Self::FLDIV),
-            "SE" => Some(Self::SE),
-            "SNE" => Some(Self::SNE),
-            "SL" => Some(Self::SL),
-            "SLE" => Some(Self::SLE),
-            "SG" => Some(Self::SG),
-            "SGE" => Some(Self::SGE),
-            "FE" => Some(Self::FE),
-            "FNE" => Some(Self::FNE),
-            "FL" => Some(Self::FL),
-            "FLE" => Some(Self::FLE),
-            "FG" => Some(Self::FG),
-            "FGE" => Some(Self::FGE),
-            "SRAND" => Some(Self::SRAND),
-            "FRAND" => Some(Self::FRAND),
-            "ISE" => Some(Self::ISE),
-            "ISNE" => Some(Self::ISNE),
-            "ISL" => Some(Self::ISL),
-            "ISLE" => Some(Self::ISLE),
-            "ISG" => Some(Self::ISG),
-            "ISGE" => Some(Self::ISGE),
-            "IFE" => Some(Self::IFE),
-            "IFNE" => Some(Self::IFNE),
-            "IFL" => Some(Self::IFL),
-            "IFLE" => Some(Self::IFLE),
-            "IFG" => Some(Self::IFG),
-            "IFGE" => Some(Self::IFGE),
-            "ISRAND" => Some(Self::ISRAND),
-            "IFRAND" => Some(Self::IFRAND),
-            "TSPAWN" => Some(Self::TSPAWN),
-            "TSTART" => Some(Self::TSTART),
-            "TSTOP" => Some(Self::TSTOP),
-            "PAUSE" => Some(Self::PAUSE),
-            "RESUME" => Some(Self::RESUME),
-            "KILL" => Some(Self::KILL),
-            "TOGGLEON" => Some(Self::TOGGLEON),
-            "TOGGLEOFF" => Some(Self::TOGGLEOFF),
-            "RAW" => Some(Self::RAW),
-            "RAWTRG" => Some(Self::RAWTRG),
-            "INSTCOLL" => Some(Self::INSTCOLL),
-            "COLL" => Some(Self::COLL),
-            "EVENT" => Some(Self::EVENT),
-            _ => None,
-        }
-    }
-
-    /// Whether this instruction is only allowed in the `_init` routine.
-    pub fn is_init(&self) -> bool {
-        match self {
-            Self::DISPLAY
-            | Self::IOBLOCK
-            | Self::EVENT
-            | Self::IMPORT
-            | Self::IMPORTSTD
-            | Self::ALIAS => true,
-            Self::PERS
-            | Self::UNPERS
-            | Self::UNPERSALL
-            | Self::RPERSALL
-            | Self::MOV
-            | Self::SPAWN
-            | Self::NOP
-            | Self::WAIT
-            | Self::WAITS
-            | Self::ADD
-            | Self::SUB
-            | Self::MUL
-            | Self::DIV
-            | Self::FLDIV
-            | Self::SE
-            | Self::SNE
-            | Self::SL
-            | Self::SLE
-            | Self::SG
-            | Self::SGE
-            | Self::FE
-            | Self::FNE
-            | Self::FL
-            | Self::FLE
-            | Self::FG
-            | Self::FGE
-            | Self::SRAND
-            | Self::FRAND
-            | Self::ISE
-            | Self::ISNE
-            | Self::ISL
-            | Self::ISLE
-            | Self::ISG
-            | Self::ISGE
-            | Self::IFE
-            | Self::IFNE
-            | Self::IFL
-            | Self::IFLE
-            | Self::IFG
-            | Self::IFGE
-            | Self::ISRAND
-            | Self::IFRAND
-            | Self::TSPAWN
-            | Self::TSTART
-            | Self::TSTOP
-            | Self::PAUSE
-            | Self::RESUME
-            | Self::KILL
-            | Self::TOGGLEON
-            | Self::TOGGLEOFF
-            | Self::RAW
-            | Self::RAWTRG
-            | Self::INSTCOLL
-            | Self::COLL => false,
-        }
-    }
-
-    pub fn get_type(&self) -> InstrType {
-        match self {
-            Self::MOV | Self::ADD | Self::SUB | Self::MUL | Self::DIV | Self::FLDIV => {
-                InstrType::Arithmetic
-            }
-            // EVENT is also exclusive to `_init`, but it counts as a process instruction
-            Self::DISPLAY | Self::IOBLOCK | Self::IMPORT | Self::IMPORTSTD | Self::ALIAS => {
-                InstrType::Init
-            }
-            Self::TSPAWN | Self::TSTART | Self::TSTOP => InstrType::Timer,
-            Self::PERS
-            | Self::UNPERS
-            | Self::UNPERSALL
-            | Self::RPERSALL
-            | Self::RAW
-            | Self::RAWTRG => InstrType::Misc,
-            Self::SPAWN
-            | Self::SE
-            | Self::SNE
-            | Self::SL
-            | Self::SLE
-            | Self::SG
-            | Self::SGE
-            | Self::FE
-            | Self::FNE
-            | Self::FL
-            | Self::FLE
-            | Self::FG
-            | Self::FGE
-            | Self::SRAND
-            | Self::FRAND
-            | Self::ISE
-            | Self::ISNE
-            | Self::ISL
-            | Self::ISLE
-            | Self::ISG
-            | Self::ISGE
-            | Self::IFE
-            | Self::IFNE
-            | Self::IFL
-            | Self::IFLE
-            | Self::IFG
-            | Self::IFGE
-            | Self::ISRAND
-            | Self::IFRAND
-            | Self::PAUSE
-            | Self::RESUME
-            | Self::KILL
-            | Self::TOGGLEON
-            | Self::TOGGLEOFF
-            | Self::INSTCOLL
-            | Self::COLL
-            | Self::EVENT => InstrType::Process,
-            Self::NOP | Self::WAIT | Self::WAITS => InstrType::Wait,
-        }
-    }
-
-    /// Every overload of this instruction, with its handler.
-    /// Compiler directives have none, since the lexer handles them by itself.
-    pub fn argsets(&self) -> impl Iterator<Item = HandlerAssoc> {
-        let argsets: Handlers = match self {
-            Self::PERS => &[argset!((Item) => pers)],
-            Self::UNPERS => &[argset!((Item) => unpers)],
-            Self::UNPERSALL => &[argset!(() => unpersall)],
-            Self::RPERSALL => &[argset!(() => rpersall)],
-            Self::DISPLAY => &[argset!((Item) => display)],
-            Self::IOBLOCK => &[argset!((Group, Int, String) => ioblock)],
-            Self::MOV => &[
-                argset!((Item, Number) => arithmetic_item_num_mov),
-                argset!((Item, Item) => arithmetic_2items_mov),
-            ],
-            Self::SPAWN => &[argset!((Group) => spawn)],
-            Self::NOP => &[argset!(() => nop)],
-            Self::WAIT => &[argset!((Int) => wait)],
-            Self::WAITS => &[argset!((Number) => waits)],
-            Self::ADD => &[
-                argset!((Item, Item) => arithmetic_2items_add),
-                argset!((Item, Number) => arithmetic_item_num_add),
-                argset!((Item, Item, Item) => arithmetic_3items_add),
-            ],
-            Self::SUB => &[
-                argset!((Item, Item) => arithmetic_2items_sub),
-                argset!((Item, Number) => arithmetic_item_num_sub),
-                argset!((Item, Item, Item) => arithmetic_3items_sub),
-            ],
-            Self::MUL => &[
-                argset!((Item, Item) => arithmetic_2items_mul),
-                argset!((Item, Number) => arithmetic_item_num_mul),
-                argset!((Item, Item, Item) => arithmetic_3items_mul),
-                argset!((Item, Item, Number) => arithmetic_2items_num_mul),
-            ],
-            Self::DIV => &[
-                argset!((Item, Item) => arithmetic_2items_div),
-                argset!((Item, Number) => arithmetic_item_num_div),
-                argset!((Item, Item, Item) => arithmetic_3items_div),
-                argset!((Item, Item, Number) => arithmetic_2items_num_div),
-            ],
-            Self::FLDIV => &[
-                argset!((Item, Item) => fldiv_2items),
-                argset!((Item, Number) => fldiv_item_num),
-                argset!((Item, Item, Item) => fldiv_3items),
-                argset!((Item, Item, Number) => fldiv_2items_num),
-            ],
-            Self::SE => &[
-                argset!((Group, Item, Item) => spawn_item_item_eq),
-                argset!((Group, Item, Number) => spawn_item_num_eq),
-            ],
-            Self::SNE => &[
-                argset!((Group, Item, Item) => spawn_item_item_ne),
-                argset!((Group, Item, Number) => spawn_item_num_ne),
-            ],
-            Self::SL => &[
-                argset!((Group, Item, Item) => spawn_item_item_le),
-                argset!((Group, Item, Number) => spawn_item_num_le),
-            ],
-            Self::SLE => &[
-                argset!((Group, Item, Item) => spawn_item_item_leq),
-                argset!((Group, Item, Number) => spawn_item_num_leq),
-            ],
-            Self::SG => &[
-                argset!((Group, Item, Item) => spawn_item_item_ge),
-                argset!((Group, Item, Number) => spawn_item_num_ge),
-            ],
-            Self::SGE => &[
-                argset!((Group, Item, Item) => spawn_item_item_geq),
-                argset!((Group, Item, Number) => spawn_item_num_geq),
-            ],
-            Self::FE => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_eq),
-                argset!((Group, Group, Item, Number) => fork_item_num_eq),
-            ],
-            Self::FNE => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_ne),
-                argset!((Group, Group, Item, Number) => fork_item_num_ne),
-            ],
-            Self::FL => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_le),
-                argset!((Group, Group, Item, Number) => fork_item_num_le),
-            ],
-            Self::FLE => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_leq),
-                argset!((Group, Group, Item, Number) => fork_item_num_leq),
-            ],
-            Self::FG => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_ge),
-                argset!((Group, Group, Item, Number) => fork_item_num_ge),
-            ],
-            Self::FGE => &[
-                argset!((Group, Group, Item, Item) => fork_item_item_geq),
-                argset!((Group, Group, Item, Number) => fork_item_num_geq),
-            ],
-            Self::SRAND => &[argset!((Group, Number) => spawn_random)],
-            Self::FRAND => &[argset!((Group, Group, Number) => fork_random)],
-            Self::ISE => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_eq),
-                argset!((Group, Item, Number) => instant_spawn_item_num_eq),
-            ],
-            Self::ISNE => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_ne),
-                argset!((Group, Item, Number) => instant_spawn_item_num_ne),
-            ],
-            Self::ISL => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_le),
-                argset!((Group, Item, Number) => instant_spawn_item_num_le),
-            ],
-            Self::ISLE => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_leq),
-                argset!((Group, Item, Number) => instant_spawn_item_num_leq),
-            ],
-            Self::ISG => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_ge),
-                argset!((Group, Item, Number) => instant_spawn_item_num_ge),
-            ],
-            Self::ISGE => &[
-                argset!((Group, Item, Item) => instant_spawn_item_item_geq),
-                argset!((Group, Item, Number) => instant_spawn_item_num_geq),
-            ],
-            Self::IFE => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_eq),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_eq),
-            ],
-            Self::IFNE => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_ne),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_ne),
-            ],
-            Self::IFL => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_le),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_le),
-            ],
-            Self::IFLE => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_leq),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_leq),
-            ],
-            Self::IFG => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_ge),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_ge),
-            ],
-            Self::IFGE => &[
-                argset!((Group, Group, Item, Item) => instant_fork_item_item_geq),
-                argset!((Group, Group, Item, Number) => instant_fork_item_num_geq),
-            ],
-            Self::ISRAND => &[argset!((Group, Number) => instant_spawn_random)],
-            Self::IFRAND => &[argset!((Group, Group, Number) => instant_fork_random)],
-            Self::TSPAWN => &[argset!((Group, Timer, Number, Number) => tspawn)],
-            Self::TSTART => &[argset!((Timer) => tstart)],
-            Self::TSTOP => &[argset!((Timer) => tstop)],
-            Self::PAUSE => &[argset!((Group) => pause)],
-            Self::RESUME => &[argset!((Group) => resume)],
-            Self::KILL => &[argset!((Group) => stop)],
-            Self::TOGGLEON => &[argset!((Group) => ton)],
-            Self::TOGGLEOFF => &[argset!((Group) => toff)],
-            Self::RAW => &[argset!((String) => raw_objs)],
-            Self::RAWTRG => &[argset!((String) => raw_trigger)],
-            Self::INSTCOLL => &[argset!((Group, Group, CollBlock, CollBlock) => instcoll)],
-            Self::COLL => &[argset!((Group, CollBlock, CollBlock) => coll)],
-            Self::EVENT => &[argset!((Group, Int) => event)],
-            Self::IMPORT | Self::IMPORTSTD | Self::ALIAS => &[],
-        };
-        argsets.iter().copied()
-    }
-
-    /// The flags that this instruction reads.
-    pub fn flags(&self) -> &'static [&'static str] {
-        match self {
-            Self::MOV | Self::ADD | Self::SUB | Self::MUL | Self::DIV | Self::FLDIV => {
-                ARITHMETIC_FLAGS
-            }
-            Self::SE | Self::SNE | Self::SL | Self::SLE | Self::SG | Self::SGE => {
-                SPAWN_COMPARE_FLAGS
-            }
-            Self::FE | Self::FNE | Self::FL | Self::FLE | Self::FG | Self::FGE => {
-                FORK_COMPARE_FLAGS
-            }
-            Self::ISE
-            | Self::ISNE
-            | Self::ISL
-            | Self::ISLE
-            | Self::ISG
-            | Self::ISGE
-            | Self::IFE
-            | Self::IFNE
-            | Self::IFL
-            | Self::IFLE
-            | Self::IFG
-            | Self::IFGE => INSTANT_COMPARE_FLAGS,
-            Self::IOBLOCK => &["ordered"],
-            Self::SPAWN => &["ordered", "noremap", "remap", "delay"],
-            Self::SRAND => &["ordered", "noremap", "delay"],
-            Self::FRAND => &[
-                "lordered", "rordered", "ldelay", "rdelay", "lnoremap", "rnoremap",
-            ],
-            Self::TSPAWN => &["tstop", "tmod", "tpaused", "nover"],
-            Self::COLL => &["nospawn", "onexit"],
-            Self::EVENT => &["extra1", "extra2"],
-            Self::PERS
-            | Self::UNPERS
-            | Self::UNPERSALL
-            | Self::RPERSALL
-            | Self::DISPLAY
-            | Self::NOP
-            | Self::WAIT
-            | Self::WAITS
-            | Self::ISRAND
-            | Self::IFRAND
-            | Self::TSTART
-            | Self::TSTOP
-            | Self::PAUSE
-            | Self::RESUME
-            | Self::KILL
-            | Self::TOGGLEON
-            | Self::TOGGLEOFF
-            | Self::RAW
-            | Self::RAWTRG
-            | Self::INSTCOLL
-            | Self::IMPORT
-            | Self::IMPORTSTD
-            | Self::ALIAS => &[],
-        }
-    }
+// NAME => (is init, argsets, instr type, flags)
+instructions! {
+    PERS => (false, &[argset!((Item) => pers)], InstrType::Misc, &[]),
+    UNPERS => (false, &[argset!((Item) => unpers)], InstrType::Misc, &[]),
+    UNPERSALL => (false, &[argset!(() => unpersall)], InstrType::Misc, &[]),
+    RPERSALL => (false, &[argset!(() => rpersall)], InstrType::Misc, &[]),
+    // if an instruction can only go in the _init routine, it **MUST** be designated that.
+    DISPLAY => (true, &[argset!((Item) => display)], InstrType::Init, &[]),
+    IOBLOCK => (true, &[argset!((Group, Int, String) => ioblock)], InstrType::Init, &["ordered"]),
+    MOV => (
+        false,
+        &[
+            argset!((Item, Number) => arithmetic_item_num_mov),
+            argset!((Item, Item) => arithmetic_2items_mov),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    SPAWN => (
+        false,
+        &[argset!((Group) => spawn)],
+        InstrType::Process,
+        &["ordered", "noremap", "remap", "delay"],
+    ),
+    NOP => (false, &[argset!(() => nop)], InstrType::Wait, &[]),
+    WAIT => (false, &[argset!((Int) => wait)], InstrType::Wait, &[]),
+    WAITS => (false, &[argset!((Number) => waits)], InstrType::Wait, &[]),
+    ADD => (
+        false,
+        &[
+            argset!((Item, Item) => arithmetic_2items_add),
+            argset!((Item, Number) => arithmetic_item_num_add),
+            argset!((Item, Item, Item) => arithmetic_3items_add),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    SUB => (
+        false,
+        &[
+            argset!((Item, Item) => arithmetic_2items_sub),
+            argset!((Item, Number) => arithmetic_item_num_sub),
+            argset!((Item, Item, Item) => arithmetic_3items_sub),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    MUL => (
+        false,
+        &[
+            argset!((Item, Item) => arithmetic_2items_mul),
+            argset!((Item, Number) => arithmetic_item_num_mul),
+            argset!((Item, Item, Item) => arithmetic_3items_mul),
+            argset!((Item, Item, Number) => arithmetic_2items_num_mul),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    DIV => (
+        false,
+        &[
+            argset!((Item, Item) => arithmetic_2items_div),
+            argset!((Item, Number) => arithmetic_item_num_div),
+            argset!((Item, Item, Item) => arithmetic_3items_div),
+            argset!((Item, Item, Number) => arithmetic_2items_num_div),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    FLDIV => (
+        false,
+        &[
+            argset!((Item, Item) => fldiv_2items),
+            argset!((Item, Number) => fldiv_item_num),
+            argset!((Item, Item, Item) => fldiv_3items),
+            argset!((Item, Item, Number) => fldiv_2items_num),
+        ],
+        InstrType::Arithmetic,
+        ARITHMETIC_FLAGS,
+    ),
+    SE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_eq),
+            argset!((Group, Item, Number) => spawn_item_num_eq),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    SNE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_ne),
+            argset!((Group, Item, Number) => spawn_item_num_ne),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    SL => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_le),
+            argset!((Group, Item, Number) => spawn_item_num_le),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    SLE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_leq),
+            argset!((Group, Item, Number) => spawn_item_num_leq),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    SG => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_ge),
+            argset!((Group, Item, Number) => spawn_item_num_ge),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    SGE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => spawn_item_item_geq),
+            argset!((Group, Item, Number) => spawn_item_num_geq),
+        ],
+        InstrType::Process,
+        SPAWN_COMPARE_FLAGS,
+    ),
+    FE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_eq),
+            argset!((Group, Group, Item, Number) => fork_item_num_eq),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    FNE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_ne),
+            argset!((Group, Group, Item, Number) => fork_item_num_ne),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    FL => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_le),
+            argset!((Group, Group, Item, Number) => fork_item_num_le),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    FLE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_leq),
+            argset!((Group, Group, Item, Number) => fork_item_num_leq),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    FG => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_ge),
+            argset!((Group, Group, Item, Number) => fork_item_num_ge),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    FGE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => fork_item_item_geq),
+            argset!((Group, Group, Item, Number) => fork_item_num_geq),
+        ],
+        InstrType::Process,
+        FORK_COMPARE_FLAGS,
+    ),
+    SRAND => (
+        false,
+        &[argset!((Group, Number) => spawn_random)],
+        InstrType::Process,
+        &["ordered", "noremap", "delay"],
+    ),
+    FRAND => (
+        false,
+        &[argset!((Group, Group, Number) => fork_random)],
+        InstrType::Process,
+        &["lordered", "rordered", "ldelay", "rdelay", "lnoremap", "rnoremap"],
+    ),
+    ISE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_eq),
+            argset!((Group, Item, Number) => instant_spawn_item_num_eq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISNE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_ne),
+            argset!((Group, Item, Number) => instant_spawn_item_num_ne),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISL => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_le),
+            argset!((Group, Item, Number) => instant_spawn_item_num_le),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISLE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_leq),
+            argset!((Group, Item, Number) => instant_spawn_item_num_leq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISG => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_ge),
+            argset!((Group, Item, Number) => instant_spawn_item_num_ge),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISGE => (
+        false,
+        &[
+            argset!((Group, Item, Item) => instant_spawn_item_item_geq),
+            argset!((Group, Item, Number) => instant_spawn_item_num_geq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_eq),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_eq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFNE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_ne),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_ne),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFL => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_le),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_le),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFLE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_leq),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_leq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFG => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_ge),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_ge),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    IFGE => (
+        false,
+        &[
+            argset!((Group, Group, Item, Item) => instant_fork_item_item_geq),
+            argset!((Group, Group, Item, Number) => instant_fork_item_num_geq),
+        ],
+        InstrType::Process,
+        INSTANT_COMPARE_FLAGS,
+    ),
+    ISRAND => (false, &[argset!((Group, Number) => instant_spawn_random)], InstrType::Process, &[]),
+    IFRAND => (
+        false,
+        &[argset!((Group, Group, Number) => instant_fork_random)],
+        InstrType::Process,
+        &[],
+    ),
+    TSPAWN => (
+        false,
+        &[argset!((Group, Timer, Number, Number) => tspawn)],
+        InstrType::Timer,
+        &["tstop", "tmod", "tpaused", "nover"],
+    ),
+    TSTART => (false, &[argset!((Timer) => tstart)], InstrType::Timer, &[]),
+    TSTOP => (false, &[argset!((Timer) => tstop)], InstrType::Timer, &[]),
+    PAUSE => (false, &[argset!((Group) => pause)], InstrType::Process, &[]),
+    RESUME => (false, &[argset!((Group) => resume)], InstrType::Process, &[]),
+    KILL => (false, &[argset!((Group) => stop)], InstrType::Process, &[]),
+    TOGGLEON => (false, &[argset!((Group) => ton)], InstrType::Process, &[]),
+    TOGGLEOFF => (false, &[argset!((Group) => toff)], InstrType::Process, &[]),
+    RAW => (false, &[argset!((String) => raw_objs)], InstrType::Misc, &[]),
+    RAWTRG => (false, &[argset!((String) => raw_trigger)], InstrType::Misc, &[]),
+    // instant collision check between two hitboxes. spawns first group if colliding, spawns second if not
+    INSTCOLL => (
+        false,
+        &[argset!((Group, Group, CollBlock, CollBlock) => instcoll)],
+        InstrType::Process,
+        &[],
+    ),
+    // collision event listener
+    COLL => (
+        false,
+        &[argset!((Group, CollBlock, CollBlock) => coll)],
+        InstrType::Process,
+        &["nospawn", "onexit"],
+    ),
+    // event listener. EVENT is also exclusive to `_init`, but it counts as a process instruction
+    EVENT => (true, &[argset!((Group, Int) => event)], InstrType::Process, &["extra1", "extra2"]),
+    // compiler directives: the lexer handles these by itself, so they have no argsets or flags
+    IMPORT => (true, &[], InstrType::Init, &[]),
+    IMPORTSTD => (true, &[], InstrType::Init, &[]),
+    ALIAS => (true, &[], InstrType::Init, &[]),
 }
 
 impl Display for InstrIdent {

@@ -13,9 +13,7 @@ use tasmc::{
         flags::{FlagValue, UnparsedDictFlagEntry},
         structs::{HandlerArgs, InstrType, Instruction, TasmValue, fits_arg_signature},
     },
-    instr::{
-        INSTR_SPEC, capped_modifier_warning, capped_modifiers, get_item_spec, placeholder_panic_fn,
-    },
+    instr::{capped_modifier_warning, capped_modifiers, get_item_spec, placeholder_panic_fn},
 };
 
 use crate::{
@@ -176,14 +174,12 @@ fn check_instruction(
 
     let mut handler = instr.handler_fn;
     if handler as usize == placeholder_panic_fn as *const () as usize {
-        let (_, handlers, _, _) = INSTR_SPEC
-            .get(instr.ident.as_str())
-            .ok_or((25, format!("Unrecognized instruction {}", instr.ident)))?;
-        handler = match handlers
-            .iter()
+        handler = match instr
+            .ident
+            .argsets()
             .find(|(sig, _)| fits_arg_signature(&args, sig))
         {
-            Some((_, h)) => *h,
+            Some((_, h)) => h,
             None => {
                 let types = args
                     .iter()

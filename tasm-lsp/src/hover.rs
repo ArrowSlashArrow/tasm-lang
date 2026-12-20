@@ -4,7 +4,7 @@
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind, Position, Url};
 use tasmc::{
     core::consts::{ENTRY_POINT, INIT_ROUTINE},
-    instr::INSTR_SPEC,
+    instr::InstrIdent,
 };
 
 use crate::{
@@ -46,10 +46,12 @@ pub fn hover(world: &World, uri: &Url, text: &str, pos: Position) -> Option<Hove
     }
 
     let parts = parse_instr_line(line)?;
-    let mnemonic = parts.mnemonic_text(line).to_ascii_uppercase();
+    let mnemonic = InstrIdent::to_ident(parts.mnemonic_text(line).to_ascii_uppercase());
 
-    if within(parts.mnemonic) {
-        let info = instr_info(&mnemonic)?;
+    if within(parts.mnemonic)
+        && let Some(m) = mnemonic
+    {
+        let info = instr_info(m);
         return reply(
             parts.mnemonic,
             format!("**{}**\n\n{}", info.name, instr_doc(&info)),
@@ -60,7 +62,10 @@ pub fn hover(world: &World, uri: &Url, text: &str, pos: Position) -> Option<Hove
         if !within(*span) {
             continue;
         }
-        if matches!(mnemonic.as_str(), "IMPORT" | "IMPORTSTD") {
+        if matches!(
+            mnemonic,
+            Some(InstrIdent::IMPORT) | Some(InstrIdent::IMPORTSTD)
+        ) {
             let import = index.imports.iter().find(|i| i.line == line_idx)?;
             let path = import.path.as_ref()?;
             let kind = if import.is_std {
@@ -85,7 +90,7 @@ Use its symbols as `{}::symbol`.",
                 ),
             );
         }
-        if mnemonic == "ALIAS" {
+        if mnemonic == Some(InstrIdent::ALIAS) {
             return None;
         }
         return reply(*span, describe_arg(world, &index, raw));
@@ -98,15 +103,12 @@ Use its symbols as `{}::symbol`.",
         return reply(span, describe_dict_entry(world, &index, word));
     }
     let name = word.split(':').next().unwrap_or(word);
-    match INSTR_SPEC
-        .get(&mnemonic)
-        .unwrap()
-        .3
-        .iter()
-        .find(|&&f| f == name)
-    {
+
+    let mnemonic = mnemonic?;
+
+    match mnemonic.flags().iter().find(|&&f| f == name) {
         Some(f) => reply(span, flag_doc(get_flag_info(f))),
-        None if INSTR_SPEC.get(&mnemonic).unwrap().3.is_empty() => {
+        None if mnemonic.flags().is_empty() => {
             reply(span, format!("`{mnemonic}` does not read any flags."))
         }
         None => reply(span, format!("`{name}` is not a flag of `{mnemonic}`.")),

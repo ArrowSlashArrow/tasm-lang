@@ -21,7 +21,7 @@ use crate::{
     lexer, log,
 };
 
-use tasmc::{core::structs::Hitbox, instr::InstrIdent};
+use tasmc::core::structs::Hitbox;
 
 use crate::Args;
 
