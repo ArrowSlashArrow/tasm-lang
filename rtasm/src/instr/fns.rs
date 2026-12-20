@@ -340,6 +340,8 @@ pub fn spawn_compare(
     let ordered: bool = get_flag_value(&args, "ordered", FlagValue::Bool(true)).into();
     let noremap: bool = get_flag_value(&args, "noremap", FlagValue::Bool(false)).into();
 
+    let tolerance: f32 = get_flag_value(&args, "tol", FlagValue::Float(0.0)).into();
+
     let iargs = args.args;
     let mut lhs = CompareOperand::from(get_item_spec(&iargs[1]).unwrap());
     lhs.modifier = get_flag_value(&args, "lmod", FlagValue::Float(1.0)).into();
@@ -389,7 +391,7 @@ pub fn spawn_compare(
             lhs,
             rhs,
             compare_op: op,
-            tolerance: 0.0,
+            tolerance,
         },
     );
 
@@ -462,6 +464,8 @@ pub fn fork_compare(
     let tnoremap: bool = get_flag_value(&args, "tnoremap", FlagValue::Bool(false)).into();
     let fnoremap: bool = get_flag_value(&args, "fnoremap", FlagValue::Bool(false)).into();
 
+    let tolerance: f32 = get_flag_value(&args, "tol", FlagValue::Float(0.0)).into();
+
     // set lhs fields
     let mut lhs = CompareOperand::from(get_item_spec(&iargs[2]).unwrap());
     lhs.modifier = get_flag_value(&args, "lmod", FlagValue::Float(1.0)).into();
@@ -526,7 +530,7 @@ pub fn fork_compare(
             lhs,
             rhs,
             compare_op: op,
-            tolerance: 0.0,
+            tolerance,
         },
     );
 

@@ -13,10 +13,14 @@
 ; that no remapped ID is the group of one of these routines (check with `tasmc -l`), since remaps
 ; apply to groups too.
 ;
-; Item values are exact, but timers can't hold values above 9,999,999 and counters hold 32-bit
-; integers. Modifiers (the constants in item edits) are 32-bit floats with at most 3 decimals, so
-; other constants are loaded in two parts, which makes them accurate to about 14 significant digits.
+; Timers are 32-bit floats (about 7 significant digits) and can't hold values above 9,999,999.
+; Every timer that is written gets rounded, so results are accurate to 1e-7 relative to their size
+; at best. GD only rounds the value that is stored, not what an instruction computes along the way.
 ; The limits of each routine are listed with it.
+;
+; Modifiers (the constants in item edits) have at most 3 decimals and 6 digits, so more precise
+; constants are loaded into a counter as a whole number, and divided when they're used: 1 / ln(2) is
+; 1442695041 / 10^9. The number is loaded in two parts of at most 5 digits (14426 * 100000 + 95041).
 
 _init:
     import compare
@@ -28,7 +32,7 @@ _init:
     alias __ts3,            t9502           ; scratch
     alias __ts4,            t9503           ; scratch
     alias __ts5,            t9504           ; scratch
-    alias __kt,             t9505           ; low part of a constant
+    alias __kt,             t9505           ; constant that isn't a whole number
     alias __cs1,            c9502           ; scratch
     alias __cs2,            c9503           ; scratch
     alias __cs3,            c9504           ; scratch
@@ -39,7 +43,6 @@ _init:
     alias __exp_t,          t9508           ; clamped input
     alias __exp_d,          t9509
     alias __exp_g,          t9510
-    alias __exp_kt,         t9511
     alias __exp_r,          t9512           ; reduced argument
     alias __exp_p,          t9513           ; e^r
     alias __exp_fac,        t9514
@@ -71,8 +74,6 @@ _init:
     alias __sincos_x,       t9530           ; input of __sincos
     alias __sincos_s,       t9531           ; sine output of __sincos
     alias __sincos_c,       t9532           ; cosine output of __sincos
-    alias __sincos_jt,      t9533
-    alias __sincos_g,       t9534
     alias __sincos_r,       t9535           ; reduced argument
     alias __sincos_r2,      t9536
     alias __sincos_sr,      t9537           ; sin(r)
@@ -91,7 +92,6 @@ _init:
     alias __atan_d,         t9546
     alias __atan_rec,       t9547
     alias __atan_b,         t9548
-    alias __atan_const,     t9549
     alias __atan_num,       t9550
     alias __atan_den,       t9551
     alias __atan_c,         t9552
@@ -109,7 +109,6 @@ _init:
     alias __atan2_max,      t9562
     alias __atan2_min,      t9563
     alias __atan2_base,     t9564
-    alias __atan2_const,    t9565
     alias __atan2_z,        t9566
     alias __atan2_sx,       c9523
     alias __atan2_sy,       c9524
@@ -271,12 +270,12 @@ ln:
 log2:
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
-    mov __k, 2710552                        ; 1 / ln(2)
-    mul __kt, __ln_y, __k       | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    mov __k, 12102203
-    mul t2, __ln_y, __k         | itemmod:8388608 divmod:true
-    add t2, __kt
+    ; x = m * 2^k, so log2(x) = k + ln(m) / ln(2). this is exact for powers of 2
+    mov __k, 14426                          ; 1 / ln(2)
+    mul __k, 100000
+    add __k, 95041
+    mul t2, __ln_p, __k         | itemmod:1000000000 divmod:true
+    add t2, __ln_k
 
 ; Returns the base-10 logarithm of `t1`. `t1` must be positive.
 ; @param t1 the number
@@ -285,12 +284,15 @@ log2:
 log10:
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
-    mov __k, -5687512                       ; 1 / ln(10)
-    mul __kt, __ln_y, __k       | itemmod:536870912 divmod:true
-    div __kt, 1048576                                        ; / 2^49 in all (GD caps itemmod at 1e9)
-    mov __k, 14572505
-    mul t2, __ln_y, __k         | itemmod:33554432 divmod:true
-    add t2, __kt
+    ; x = m * 2^k, so log10(x) = ln(m) / ln(10) + k * log10(2)
+    mov __k, 4342                           ; 1 / ln(10)
+    mul __k, 100000
+    add __k, 94482
+    mul t2, __ln_p, __k         | itemmod:1000000000 divmod:true
+    mov __k, 3010                           ; log10(2)
+    mul __k, 100000
+    add __k, 29996
+    mul t2, __ln_k, __k         | iter:+ itemmod:1000000000 divmod:true
 
 ; Returns ln(1 + `t1`). More accurate than `ln` when `t1` is close to 0. `t1` must be greater than -1.
 ; @param t1 the number
@@ -322,7 +324,10 @@ cbrt:
 
 ; Returns `t1` raised to the power of `t2`, computed as e^(t2 * ln|t1|).
 ; For negative `t1`, `t2` is rounded down for the sign (real powers of negative numbers aren't real).
-; 0^0 is 1, 0^t2 is 0 otherwise. Results are limited like `exp` (at most 9,999,999). Relative error about 1e-6.
+; 0^0 is 1, 0^t2 is 0 otherwise. Results are limited like `exp` (at most 9,999,999). Relative error about 3e-7, or up
+; to 1e-5 when `t2` is in the hundreds.
+; Whole results can be off in the last digit (2^16 gives 65535.996), so round them (`resmode:round`) when moving them
+; into a counter, or use `ipow`.
 ; @param t1 the base
 ; @param t2 the exponent
 ; @returns t3 t1^t2
@@ -345,6 +350,25 @@ pow:
     sub __pow_exponent, t2, __pow_g
     mul __exp_x, __pow_exponent, __ln_y
     spawn __exp                 | ordered:false delay:0
+    ; exp_x was rounded to a float, and e^x makes that error up to 87 times larger. so work out what
+    ; was lost: |t1| = m * 2^a and t3 = e^r * 2^b (from __ln and __exp), so that
+    ;     lost = t2 * ln(m) + (t2 * a - b) * ln(2) - r
+    ; and then multiply the result by e^lost, which is 1 + lost for such a small number
+    mov __pow_d, __exp_k        | itemmod:-1
+    mul __pow_d, __pow_exponent, __ln_k | iter:+
+    mov __pow_g, __exp_r        | itemmod:-1
+    mul __pow_g, __pow_exponent, __ln_p | iter:+
+    mov __k, 6931                           ; ln(2)
+    mul __k, 100000
+    add __k, 47181
+    mul __pow_g, __pow_d, __k   | iter:+ itemmod:1000000000 divmod:true
+    sub __ts1, __exp_x, __exp_t | resmode:+                 ; __pow_f = __exp limited exp_x (then don't correct it)
+    mov __ts2, __ts1
+    add __ts2, 1
+    div __pow_f, __ts1, __ts2   | resmode:ceil
+    mul __ts1, __pow_f, __pow_g
+    sub __pow_g, __ts1
+    mul __exp_y, __exp_y, __pow_g | iter:+
     ; sign: negative base and odd exponent
     mov __pow_floor, __pow_exponent | resmode:floor
     mov __pow_odd, __pow_floor
@@ -379,7 +403,7 @@ pow:
     add t3, __pow_res, __pow_zb
 
 ; Returns the sine of `t1` (in radians).
-; Accurate to about 1e-7 for |`t1`| up to a few thousand.
+; Accurate to about 1e-7 for |`t1`| up to a million, and 7e-7 up to 9,999,999.
 ; @param t1 the angle in radians
 ; @returns t2 sin(t1)
 ; @0tick
@@ -389,7 +413,7 @@ sin:
     mov t2, __sincos_s
 
 ; Returns the cosine of `t1` (in radians).
-; Accurate to about 1e-7 for |`t1`| up to a few thousand.
+; Accurate to about 1e-7 for |`t1`| up to a million, and 7e-7 up to 9,999,999.
 ; @param t1 the angle in radians
 ; @returns t2 cos(t1)
 ; @0tick
@@ -500,15 +524,11 @@ asec:
 ; @returns t2 acot(t1)
 ; @0tick
 acot:
-    mov __atan_x, t1
-    spawn __atan                | ordered:false delay:0
-    mov __k, 13176795                       ; t2 = 1.5707963267949
-    mov t2, __k                 | itemmod:8388608 divmod:true
-    mov __k, -6151831
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add t2, __kt
-    sub t2, __atan_y
+    ; atan2(1, x) instead of pi/2 - atan(x), which loses all its digits for large x
+    mov __atan2_y, 1
+    mov __atan2_x, t1
+    spawn __atan2               | ordered:false delay:0
+    mov t2, __atan2_out
 
 ; Returns the hyperbolic sine of `t1`. Results are limited like `exp` (|`t1`| up to about 16.8).
 ; @param t1 the number
@@ -632,24 +652,20 @@ atanh:
 ; @returns t2 the angle in radians
 ; @0tick
 deg_to_rad:
-    mov __k, 1217770                        ; pi / 180
-    mul __kt, t1, __k           | itemmod:536870912 divmod:true
-    div __kt, 16777216                                       ; / 2^53 in all (GD caps itemmod at 1e9)
-    mov __k, 9370165
-    mul t2, t1, __k             | itemmod:536870912 divmod:true
-    add t2, __kt
+    mov __k, 5729                           ; 180 / pi
+    mul __k, 100000
+    add __k, 57795
+    div t2, t1, __k             | itemmod:10000000
 
 ; Converts `t1` from radians to degrees.
 ; @param t1 the angle in radians
 ; @returns t2 the angle in degrees
 ; @0tick
 rad_to_deg:
-    mov __k, -2941424                       ; 180 / pi
-    mul __kt, t1, __k           | itemmod:536870912 divmod:true
-    div __kt, 8192                                           ; / 2^42 in all (GD caps itemmod at 1e9)
-    mov __k, 15019745
-    mul t2, t1, __k             | itemmod:262144 divmod:true
-    add t2, __kt
+    mov __k, 5729                           ; 180 / pi
+    mul __k, 100000
+    add __k, 57795
+    mul t2, t1, __k             | itemmod:10000000 divmod:true
 
 ; Returns the fractional part of `t1`, `t1` - floor(`t1`). Always in [0, 1), also for negative numbers.
 ; @param t1 the number
@@ -816,9 +832,11 @@ clamp_float:
 ; @returns t4 t1 + (t2 - t1) * t3
 ; @0tick
 lerp_float:
-    sub t4, t2, t1
-    mul t4, t3
-    add t4, t1
+    ; t1 * (1 - t3) + t2 * t3. unlike t1 + (t2 - t1) * t3, this is exact for t3 = 0 and t3 = 1
+    mov __ts1, 1
+    sub __ts1, t3
+    mul t4, t1, __ts1
+    mul t4, t2, t3              | iter:+
 
 ; Returns the greatest common divisor of `c1` and `c2` (always >= 0; gcd(0, 0) is 0).
 ; Euclid's algorithm, unrolled to 46 steps, which is enough for any two counter values.
@@ -1995,27 +2013,18 @@ __exp:
     mul __exp_g, __exp_f, __exp_d
     add __exp_t, __exp_g                    ; x = max(x, -87)
     ; k = round(x / ln 2)
-    mov __k, 2710552                        ; * 1.44269504088896
-    mul __kt, __exp_t, __k      | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    mov __k, 12102203
-    mul __exp_kt, __exp_t, __k  | itemmod:8388608 divmod:true
-    add __exp_kt, __kt
-    add __exp_kt, 0.5
-    mov __exp_k, __exp_kt       | resmode:floor
-    ; r = x - k * ln 2, with ln 2 split in two parts so that k * (high part) is exact
-    mov __k, 22713
-    mul __exp_g, __exp_k, __k   | itemmod:32768 divmod:true ; k * 0.693145751953125
-    sub __exp_r, __exp_t, __exp_g
-    mov __k, 8110080                        ; k * 1.428607e-06
-    mul __kt, __exp_k, __k      | itemmod:536870912 divmod:true
-    div __kt, 536870912                                      ; / 2^67 in all (GD caps itemmod at 1e9)
-    div __kt, 512
-    mov __k, 12566158
-    mul __exp_g, __exp_k, __k   | itemmod:536870912 divmod:true
-    div __exp_g, 16384                                       ; / 2^43 in all (GD caps itemmod at 1e9)
-    add __exp_g, __kt
-    sub __exp_r, __exp_g
+    mov __k, 14426                          ; 1 / ln(2)
+    mul __k, 100000
+    add __k, 95041
+    mul __exp_k, __exp_t, __k   | itemmod:1000000000 divmod:true resmode:round
+    ; r = x - k * ln 2. the product is never stored, so only the (small) result is rounded
+    mov __k, 6931                           ; ln(2) = 0.693147181 - 0.44e-9
+    mul __k, 100000
+    add __k, 47181
+    mov __exp_r, __exp_t
+    mul __exp_r, __exp_k, __k   | iter:- itemmod:1000000000 divmod:true
+    mov __kt, 0.44
+    mul __exp_r, __exp_k, __kt  | iter:+ itemmod:1000000000 divmod:true
     ; e^r = 1 + r(1 + r/2(1 + r/3(... (1 + r/8)))), error below 2e-10
     mov __exp_p, __exp_r        | itemmod:8 divmod:true
     add __exp_p, 1
@@ -2036,7 +2045,7 @@ __exp:
     ; multiply by 2^k one bit of k at a time, so that no step stores a value above the result
     mov __exp_f, 0                          ; __exp_f = __exp_k > 0
     add __exp_f, __exp_k        | itemmod:1000000000 divmod:true finmode:ceil
-    mov __exp_f, __exp_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __exp_f, __exp_f        | itemmod:4 divmod:true resmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __exp_kp, __exp_f, __exp_k          ; kp = max(k, 0), at most 24
     mov __exp_b, __exp_kp                   ; bit 16 of kp
     fldiv __exp_b, 16
@@ -2071,16 +2080,17 @@ __exp:
     mov __exp_kn, __exp_k       | itemmod:-1
     mov __exp_f, 0                          ; __exp_f = __exp_kn > 0
     add __exp_f, __exp_kn       | itemmod:1000000000 divmod:true finmode:ceil
-    mov __exp_f, __exp_f        | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __exp_f, __exp_f        | itemmod:4 divmod:true resmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
     mul __exp_kn, __exp_f                   ; kn = max(-k, 0), at most 126
     mov __exp_b, __exp_kn                   ; bit 64 of kn
     fldiv __exp_b, 64
     sub __exp_kn, __exp_b       | itemmod:64
     mov __exp_fac, __exp_b      | itemmod:-1                ; __exp_fac = 1 - __exp_b
     add __exp_fac, 1
-    mov __ts1, __exp_b          | itemmod:536870912 divmod:true ; b / 2^64, in steps (GD caps itemmod at 1e9)
-    div __ts1, 536870912
-    div __ts1, 64
+    mov __ts1, __exp_b          | itemmod:65536 divmod:true ; b / 2^64, in steps (GD changes larger modifiers)
+    div __ts1, 65536
+    div __ts1, 65536
+    div __ts1, 65536
     add __exp_fac, __ts1                    ; 2^-64 if the bit is set, else 1
     mul __exp_p, __exp_fac
     mov __exp_b, __exp_kn                   ; bit 32 of kn
@@ -2088,8 +2098,8 @@ __exp:
     sub __exp_kn, __exp_b       | itemmod:32
     mov __exp_fac, __exp_b      | itemmod:-1                ; __exp_fac = 1 - __exp_b
     add __exp_fac, 1
-    mov __ts1, __exp_b          | itemmod:536870912 divmod:true ; b / 2^32, in steps (GD caps itemmod at 1e9)
-    div __ts1, 8
+    mov __ts1, __exp_b          | itemmod:65536 divmod:true ; b / 2^32, in steps (GD changes larger modifiers)
+    div __ts1, 65536
     add __exp_fac, __ts1                    ; 2^-32 if the bit is set, else 1
     mul __exp_p, __exp_fac
     mov __exp_b, __exp_kn                   ; bit 16 of kn
@@ -2130,9 +2140,9 @@ __exp:
     mov __exp_y, __exp_p
 
 ; __ln_y = ln(__ln_x), for __ln_x > 0 (from about 1e-19 up).
-; Method: x = m * 2^k with 1/sqrt(2) <= m <= sqrt(2), then ln(m) = 2 atanh((m - 1) / (m + 1)) from its series.
+; Method: x = m * 2^k with 0.707 <= m <= 1.414, then ln(m) = 2 atanh((m - 1) / (m + 1)) from its series.
 ; @param __ln_x
-; @returns __ln_y
+; @returns __ln_y, and its parts: __ln_p = ln(m), __ln_k = k
 ; @0tick
 __ln:
     mov __ln_m, __ln_x
@@ -2218,8 +2228,8 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
+    sub __ln_m, __ln_g                      ; m = m * 2^16 if the flag is set. subtracting first keeps it exact
     add __ln_m, __ln_g          | itemmod:65536
-    sub __ln_m, __ln_g                      ; m = m * 2^16 if the flag is set
     sub __ln_k, __ln_f          | itemmod:16
     mov __ln_lo, 1
     div __ln_lo, 256
@@ -2230,8 +2240,8 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
+    sub __ln_m, __ln_g                      ; m = m * 2^8 if the flag is set. subtracting first keeps it exact
     add __ln_m, __ln_g          | itemmod:256
-    sub __ln_m, __ln_g                      ; m = m * 2^8 if the flag is set
     sub __ln_k, __ln_f          | itemmod:8
     mov __ln_lo, 1
     div __ln_lo, 16
@@ -2242,8 +2252,8 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
+    sub __ln_m, __ln_g                      ; m = m * 2^4 if the flag is set. subtracting first keeps it exact
     add __ln_m, __ln_g          | itemmod:16
-    sub __ln_m, __ln_g                      ; m = m * 2^4 if the flag is set
     sub __ln_k, __ln_f          | itemmod:4
     mov __ln_lo, 1
     div __ln_lo, 4
@@ -2254,8 +2264,8 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
+    sub __ln_m, __ln_g                      ; m = m * 2^2 if the flag is set. subtracting first keeps it exact
     add __ln_m, __ln_g          | itemmod:4
-    sub __ln_m, __ln_g                      ; m = m * 2^2 if the flag is set
     sub __ln_k, __ln_f          | itemmod:2
     mov __ln_lo, 1
     div __ln_lo, 2
@@ -2266,18 +2276,13 @@ __ln:
     add __ts3, 1
     div __ln_f, __ts2, __ts3    | resmode:ceil
     mul __ln_g, __ln_f, __ln_m
+    sub __ln_m, __ln_g                      ; m = m * 2^1 if the flag is set. subtracting first keeps it exact
     add __ln_m, __ln_g          | itemmod:2
-    sub __ln_m, __ln_g                      ; m = m * 2^1 if the flag is set
     sub __ln_k, __ln_f          | itemmod:1
-    ; bring m into [1/sqrt(2), sqrt(2)]
-    mov __k, 11863283                       ; __ln_c = 1.4142135623731
-    mov __ln_c, __k             | itemmod:8388608 divmod:true
-    mov __k, 3406302
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __ln_c, __kt
+    ; bring m into [0.707, 1.414], about 1/sqrt(2) to sqrt(2)
+    mov __ln_c, 1.414
     sub __ln_d, __ln_m, __ln_c
-    mov __ts1, __ln_d           | resmode:+                 ; m > sqrt(2)
+    mov __ts1, __ln_d           | resmode:+                 ; m > 1.414
     add __ts2, __ln_d, __ts1    | itemmod:4 divmod:true     ; max(d, 0) / 2
     mov __ts3, __ts2
     add __ts3, 1
@@ -2286,14 +2291,9 @@ __ln:
     add __ln_fac, 1
     div __ln_m, __ln_fac
     add __ln_k, __ln_f
-    mov __k, 11863283                       ; __ln_c = 0.707106781186548
-    mov __ln_c, __k             | itemmod:16777216 divmod:true
-    mov __k, 3406302
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
-    add __ln_c, __kt
+    mov __ln_c, 0.707
     sub __ln_d, __ln_c, __ln_m
-    mov __ts1, __ln_d           | resmode:+                 ; m < 1/sqrt(2)
+    mov __ts1, __ln_d           | resmode:+                 ; m < 0.707
     add __ts2, __ln_d, __ts1    | itemmod:4 divmod:true     ; max(d, 0) / 2
     mov __ts3, __ts2
     add __ts3, 1
@@ -2324,19 +2324,12 @@ __ln:
     add __ln_p, __one
     mul __ln_p, __ln_s
     mul __ln_p, 2
-    ; ln(x) = k * ln 2 + ln(m), with ln 2 in two parts
-    mov __k, 8110080                        ; k * 1.428607e-06
-    mul __kt, __ln_k, __k       | itemmod:536870912 divmod:true
-    div __kt, 536870912                                      ; / 2^67 in all (GD caps itemmod at 1e9)
-    div __kt, 512
-    mov __k, 12566158
-    mul __ln_g, __ln_k, __k     | itemmod:536870912 divmod:true
-    div __ln_g, 16384                                        ; / 2^43 in all (GD caps itemmod at 1e9)
-    add __ln_g, __kt
-    add __ln_p, __ln_g
-    mov __k, 22713
-    mul __ln_g, __ln_k, __k     | itemmod:32768 divmod:true ; k * 0.693145751953125
-    add __ln_y, __ln_p, __ln_g
+    ; ln(x) = ln(m) + k * ln 2
+    mov __k, 6931                           ; ln(2)
+    mul __k, 100000
+    add __k, 47181
+    mov __ln_y, __ln_p
+    mul __ln_y, __ln_k, __k     | iter:+ itemmod:1000000000 divmod:true
 
 ; __sqrt_y = sqrt(|__sqrt_x|).
 ; Method: 30 steps of Newton's method g = (g + x/g) / 2, starting from (x + 1) / 2.
@@ -2447,36 +2440,24 @@ __sqrt:
 
 ; __sincos_s = sin(__sincos_x), __sincos_c = cos(__sincos_x).
 ; Method: x = j * pi/2 + r with |r| <= pi/4, sin(r) and cos(r) from their Taylor series, then rotated by j quarter turns.
-; Accurate to about 1e-7 for |x| up to a few thousand; the reduction loses precision for larger x.
+; Accurate to about 1e-7 for |x| up to a million, and 7e-7 up to 9,999,999.
 ; @param __sincos_x
 ; @returns __sincos_s, __sincos_c
 ; @0tick
 __sincos:
     ; j = round(x / (pi/2))
-    mov __k, 7228996                        ; * 0.636619772367581
-    mul __kt, __sincos_x, __k   | itemmod:536870912 divmod:true
-    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
-    mov __k, 10680707
-    mul __sincos_jt, __sincos_x, __k | itemmod:16777216 divmod:true
-    add __sincos_jt, __kt
-    add __sincos_jt, 0.5
-    mov __sincos_j, __sincos_jt | resmode:floor
-    ; r = x - j * pi/2, with pi/2 in three parts
-    mov __k, 201
-    mul __sincos_g, __sincos_j, __k | itemmod:128 divmod:true ; j * 1.5703125
-    sub __sincos_r, __sincos_x, __sincos_g
-    mov __k, 4058
-    mul __sincos_g, __sincos_j, __k | itemmod:8388608 divmod:true ; j * 4.837512969970703125e-4
-    sub __sincos_r, __sincos_g
-    mov __k, -4194304                       ; j * 7.549790e-08
-    mul __kt, __sincos_j, __k   | itemmod:536870912 divmod:true
-    div __kt, 536870912                                      ; / 2^71 in all (GD caps itemmod at 1e9)
-    div __kt, 8192
-    mov __k, 10625385
-    mul __sincos_g, __sincos_j, __k | itemmod:536870912 divmod:true
-    div __sincos_g, 262144                                   ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __sincos_g, __kt
-    sub __sincos_r, __sincos_g
+    mov __k, 6366                           ; 2 / pi
+    mul __k, 100000
+    add __k, 19772
+    mul __sincos_j, __sincos_x, __k | itemmod:1000000000 divmod:true resmode:round
+    ; r = x - j * pi/2. the product is never stored, so only the (small) result is rounded
+    mov __k, 15707                          ; pi/2 = 1.570796327 - 0.205e-9
+    mul __k, 100000
+    add __k, 96327
+    mov __sincos_r, __sincos_x
+    mul __sincos_r, __sincos_j, __k | iter:- itemmod:1000000000 divmod:true
+    mov __kt, 0.205
+    mul __sincos_r, __sincos_j, __kt | iter:+ itemmod:1000000000 divmod:true
     mul __sincos_r2, __sincos_r, __sincos_r
     mov __one, 1
     ; sin(r) = r(1 - r^2/(2*3)(1 - r^2/(4*5)(... (1 - r^2/(10*11)))))
@@ -2550,27 +2531,20 @@ __atan:
     mul __ts5, __atan_inv, __atan_a
     sub __ts5, __atan_a, __ts5
     add __atan_b, __ts4, __ts5
-    mov __k, 8990883                        ; tan(pi/12)
-    mov __atan_const, __k       | itemmod:33554432 divmod:true
-    mov __k, -723349
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 1048576                                        ; / 2^49 in all (GD caps itemmod at 1e9)
-    add __atan_const, __kt
-    sub __atan_d, __atan_b, __atan_const
+    mov __atan_d, __atan_b
+    sub __atan_d, 0.268                     ; about tan(pi/12)
     mov __ts1, __atan_d         | resmode:+                 ; b > tan(pi/12)
     add __ts2, __atan_d, __ts1  | itemmod:4 divmod:true     ; max(d, 0) / 2
     mov __ts3, __ts2
     add __ts3, 1
     div __atan_red, __ts2, __ts3 | resmode:ceil
-    mov __k, 14529495                       ; __atan_const = 1.73205080756888
-    mov __atan_const, __k       | itemmod:8388608 divmod:true
-    mov __k, 4375141
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __atan_const, __kt
-    mul __atan_num, __atan_b, __atan_const
-    sub __atan_num, 1
-    add __atan_den, __atan_b, __atan_const
+    mov __k, 17320                          ; sqrt(3)
+    mul __k, 100000
+    add __k, 50808
+    mov __atan_num, -1
+    mul __atan_num, __atan_b, __k | iter:+ itemmod:1000000000 divmod:true
+    mov __atan_den, __atan_b
+    add __atan_den, __k         | itemmod:1000000000 divmod:true
     div __atan_num, __atan_den
     mul __ts4, __atan_red, __atan_num       ; __atan_c = __atan_red ? __atan_num : __atan_b
     mul __ts5, __atan_red, __atan_b
@@ -2595,21 +2569,15 @@ __atan:
     mul __atan_p, __atan_cc
     add __atan_p, __one
     mul __atan_p, __atan_c
-    mov __k, 8784530                        ; __atan_const = 0.523598775598299
-    mov __atan_const, __k       | itemmod:16777216 divmod:true
-    mov __k, -4101221
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 524288                                         ; / 2^48 in all (GD caps itemmod at 1e9)
-    add __atan_const, __kt
-    mul __atan_z, __atan_red, __atan_const
-    add __atan_p, __atan_z
-    mov __k, 13176795                       ; __atan_const = 1.5707963267949
-    mov __atan_const, __k       | itemmod:8388608 divmod:true
-    mov __k, -6151831
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __atan_const, __kt
-    sub __atan_z, __atan_const, __atan_p
+    mov __k, 5235                           ; pi/6
+    mul __k, 100000
+    add __k, 98776
+    mul __atan_p, __atan_red, __k | iter:+ itemmod:1000000000 divmod:true
+    mov __k, 15707                          ; pi/2
+    mul __k, 100000
+    add __k, 96327
+    mov __atan_z, __atan_p      | itemmod:-1
+    add __atan_z, __k           | itemmod:1000000000 divmod:true ; pi/2 - atan(c)
     mul __ts4, __atan_inv, __atan_z         ; __atan_p = __atan_inv ? __atan_z : __atan_p
     mul __ts5, __atan_inv, __atan_p
     sub __ts5, __atan_p, __ts5
@@ -2641,13 +2609,11 @@ __atan2:
     add __atan2_min, __ts4, __ts5
     div __atan_x, __atan2_min, __atan2_max
     spawn __atan                | ordered:false delay:0
-    mov __k, 13176795                       ; __atan2_const = 1.5707963267949
-    mov __atan2_const, __k      | itemmod:8388608 divmod:true
-    mov __k, -6151831
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __atan2_const, __kt
-    sub __atan2_z, __atan2_const, __atan_y
+    mov __k, 15707                          ; pi/2
+    mul __k, 100000
+    add __k, 96327
+    mov __atan2_z, __atan_y     | itemmod:-1
+    add __atan2_z, __k          | itemmod:1000000000 divmod:true
     mul __ts4, __atan2_big, __atan2_z       ; atan(|y| / |x|)
     mul __ts5, __atan2_big, __atan_y
     sub __ts5, __atan_y, __ts5
@@ -2681,24 +2647,18 @@ __atan2:
     mov __atan2_ys, __atan2_yneg | itemmod:-2
     add __atan2_ys, 1                       ; 1 if y >= 0, -1 if y < 0
     ; x > 0: atan(y/x). x < 0: atan(y/x) + pi (y >= 0) or - pi (y < 0). x == 0: sign(y) * pi/2
-    mov __k, 13176795                       ; __atan2_const = 3.14159265358979
-    mov __atan2_const, __k      | itemmod:4194304 divmod:true
-    mov __k, -6151831
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 131072                                         ; / 2^46 in all (GD caps itemmod at 1e9)
-    add __atan2_const, __kt
-    mul __atan2_z, __atan2_ys, __atan2_const
-    add __atan2_z, __atan2_base
+    mov __k, 3141                           ; pi (* 10^8, since 10^9 would not fit)
+    mul __k, 100000
+    add __k, 59265
+    mov __atan2_z, __atan2_base
+    mul __atan2_z, __atan2_ys, __k | iter:+ itemmod:100000000 divmod:true
     mul __atan2_z, __atan2_xneg
     mul __atan2_out, __atan2_xpos, __atan2_base
     add __atan2_out, __atan2_z
-    mov __k, 13176795                       ; __atan2_const = 1.5707963267949
-    mov __atan2_const, __k      | itemmod:8388608 divmod:true
-    mov __k, -6151831
-    mov __kt, __k               | itemmod:536870912 divmod:true
-    div __kt, 262144                                         ; / 2^47 in all (GD caps itemmod at 1e9)
-    add __atan2_const, __kt
-    mul __atan2_z, __atan2_sy, __atan2_const
+    mov __k, 15707                          ; pi/2
+    mul __k, 100000
+    add __k, 96327
+    mul __atan2_z, __atan2_sy, __k | itemmod:1000000000 divmod:true
     mul __atan2_z, __atan2_xzero
     add __atan2_out, __atan2_z
 

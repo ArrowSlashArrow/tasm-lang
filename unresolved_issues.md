@@ -61,7 +61,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
 - 5.4. All errors are TasmErrors that are emitted from the compiler
-- 5.7. An imported alias whose value is a routine of its module resolves to that routine; an imported alias of another module's routine is an error (E0050)
+- 5.7. An imported alias whose value is a routine of its module resolves to that r  outine; an imported alias of another module's routine is an error (E0050)
 - 5.8. The MSRV is 1.91.1, which `PathBuf::add_extension` needs
 - 5.9. Paths in output no longer show the Windows `\\?\` prefix or Debug escaping
 - 5.10. Local routines with the same name in different modules no longer collide while linking (routines are keyed by defining module)

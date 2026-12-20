@@ -56,7 +56,7 @@ This section contains documentation of the GD environment that is relevant to th
 While TASM is theoretically turing-complete, assuming unbounded IDs, the GD environment imposes strict limits that are impossible to bypass. As a consequence, TASM programmers must be aware of these constraints and their implications.
 - The range of IDs normally accessible from triggers is \[1, 10000). This applies to all IDs: groups, counters, timers, collision blocks, etc. It is possible to access further items with remaps, most notably in Item Edit triggers, however this behaviour is not officially supported in GD and may lead to instability. The compiler will refuse to compile a program that uses more than 9,999 groups (error E0001).
 - Counter items (counters) are 32-bit signed integers. They may hold any value from \[-2<sup>31</sup>, 2<sup>31</sup>-1].
-- Timer items (timers) are 32-bit floats, as per the [IEEE-754](https://en.wikipedia.org/wiki/Single-precision_floating-point_format) implementation. It is not possible to set the value of a timer higher than 9,999,999.0 with item edit triggers. However, time triggers are able to do this just fine.
+- Timer items (timers) are 32-bit floats, as per the [IEEE-754](https://en.wikipedia.org/wiki/Single-precision_floating-point_format) implementation. It is not possible to set the value of a timer higher than 9,999,999.0 with item edit triggers. However, time triggers are able to do this just fine. See [Timer precision](#31212-timer-precision) for what this means for calculations.
 - The game runs on a 240Hz loop, which means that 1 tick in TASM takes, in theory, exactly 1/240th of a second (~4.166ms).
 - This section covers a few constraints of the GD runtime relevant to TASM. In reality, there are hundreds of undocumented edge cases. For known mechanics/bugs, see [this website](https://uhdanke.github.io/gd_docs/).
 
@@ -169,7 +169,7 @@ Limits for modifiers:
 
 Together, these leave every integer from -134,217 to 134,217 safe (`consts::MAX_SAFE_INT`), and all powers of two up to 2^17 (131,072). Some larger numbers are safe too, but it's easier to stay in that range.
 
-Arithmetic on the values stored in items is not affected by any of this: counters hold exact 32-bit integers, and timers hold exact values. So large or precise numbers can be built from small modifiers:
+Arithmetic on the values stored in items is not affected by any of this: counters hold exact 32-bit integers, and timers hold 32-bit floats (see [Timer precision](#31212-timer-precision)). So large or precise numbers can be built from small modifiers:
 
 ```x86asm
 _start:
@@ -178,13 +178,9 @@ _start:
     mul c1, 65536
     add c1, 65535
 
-    ; pi, as precisely as a timer can hold it: (((9036 / 2^17 - 62650) / 2^17 - 38263) / 2^17 + 102944) / 2^15
-    mov t1, 9036
-    div t1, 131072
-    add t1, -62650
-    div t1, 131072
-    add t1, -38263
-    div t1, 131072
+    ; pi, as precisely as a timer can hold it: (-37 / 2^7 + 102944) / 2^15
+    mov t1, -37
+    div t1, 128
     add t1, 102944
     div t1, 32768
 ```
@@ -201,6 +197,39 @@ Loading a number like this is 0-tickable, since there are no spawns. The standar
 | Below -2,147,483,648 | -2,147,483,648 | -2,147,483,648 |
 
 So `2147483647 + 1` is -2,147,483,648 on one device and 2,147,483,647 on another, and neither is the wrapped value a real 32-bit integer would have for most overflows (`2147483647 + 2` is -2,147,483,647 when wrapped). Only the value written to the counter matters: values computed along the way may leave the 32-bit range, as long as the final result fits. If you need wrapping arithmetic, keep each value in 16-bit halves and carry between them, as `tests/sha256.tasm` does. See [edge case 4](book/edge_cases/04-counter-overflow.md).
+
+##### 3.1.2.1.2. Timer precision
+A timer is a 32-bit float: it has 24 significant bits, which is about **7 significant digits**. Every time an instruction writes to a timer, the result is rounded to the nearest value that a timer can hold.
+
+- **Whole numbers are exact.** Item edits can't set a timer above 9,999,999, and every whole number up to 16,777,216 fits in a 32-bit float.
+- **The larger the number, the fewer decimals are left.** The distance between neighbouring timer values is:
+
+| Value of the timer | Distance to the next value |
+|---|---|
+| 1 | 0.00000012 |
+| 100 | 0.0000076 |
+| 10,000 | 0.00098 |
+| 1,000,000 | 0.0625 |
+| 9,999,999 | 1 |
+
+Things to know:
+- Small amounts can get lost. Adding 0.01 to a timer that holds 1,000,000 does nothing. Doing so a million times also does nothing; it is better to count in a counter (which is always precise) and divide at the end into a timer.
+- Don't compare calculated timers with `SE`/`SNE`. Two ways to calculate the same number can differ in the last digit due to float imprecision. Check if the difference is small instead with the `tol` flag.
+- Moving a timer to a counter drops the fraction, so 2.9999998 becomes 2. Use `| resmode:round` when you expect a whole number.
+
+Only the value that is *stored* is rounded, not what an instruction calculates along the way. So it helps to do as much as possible in one instruction, especially when subtracting two numbers that are nearly equal:
+
+```x86asm
+    ; t3 = t1 * c1 - t2
+    mul t3, t1, c1          ; t1 * c1 is rounded here
+    sub t3, t2              ; ... and that error is all that's left if t2 is close to it
+
+    ; better: the product is never stored
+    mov t3, t2              | itemmod:-1
+    mul t3, t1, c1          | iter:+
+```
+
+If you need more than 7 digits, use counters: they hold exact integers of up to 2,147,483,647. For example, `1442695041` in a counter is 1 / ln(2) with 10 digits, and `mul t2, t1, c1 | itemmod:1000000000 divmod:true` multiplies by it without storing anything in between. `stdlib/math` loads its constants this way.
 
 #### 3.1.2.2. Compare
 Spawning a group does not automatically pause the parent group.  
@@ -765,7 +794,7 @@ Flags are written as `flag:value`. The TASM flag parser is very particular, so b
 > The types of values that flags accept are different to those listed in the [Types of Values](#33-types-of-values) section. Please refer to the [Flag types](#3142-flag-types) section for more info on accepted values for flags.
 
 > [!NOTE]
-> "Item result" refers to the intermediate result between the operands in an item edit trigger (used in arithmetic instructions) that is processed before any additional operations, such as usage of the multiplier or assignment to the target item.
+> "Item result" refers to the intermediate result between the operands in an item edit trigger (used in arithmetic instructions) that is processed before any additional operations, such as usage of the multiplier or assignment to the target item. This trigger is produced with the instruction `add c1, c2 | mod:1.125 iter:+`
 > ![Item Result](item_result.png)
 
 | Flag     | Usage                                                                                                 | Instructions | Type       |
@@ -782,6 +811,7 @@ Flags are written as `flag:value`. The TASM flag parser is very particular, so b
 | rmod     | Modifier of the right-hand side value. Replaces the number if the right-hand side is a number literal. Capped at ±1e9 by GD. | Compares     | Float      |
 | lmode    | Rounding and signing mode of the final left-hand side value.                                          | Compares     | Round/Sign |
 | rmode    | Rounding and signing mode of the final right-hand side value.                                         | Compares     | Round/Sign |
+| tol      | Tolerance for the comparison. Comparison is true if `|a - b| < tol`                                   | Compares     | Float      |
 | delay    | Spawn delay in seconds. Default `0.0044`.                                                             | `SPAWN`, spawn compares, `SRAND` | Float |
 | remap    | ID remap descriptor. Each key-value pair represents the old ID and the new ID respectively.           | `SPAWN`      | Dict       |
 | ordered  | Use spawn ordered if true, don't use spawn ordered if false. On by default.                           | `SPAWN`      | Boolean    |

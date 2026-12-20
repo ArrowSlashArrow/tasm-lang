@@ -12,7 +12,7 @@ An item holds a single number. There are two kinds you can use freely:
 | Kind | Written | Holds |
 | ---- | ------- | ----- |
 | Counter | `c1` to `c9999` | Whole numbers (32-bit, from about -2.1 billion to 2.1 billion) |
-| Timer | `t1` to `t9999` | Decimal numbers (item edits can't set them above 9,999,999) |
+| Timer | `t1` to `t9999` | Decimal numbers with about 7 significant digits (item edits can't set them above 9,999,999) |
 
 Counter 1 and timer 1 are different items. The letter can be upper- or lowercase: `C5` and `c5` are the same counter.
 

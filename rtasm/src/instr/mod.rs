@@ -78,13 +78,14 @@ pub fn placeholder_panic_fn(args: HandlerArgs) -> HandlerReturn {
     })
 }
 pub const SPAWN_COMPARE_FLAGS: &[&str] = &[
-    "ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "delay",
+    "ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "delay", "tol",
 ];
 pub const FORK_COMPARE_FLAGS: &[&str] = &[
     "tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap", "lmod", "lmodop", "lmode",
-    "rmod", "rmodop", "rmode",
+    "rmod", "rmodop", "rmode", "tol",
 ];
-pub const INSTANT_COMPARE_FLAGS: &[&str] = &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode"];
+pub const INSTANT_COMPARE_FLAGS: &[&str] =
+    &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "tol"];
 pub const ARITHMETIC_FLAGS: &[&str] = &["itemmod", "resmode", "finmode", "op", "iter", "divmod"];
 
 pub type HandlerAssoc = (&'static [TasmPrimitive], HandlerFn);
