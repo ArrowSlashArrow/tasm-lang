@@ -17,11 +17,11 @@ use crate::{
             Instruction, Routine, SymbolPath, SymbolValue, Tasm, TasmValue, fits_arg_signature,
         },
     },
-    instr::{INSTR_SPEC, placeholder_panic_fn},
+    instr::placeholder_panic_fn,
     lexer, log,
 };
 
-use tasmc::core::structs::Hitbox;
+use tasmc::{core::structs::Hitbox, instr::InstrIdent};
 
 use crate::Args;
 
@@ -95,6 +95,12 @@ impl Linker {
 
         let mut added_routines = vec![];
 
+        // TODO: add this to the module entry in the module cache (to prevent duplicates)
+        // then put this shit in at the end (post_link_processing)
+        // // forward each `RAW`/`RAWTRG` object string from any imported modules
+        // // vec of (is raw_trg, object string)
+        // let mut added_objects: Vec<Instruction> = vec![];
+
         let mut mut_symbols_array_idx = 0;
         // evaluate external symbols from here
         for (referenced_in, symbol, is_in_flag) in all_ext_symbols.iter() {
@@ -151,6 +157,20 @@ impl Linker {
             // get module from cache
             // here, it is guaranteed to be in the cache
             let (dependency_module, _is_done) = self.module_cache.get(&dependency_path).unwrap();
+
+            // // forward raw object strings
+            // if let Some(r) = dependency_module
+            //     .routines
+            //     .iter()
+            //     .find(|r| r.ident == INIT_ROUTINE)
+            // {
+            //     for instr in r.instructions.iter() {
+            //         match instr.ident {
+            //             InstrIdent::RAW | InstrIdent::RAWTRG => added_objects.push(instr.clone()),
+            //             _ => {}
+            //         }
+            //     }
+            // }
 
             // Only the referenced routine and what it depends on are linked (below). The routines
             // that the dependency itself pulled in from other modules are not copied over: they
@@ -983,10 +1003,10 @@ fn find_handler_for_instr(
     fname: &str,
     curr_routine: String,
 ) -> Result<HandlerFn, TasmError> {
-    let handlers = INSTR_SPEC.get(&instr.ident).unwrap().1;
     let args = &instr.args;
-    match handlers
-        .iter()
+    match instr
+        .ident
+        .argsets()
         .find(|&(sig, _)| fits_arg_signature(args, sig))
         .map(|v| v.1)
     {

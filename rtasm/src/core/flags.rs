@@ -426,7 +426,7 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
         "fnoremap" => FlagValueType::Bool,
         "tdelay" => FlagValueType::Float,
         "fdelay" => FlagValueType::Float,
-        "tolerance" => FlagValueType::Float,
+        "tol" => FlagValueType::Float,
         // FRAND: l = first routine, r = second routine
         "lordered" => FlagValueType::Bool,
         "rordered" => FlagValueType::Bool,

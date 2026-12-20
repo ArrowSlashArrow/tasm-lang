@@ -8,12 +8,15 @@ use core::hint::unreachable_unchecked;
 
 use gdlib::cclocallevels::gdobj::{GDObject, meta::GDObjConfig, structs::Item};
 
-use crate::core::{
-    HandlerFn,
-    consts::GROUP_LIMIT,
-    error::{ParseErrorType, TasmError, TasmErrorType},
-    flags::Flag,
-    structs::SymbolValue::NotFound,
+use crate::{
+    core::{
+        HandlerFn,
+        consts::GROUP_LIMIT,
+        error::{ParseErrorType, TasmError, TasmErrorType},
+        flags::Flag,
+        structs::SymbolValue::NotFound,
+    },
+    instr::InstrIdent,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Copy)]
@@ -485,7 +488,7 @@ pub struct Routine {
 
 #[derive(Debug, Clone)]
 pub struct Instruction {
-    pub ident: String,
+    pub ident: InstrIdent,
     pub itype: InstrType,
     pub line_number: usize,
     pub args: Vec<TasmValue>,

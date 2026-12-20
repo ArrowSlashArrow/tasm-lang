@@ -8,7 +8,7 @@ use crate::{
             fits_arg_signature,
         },
     },
-    instr::{INSTR_SPEC, placeholder_panic_fn},
+    instr::{InstrIdent, placeholder_panic_fn},
     verbose_log,
 };
 use std::{
@@ -359,7 +359,7 @@ impl Tasm {
         // and positions found in the trimmed string must index the same string.
         let args_string = args_string.trim();
 
-        let instr: String;
+        let instr: InstrIdent;
         let mut args: Vec<TasmValue> = vec![];
 
         let is_concurrent: bool;
@@ -377,16 +377,29 @@ impl Tasm {
             }
 
             let instr_raw = args_string[..pos].to_uppercase();
-            if let Some(stripped) = instr_raw.strip_prefix('~') {
+            let raw_ident = if let Some(stripped) = instr_raw.strip_prefix('~') {
                 is_concurrent = true;
-                instr = stripped.to_string();
+                stripped.to_string()
             } else {
                 is_concurrent = false;
-                instr = instr_raw;
-            }
+                instr_raw
+            };
+
+            let Some(ident) = InstrIdent::to_ident(&raw_ident) else {
+                self.push_error(
+                    TasmErrorType::InvalidInstruction,
+                    curr_line,
+                    curr_routine.ident.clone(),
+                    format!("Unknown instruction {raw_ident}."),
+                    25,
+                );
+                return;
+            };
+
+            instr = ident;
 
             // exclude alias instructions (parsed first thing after lexing)
-            if instr.as_str() == "ALIAS" {
+            if instr == InstrIdent::ALIAS {
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
                     self.push_error(
                         TasmErrorType::NonInitAliasDefinition,
@@ -399,7 +412,7 @@ impl Tasm {
                 return;
             }
 
-            if instr.as_str() == "IMPORT" || instr.as_str() == "IMPORTSTD" {
+            if instr == InstrIdent::IMPORT || instr == InstrIdent::IMPORTSTD {
                 // can't import stuff at runtime (that would be very goofy)
                 if curr_routine.ident.as_str() != INIT_ROUTINE {
                     self.push_error(
@@ -413,7 +426,7 @@ impl Tasm {
                 return;
             }
 
-            if instr.as_str() == "RAWTRG" || instr.as_str() == "RAW" {
+            if instr == InstrIdent::RAWTRG || instr == InstrIdent::RAW {
                 // these instructions need a raw string
                 args = vec![TasmValue::String({
                     let mut split = trimmed_line_with_comment.split(" ");
@@ -422,17 +435,8 @@ impl Tasm {
                 })];
             } else {
                 // validate flags
-                let Some(ispec) = INSTR_SPEC.get(&instr) else {
-                    self.push_error(
-                        TasmErrorType::InvalidInstruction,
-                        curr_line,
-                        curr_routine.ident.clone(),
-                        format!("{instr} does not have an entry in INSTR_SPEC!"),
-                        2,
-                    );
-                    return;
-                };
-                self.check_flags(&instr, ispec.3, &flags, curr_line, &curr_routine.ident);
+                let ispec = instr.flags();
+                self.check_flags(instr, ispec, &flags, curr_line, &curr_routine.ident);
 
                 let mut erroneous_instr: Option<usize> = None;
                 // get all chars after the first space, which separates the instruction and args
@@ -479,36 +483,33 @@ impl Tasm {
         } else {
             // no args or extras (everything after | )
             let instr_raw = args_string.to_uppercase();
-            if let Some(stripped) = instr_raw.strip_prefix('~') {
+            let raw_ident = if let Some(stripped) = instr_raw.strip_prefix('~') {
                 is_concurrent = true;
-                instr = stripped.to_string();
+                stripped.to_string()
             } else {
                 is_concurrent = false;
-                instr = instr_raw;
-            }
-            // unknown instructions are reported below
-            if let Some(ispec) = INSTR_SPEC.get(&instr) {
-                self.check_flags(&instr, ispec.3, &flags, curr_line, &curr_routine.ident);
-            }
-        }
+                instr_raw
+            };
 
-        // find the instruction spec which contains arg handlers
-        let (init_exclusive, handlers, itype, _) = match INSTR_SPEC.get(&instr) {
-            Some(spec) => spec,
-            None => {
+            let Some(ident) = InstrIdent::to_ident(&raw_ident) else {
                 self.push_error(
                     TasmErrorType::InvalidInstruction,
                     curr_line,
                     curr_routine.ident.clone(),
-                    format!("Unrecognized instruction {instr}"),
+                    format!("Unknown instruction {raw_ident}."),
                     25,
                 );
                 return;
-            }
-        };
+            };
+
+            instr = ident;
+
+            // unknown instructions are reported below
+            self.check_flags(ident, ident.flags(), &flags, curr_line, &curr_routine.ident);
+        }
 
         // check if this isntruction is allowed in the routine
-        if *init_exclusive && curr_routine.ident != INIT_ROUTINE {
+        if instr.is_init() && curr_routine.ident != INIT_ROUTINE {
             self.push_error(
                 TasmErrorType::InvalidInstruction,
                 curr_line,
@@ -528,8 +529,8 @@ impl Tasm {
         // this is must be resolved in the linking stage
         if has_external_symbols {
             curr_routine.add_instruction(Instruction {
-                ident: instr.clone(),
-                itype: *itype,
+                ident: instr,
+                itype: instr.get_type(),
                 line_number: curr_line,
                 args,
                 flags,
@@ -540,16 +541,16 @@ impl Tasm {
         }
 
         // find the handler function
-        match handlers
-            .iter()
+        match instr
+            .argsets()
             .find(|&(sig, _)| fits_arg_signature(&args, sig))
             .map(|v| v.1)
         {
             Some(handler) => {
                 // finally, add instruction to routine
                 curr_routine.add_instruction(Instruction {
-                    ident: instr.clone(),
-                    itype: *itype,
+                    ident: instr,
+                    itype: instr.get_type(),
                     line_number: curr_line,
                     args,
                     flags,
@@ -576,7 +577,7 @@ impl Tasm {
     /// Reports every flag that `instr` doesn't read.
     fn check_flags(
         &mut self,
-        instr: &str,
+        instr: InstrIdent,
         accepted_flags: &[&str],
         flags: &[Flag],
         curr_line: usize,
