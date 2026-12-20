@@ -1,0 +1,15 @@
+; two files called util, imported under different names, in both ways of writing it.
+; a and c each import a different util under the same name `u`, which is fine: names only
+; have to be unique within one module, also when they're only used in remaps
+_init:
+    import d1/util AS one
+    import d2/util, two
+    import a
+    import c
+
+_start:
+    spawn one::f
+    spawn two::f
+    spawn a::used
+    spawn c::z
+    spawn g900 | remap: {903 = one::f, 904 = two::f}

@@ -1,0 +1,6 @@
+; a module name can't contain whitespace (E0054)
+_init:
+    import d1/util, my util
+
+_start:
+    spawn util::f

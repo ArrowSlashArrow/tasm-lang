@@ -29,11 +29,12 @@ pub struct AliasDef {
 
 #[derive(Debug, Clone)]
 pub struct ImportDef {
-    /// The argument as written, e.g. `collections/list`.
+    /// The path as written, e.g. `collections/list`, without the name it's imported as.
     pub raw: String,
     pub is_std: bool,
     pub line: usize,
-    /// Module identifier used in `module::symbol` references (file stem of `raw`).
+    /// Module identifier used in `module::symbol` references: the name given with
+    /// `import path as name` (or `import path, name`), or else the file name of `raw`.
     pub module: String,
     /// Path of the imported `.tasm` file, if it could be determined.
     pub path: Option<PathBuf>,
@@ -128,14 +129,25 @@ impl DocIndex {
                 }
             } else if upper.starts_with("IMPORT ") || upper.starts_with("IMPORTSTD ") {
                 let is_std = upper.starts_with("IMPORTSTD ");
-                let raw = args[if is_std { 10 } else { 7 }..].trim().to_string();
+                // `path`, `path, name` or `path as name`, parsed like the compiler does
+                let Some((raw, name)) =
+                    tasmc::lexer::split_import_args(&args[if is_std { 10 } else { 7 }..])
+                else {
+                    continue;
+                };
                 if raw.is_empty() {
                     continue;
                 }
-                let module = Path::new(&raw)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default();
+                let raw = raw.to_string();
+                // the name it's imported as, or else the file name (not the stem: `lib.v2` is
+                // `lib.v2`)
+                let module = match name {
+                    Some(name) => name.to_string(),
+                    None => Path::new(&raw)
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                };
                 let base = if is_std {
                     Some(stdlib.to_path_buf())
                 } else {
@@ -246,6 +258,29 @@ mod tests {
             Path::new(""),
         );
         assert_eq!(idx.referenced_modules, ["x", "lib_2"]);
+    }
+
+    // `import path as name` and `import path, name` use the name; otherwise it's the file name
+    #[test]
+    fn import_names() {
+        let src = "_init:\n    import d1/util as one\n    import d2/util, two\n    import lib.v2\n";
+        let idx = DocIndex::build(src, Some(Path::new("/proj/main.tasm")), Path::new("/std"));
+        let names = idx
+            .imports
+            .iter()
+            .map(|i| (i.raw.as_str(), i.module.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            [("d1/util", "one"), ("d2/util", "two"), ("lib.v2", "lib.v2")]
+        );
+        assert!(
+            idx.imports[0]
+                .path
+                .as_ref()
+                .unwrap()
+                .ends_with("d1/util.tasm")
+        );
     }
 
     #[test]

@@ -1,0 +1,10 @@
+; the same object is included more than once, and is placed once:
+; x = 10 by main and a, x = 20 twice by a and once by b, x = 30 by b with and without a `;`
+_init:
+    include 1,1,2,10,3,15
+    import a
+    import b
+
+_start:
+    spawn a::f
+    spawn b::g

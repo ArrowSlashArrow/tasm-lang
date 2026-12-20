@@ -1,0 +1,6 @@
+; a module imported as `one` can't also be referred to by its file name
+_init:
+    import d1/util as one
+
+_start:
+    spawn util::f

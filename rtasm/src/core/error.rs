@@ -318,7 +318,25 @@ to a COLL instruction.",
 
 A module (the main file or an imported one) exists but could not be read, for example
 because it isn't valid UTF-8 or the compiler isn't allowed to open it. The message
-includes the reason given by the operating system."
+includes the reason given by the operating system.",
+    "E0053: Two different modules are imported under the same name.
+
+A module is referred to by the name it is imported as: its file name, so `util` for
+`import lib/util`, or the name given with `import lib/util as name` (also written
+`import lib/util, name`). Within one module, a name can only refer to one file, so
+`import d1/util` and `import d2/util` in the same file can't both be used as `util`.
+Import one of them under another name:
+
+    import d1/util
+    import d2/util as util2
+
+Importing the same file twice under one name (`import util` and `import ./util`) is
+allowed. Names only need to be unique within a module: two different modules may each
+import a different file as `util`.",
+    "E0054: Invalid module name.
+
+The name given in `import path as name` (or `import path, name`) is used before `::` to
+refer to the module, so it must not be empty or contain whitespace, `,`, `:`, `/` or `\\`."
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.
@@ -371,6 +389,7 @@ pub enum TasmErrorType {
     CircularDependency,
     IoError,
     ModuleNotFound,
+    AmbiguousImport,
 }
 
 impl Error for TasmError {

@@ -956,9 +956,8 @@ mod link {
         assert_eq!(l.calls("c::z"), s(&["d2/util::f"]));
     }
 
-    // 5.3: remaps are resolved through dependency_map, which only knows one `util`
+    // 5.3: remaps are resolved after linking, by the name in the module the remap is written in
     #[test]
-    // #[ignore = "5.3: both remaps resolve to whichever util was put in dependency_map last"]
     fn same_stem_remaps() {
         let l = link("same_stem_remaps");
         assert_eq!(
@@ -969,11 +968,52 @@ mod link {
         assert_eq!(l.remap("c::z", 0), pairs(&[("902", "d2/util::f")]));
     }
 
-    // `util::f` could mean either file. right now the first import just wins
+    // `util::f` could mean either file, so this is an error instead of picking one
     #[test]
-    // #[ignore = "two imports with the same file name in one module aren't reported"]
     fn ambiguous_import() {
-        link_err("ambiguous_import");
+        assert!(link_err("ambiguous_import").contains("[E0053]"));
+    }
+
+    // ---- import ... as name ----
+
+    // both utils imported into one module under different names (`as` and `,`), and a and c
+    // each importing a different util as `u`, also used in remaps
+    #[test]
+    fn import_as() {
+        let l = link("import_as");
+        assert_eq!(l.modules, s(&["a", "c", "d1/util", "d2/util"]));
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::used", "c::z", "d1/util::f", "d2/util::f"])
+        );
+        assert_eq!(
+            l.calls("_start"),
+            s(&["d1/util::f", "d2/util::f", "a::used", "c::z", "g900"])
+        );
+        assert_eq!(
+            l.remap("_start", 4),
+            pairs(&[("903", "d1/util::f"), ("904", "d2/util::f")])
+        );
+        assert_eq!(l.calls("a::used"), s(&["d1/util::f", "g900"]));
+        assert_eq!(l.remap("a::used", 1), pairs(&[("901", "d1/util::f")]));
+        assert_eq!(l.calls("c::z"), s(&["d2/util::f", "g900"]));
+        assert_eq!(l.remap("c::z", 1), pairs(&[("902", "d2/util::f")]));
+    }
+
+    #[test]
+    fn import_as_same_name() {
+        assert!(link_err("import_as_same_name").contains("[E0053]"));
+    }
+
+    #[test]
+    fn import_as_bad_name() {
+        assert!(link_err("import_as_bad_name").contains("[E0054]"));
+    }
+
+    // the new name replaces the file name
+    #[test]
+    fn import_as_hides_file_name() {
+        assert!(link_err("import_as_hides_file_name").contains("[E0038]"));
     }
 
     #[test]
@@ -1063,6 +1103,68 @@ mod link {
         assert_eq!(
             l.remap("_start", 3),
             pairs(&[("901", "lib::target"), ("5", "50")])
+        );
+    }
+
+    // ---- objects included by libraries ----
+
+    // the object strings of the `ident` instructions in main's _init, in order
+    fn init_objects(l: &Linked, ident: tasmc::instr::InstrIdent) -> Vec<String> {
+        l.program
+            .routines
+            .iter()
+            .filter(|r| r.ident == INIT_ROUTINE)
+            .flat_map(|r| r.instructions.iter())
+            .filter(|i| i.ident == ident)
+            .map(|i| match &i.args[0] {
+                TasmValue::String(s) => s.clone(),
+                other => panic!("{ident} has a non-string argument {other:?}"),
+            })
+            .collect()
+    }
+
+    // see tests/weird/include/main.tasm: every module includes the object with x = 10/20/30/40
+    #[test]
+    fn include() {
+        use tasmc::instr::InstrIdent;
+
+        let l = link("include");
+        assert_eq!(l.modules, s(&["a", "b", "c"]));
+        assert_eq!(
+            l.routines(),
+            s(&["_start", "a::left", "b::right", "c::leaf"])
+        );
+        // there is one _init, and it has every included object once, also c's, which is
+        // imported by both a and b. main's own objects come first, then the libraries' in path
+        // order, so the level is the same on every compile
+        let inits = l
+            .program
+            .routines
+            .iter()
+            .filter(|r| r.ident == INIT_ROUTINE)
+            .count();
+        assert_eq!(inits, 1, "the program has {inits} _init routines");
+        assert_eq!(
+            init_objects(&l, InstrIdent::INCLUDE),
+            s(&[
+                "1,1,2,10,3,15",
+                "1,1,2,20,3,15",
+                "1,1,2,30,3,15",
+                "1,1,2,40,3,15",
+            ])
+        );
+        // RAW objects stay in the library
+        assert_eq!(init_objects(&l, InstrIdent::RAW), s(&[]));
+    }
+
+    // see tests/weird/include_dupes/main.tasm: an object included more than once, by main and a
+    // library, by one library twice, or by two libraries, is placed once
+    #[test]
+    fn include_dupes() {
+        let l = link("include_dupes");
+        assert_eq!(
+            init_objects(&l, tasmc::instr::InstrIdent::INCLUDE),
+            s(&["1,1,2,10,3,15", "1,1,2,20,3,15", "1,1,2,30,3,15"])
         );
     }
 
@@ -1254,7 +1356,6 @@ mod link {
     // module that wrote it, in arguments and in remaps alike. see the comments at the top of
     // tests/weird/uhoh²/main.tasm for what's in it
     #[test]
-    // #[ignore = "remaps in libraries resolve through dependency_map (5.3, 5.17), and `import lib.v2` is registered as `lib`"]
     fn uhoh_squared() {
         let l = link("uhoh²");
 

@@ -1,0 +1,6 @@
+_init:
+    import d2/util, u
+
+z:
+    spawn u::f
+    spawn g900 | remap: {902 = u::f}

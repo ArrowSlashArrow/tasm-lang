@@ -1,0 +1,6 @@
+_init:
+    import c
+    include 1,1,2,20,3,15
+
+left:
+    spawn c::leaf

@@ -184,7 +184,7 @@ impl TasmValue {
                 is_local: false,
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
-                line: 0,                  // line maybe filled in later
+                line: 0,                  // line filled in later
             }))
         } else if let Some(v) = Self::get_alias_value(s) {
             Ok(v)
@@ -256,12 +256,11 @@ impl TasmValue {
 
     /// Convert to Self::ModulePath if Self is String.
     pub fn parse_to_pathbuf(&mut self) {
-        let maybe_string = self.to_string();
-        if maybe_string.is_none() {
+        let Some(maybe_string) = self.to_string() else {
             return;
-        }
+        };
 
-        *self = Self::ModulePath(PathBuf::from(maybe_string.unwrap()));
+        *self = Self::ModulePath(PathBuf::from(maybe_string));
     }
 
     pub fn get_type(&self) -> TasmPrimitive {
@@ -473,8 +472,8 @@ pub struct Tasm {
     pub release_mode: bool,
     pub defined_aliases: HashMap<String, String>, // alias => value
     pub fname: String,
-    // list of modules that were imported here
-    pub imports: Vec<PathBuf>,
+    /// List of module that are imported in _init: (path, imported as ...)
+    pub imports: Vec<(PathBuf, String)>,
     // use this directory for the stdlib
     pub stdlib_dir: PathBuf,
 }

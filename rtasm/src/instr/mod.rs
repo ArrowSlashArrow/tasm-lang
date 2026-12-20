@@ -551,6 +551,7 @@ instructions! {
     KILL => (false, &[argset!((Group) => stop)], InstrType::Process, &[]),
     TOGGLEON => (false, &[argset!((Group) => ton)], InstrType::Process, &[]),
     TOGGLEOFF => (false, &[argset!((Group) => toff)], InstrType::Process, &[]),
+    INCLUDE => (true, &[argset!((String) => raw_objs)], InstrType::Misc, &[]),
     RAW => (false, &[argset!((String) => raw_objs)], InstrType::Misc, &[]),
     RAWTRG => (false, &[argset!((String) => raw_trigger)], InstrType::Misc, &[]),
     // instant collision check between two hitboxes. spawns first group if colliding, spawns second if not

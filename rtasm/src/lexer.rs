@@ -75,9 +75,10 @@ impl Tasm {
         // _init is at idx 0
         let init_instructions = &mut self.routine_data[0].lines;
 
-        let mut imports: Vec<PathBuf> = vec![];
+        // path of import, imported as ...
+        let mut imports: Vec<(PathBuf, String)> = vec![];
 
-        // need to take to iteration with mutable references to self in self.push_error
+        // need to take to iterate with mutable references to self through self.push_error
         let instrs = core::mem::take(init_instructions);
         for (line, raw_instr_with_comment) in instrs.iter() {
             let raw_instr = strip_comment(raw_instr_with_comment);
@@ -98,48 +99,23 @@ impl Tasm {
                 continue;
             }
 
-            let trimmed = &raw_instr[if is_std_import { 10 } else { 7 }..] // condition above ensures that this never fails
-                .split(',')
-                .map(|v| v.trim())
-                .collect::<Vec<_>>();
-            if trimmed.len() != 1 {
-                // otherwise, error
-                self.push_error(
-                    TasmErrorType::InvalidInstruction,
-                    *line,
-                    INIT_ROUTINE.into(),
-                    "Instruction IMPORT must only have one argument: [ModulePath]".to_string(),
-                    12,
-                );
-                continue;
-            }
-
-            if let Ok(mut v) = TasmValue::to_value(trimmed[0]) {
-                v.parse_to_pathbuf();
-                let maybe_path = v.to_module_path();
-                if maybe_path.is_none() {
+            // condition above ensures that this never fails
+            let raw_args = &raw_instr[if is_std_import { 10 } else { 7 }..];
+            let (raw_import, explicit_name) = match split_import_args(raw_args) {
+                Some(parts) => parts,
+                None => {
                     self.push_error(
                         TasmErrorType::InvalidInstruction,
                         *line,
                         INIT_ROUTINE.into(),
-                        "IMPORT argument is not a valid file path".to_string(),
-                        5,
+                        "Instruction IMPORT must have one or two arguments: [ModulePath] or [ModulePath, Name] (also written `[ModulePath] as [Name]`)".to_string(),
+                        12,
                     );
                     continue;
                 }
+            };
 
-                let path = maybe_path.unwrap();
-                imports.push(if is_std_import {
-                    // this module is in tasmdir/stdlib
-                    self.stdlib_dir.clone().join(path)
-                } else {
-                    // resolve path to be relative to pwd
-                    PathBuf::from(self.fname.clone())
-                        .parent()
-                        .unwrap()
-                        .join(path)
-                })
-            } else {
+            let Ok(mut v) = TasmValue::to_value(raw_import) else {
                 self.push_error(
                     TasmErrorType::InvalidInstruction,
                     *line,
@@ -149,6 +125,81 @@ impl Tasm {
                 );
                 continue;
             };
+
+            v.parse_to_pathbuf();
+            let Some(ref path) = v.to_module_path() else {
+                self.push_error(
+                    TasmErrorType::InvalidInstruction,
+                    *line,
+                    INIT_ROUTINE.into(),
+                    "IMPORT argument is not a valid file path".to_string(),
+                    5,
+                );
+                continue;
+            };
+
+            // what this module is imported as: the given name, or else the file name
+            let import_name = match explicit_name {
+                Some(name) => {
+                    if !is_valid_module_name(name) {
+                        self.push_error(
+                            TasmErrorType::InvalidIdentifier,
+                            *line,
+                            INIT_ROUTINE.into(),
+                            format!(
+                                "`{name}` can't be used as a module name: it must not be empty or contain whitespace, `,`, `:`, `/` or `\\`"
+                            ),
+                            54,
+                        );
+                        continue;
+                    }
+                    name.to_string()
+                }
+                None => match path.file_name() {
+                    Some(name) => name.to_string_lossy().to_string(),
+                    None => {
+                        self.push_error(
+                            TasmErrorType::InvalidInstruction,
+                            *line,
+                            INIT_ROUTINE.into(),
+                            "IMPORT argument is not a valid file path".to_string(),
+                            5,
+                        );
+                        continue;
+                    }
+                },
+            };
+
+            let import_path = if is_std_import {
+                // this module is in tasmdir/stdlib
+                self.stdlib_dir.clone().join(path)
+            } else {
+                // resolve path to be relative to pwd
+                PathBuf::from(self.fname.clone())
+                    .parent()
+                    .unwrap()
+                    .join(path)
+            };
+
+            // one name must mean one file in this module. importing the same file twice under one
+            // name (e.g. as `util` and `./util`) is fine, and the first import is kept
+            if let Some((other_path, _)) = imports.iter().find(|(_, n)| *n == import_name) {
+                if !same_module_file(other_path, &import_path) {
+                    self.push_error(
+                        TasmErrorType::AmbiguousImport,
+                        *line,
+                        INIT_ROUTINE.into(),
+                        format!(
+                            "Two different modules are imported as `{import_name}`. Import one of them under another name, e.g. `import {} as other`",
+                            raw_import
+                        ),
+                        53,
+                    );
+                }
+                continue;
+            }
+
+            imports.push((import_path, import_name));
         }
 
         // put these back after taking
@@ -426,7 +477,10 @@ impl Tasm {
                 return;
             }
 
-            if instr == InstrIdent::RAWTRG || instr == InstrIdent::RAW {
+            if instr == InstrIdent::RAWTRG
+                || instr == InstrIdent::RAW
+                || instr == InstrIdent::INCLUDE
+            {
                 // these instructions need a raw string
                 args = vec![TasmValue::String({
                     let mut split = trimmed_line_with_comment.split(" ");
@@ -917,4 +971,46 @@ pub fn default_install_dir() -> Option<PathBuf> {
 
 fn strip_comment<S: AsRef<str>>(s: &S) -> &str {
     s.as_ref().split(";").next().unwrap()
+}
+
+/// Splits the argument of an `IMPORT` into the path and the name given for it, if any:
+/// `path`, `path, name` or `path as name`. `None` if it has more than two arguments.
+pub fn split_import_args(args: &str) -> Option<(&str, Option<&str>)> {
+    let parts = args.split(',').map(str::trim).collect::<Vec<_>>();
+    match parts.as_slice() {
+        [path] => Some(match split_import_as(path) {
+            Some((path, name)) => (path, Some(name)),
+            None => (*path, None),
+        }),
+        [path, name] => Some((*path, Some(*name))),
+        _ => None,
+    }
+}
+
+/// Splits `path as name` (in any case) into the path and the name. Returns `None` when there is
+/// no ` as `, or when what follows it isn't a valid module name, so that a folder with ` as ` in
+/// its name can still be imported.
+fn split_import_as(arg: &str) -> Option<(&str, &str)> {
+    let lower = arg.to_ascii_lowercase();
+    let idx = lower.rfind(" as ")?;
+    let (path, name) = (arg[..idx].trim(), arg[idx + 4..].trim());
+    (!path.is_empty() && is_valid_module_name(name)).then_some((path, name))
+}
+
+/// Whether `name` can be written before `::` to refer to an imported module.
+pub fn is_valid_module_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, ',' | ':' | '/' | '\\'))
+}
+
+/// Whether two import paths (without `.tasm`) refer to the same file. Paths that don't exist
+/// can't be canonicalized, and are only the same if they are written the same.
+fn same_module_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let canonical = |p: &std::path::Path| p.with_added_extension("tasm").canonicalize().ok();
+    match (canonical(a), canonical(b)) {
+        (Some(a), Some(b)) => a == b,
+        _ => a == b,
+    }
 }

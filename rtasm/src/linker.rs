@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -21,13 +21,50 @@ use crate::{
     lexer, log,
 };
 
-use tasmc::core::structs::Hitbox;
+use tasmc::{core::structs::Hitbox, instr::InstrIdent};
 
 use crate::Args;
 
 pub struct Linker {
+    /// Every module the linker has loaded, so that each file is lexed and linked only once.
+    ///
+    /// **Key:** the canonical path of the module's `.tasm` file (on Windows, with the `\\?\`
+    /// prefix). The main module's path is canonicalized in `main.rs`, and dependency paths in
+    /// [`resolve_dependency_path`], so the same file imported as `shared/s` and `../shared/s`
+    /// has one entry.
+    ///
+    /// **Value:** `(module, is_done)`.
+    /// - [`Linker::parse_module`] inserts every module, the main one included, as
+    ///   `(lexed module, false)` before linking it.
+    /// - [`Linker::cache_module`] then replaces a dependency's entry with `(linked module, true)`.
+    ///   The linked module has its external references resolved, and also holds the routines it
+    ///   pulled in from its own dependencies.
+    /// - The main module's entry stays `(lexed module, false)`: `parse_module` returns the
+    ///   linked main module instead of storing it.
+    ///
+    /// Finding an entry with `is_done == false` while loading a dependency means the import is
+    /// circular (E0045), which is also how a library importing the main module is caught.
+    ///
+    /// Only modules whose symbols are referenced are loaded, from routine arguments or flags,
+    /// directly or through another loaded module. A module that is imported but never used isn't
+    /// in here.
     pub module_cache: HashMap<PathBuf, (Tasm, bool)>,
-    pub dependency_map: HashMap<String, PathBuf>,
+    /// Which file a module name refers to, for resolving `module::symbol` references after
+    /// linking (in [`Linker::post_link_processing`]: `remap` flags, and references that
+    /// `parse_module` left unresolved).
+    ///
+    /// **Key:** the module name as written before `::` in a reference, i.e. the file stem in
+    /// the `import` (`util` for `import lib/util`).
+    ///
+    /// **Value:** the canonical path of that module, the same key as in [`Self::module_cache`].
+    ///
+    /// It is one map for the whole program: `parse_module` adds every external reference of each
+    /// module it links, the main module and every loaded dependency. Two different files with
+    /// the same stem (`d1/util` and `d2/util`) therefore share one key, and whichever was
+    /// referenced last wins (issue 5.3).
+    // # TODO: add note explaining this when 5.3 is fixed, and that `import module as other` should be used
+    // # to avoid name collisions
+    pub dependency_map: HashMap<(String, String), PathBuf>,
     stdlib_path: PathBuf,
     start_using_this_group: i16,
     verbose: bool,
@@ -95,12 +132,6 @@ impl Linker {
 
         let mut added_routines = vec![];
 
-        // TODO: add this to the module entry in the module cache (to prevent duplicates)
-        // then put this shit in at the end (post_link_processing)
-        // // forward each `RAW`/`RAWTRG` object string from any imported modules
-        // // vec of (is raw_trg, object string)
-        // let mut added_objects: Vec<Instruction> = vec![];
-
         let mut mut_symbols_array_idx = 0;
         // evaluate external symbols from here
         for (referenced_in, symbol, is_in_flag) in all_ext_symbols.iter() {
@@ -151,26 +182,14 @@ impl Linker {
                 module_path,
                 referenced_in,
             )?;
-            self.dependency_map
-                .insert(symbol.root.clone(), dependency_path.clone());
+            self.dependency_map.insert(
+                (display_path(module_path), symbol.root.clone()),
+                dependency_path.clone(),
+            );
 
             // get module from cache
             // here, it is guaranteed to be in the cache
             let (dependency_module, _is_done) = self.module_cache.get(&dependency_path).unwrap();
-
-            // // forward raw object strings
-            // if let Some(r) = dependency_module
-            //     .routines
-            //     .iter()
-            //     .find(|r| r.ident == INIT_ROUTINE)
-            // {
-            //     for instr in r.instructions.iter() {
-            //         match instr.ident {
-            //             InstrIdent::RAW | InstrIdent::RAWTRG => added_objects.push(instr.clone()),
-            //             _ => {}
-            //         }
-            //     }
-            // }
 
             // Only the referenced routine and what it depends on are linked (below). The routines
             // that the dependency itself pulled in from other modules are not copied over: they
@@ -258,7 +277,7 @@ impl Linker {
     pub fn cache_module(
         &mut self,
         symbol: &SymbolPath,
-        parent_module_imports: &[PathBuf],
+        parent_module_imports: &[(PathBuf, String)],
         parent_module_fname: String,
         parent_module_path: &Path,
         referenced_in: &str,
@@ -492,7 +511,9 @@ impl Linker {
                         }
                     };
 
-                    let dep_path = match self.dependency_map.get(dep_name) {
+                    // the name is looked up among the imports of the module the routine is from
+                    let (importer, _) = routine_location(routine_ident, module_path);
+                    let dep_path = match self.dependency_map.get(&(importer, dep_name.clone())) {
                         Some(dep) => dep,
                         None => {
                             let (file, routine) = routine_location(routine_ident, module_path);
@@ -577,6 +598,8 @@ impl Linker {
         // (routine index, instruction index, remap keys written as items) of every remapping spawn
         let mut item_remaps: Vec<(usize, usize, Vec<i32>)> = vec![];
 
+        // TODO: forward each INCLUDE from each imported module in this module's _init
+
         for (routine_idx, routine) in module.routines.iter_mut().enumerate() {
             'instrs: for (instr_idx, instr) in routine.instructions.iter_mut().enumerate() {
                 // replace old symbol references before searching for handler fn
@@ -593,7 +616,11 @@ impl Linker {
                             // first, find the symbol that is referenced
                             // these don't fail due to checks in index_routine_deps
                             let module = symbol.root.clone();
-                            let dep_module_path = self.dependency_map.get(&module).unwrap();
+                            let (importer, _) = routine_location(&routine.ident, module_path);
+                            let dep_module_path = self
+                                .dependency_map
+                                .get(&(importer, module.clone()))
+                                .unwrap();
                             let dep_module = self.module_cache.get(dep_module_path).unwrap();
 
                             // find some value (?)
@@ -679,6 +706,63 @@ impl Linker {
                         );
                     }
                 }
+            }
+        }
+
+        // add the INCLUDEs of every imported module to this module's _init, once each
+
+        // the object string of an INCLUDE, as the duplicate check compares it
+        let included_object = |instr: &Instruction| match instr.args.first() {
+            Some(TasmValue::String(s)) => Some(s.trim().trim_matches(';').to_string()),
+            _ => None,
+        };
+
+        // objects this module includes itself are not added again
+        let mut seen: HashSet<String> = module
+            .routines
+            .iter()
+            .filter(|r| r.ident == INIT_ROUTINE)
+            .flat_map(|r| r.instructions.iter())
+            .filter(|i| i.ident == InstrIdent::INCLUDE)
+            .filter_map(included_object)
+            .collect();
+
+        // visit the modules in path order, not in the cache's (random) order, so that the same
+        // program always gives the same level
+        let mut dependencies = self
+            .module_cache
+            .iter()
+            .filter(|(path, _)| path.as_path() != module_path)
+            .collect::<Vec<_>>();
+        dependencies.sort_by(|(a, _), (b, _)| a.cmp(b));
+
+        let mut added_objects = vec![];
+        for (_, (dependency, _)) in dependencies {
+            let Some(init) = dependency.routines.iter().find(|r| r.ident == INIT_ROUTINE) else {
+                continue;
+            };
+
+            for instr in init
+                .instructions
+                .iter()
+                .filter(|i| i.ident == InstrIdent::INCLUDE)
+            {
+                // the same object from two modules (e.g. two libraries that share a
+                // particle) is placed once. a malformed INCLUDE has no string and is kept
+                if included_object(instr).is_none_or(|obj| seen.insert(obj)) {
+                    added_objects.push(instr.clone());
+                }
+            }
+        }
+
+        match module.routines.iter_mut().find(|r| r.ident == INIT_ROUTINE) {
+            Some(r) => r.instructions.extend_from_slice(&added_objects),
+            None => {
+                module.routines.push(Routine {
+                    ident: INIT_ROUTINE.into(),
+                    group: 0,
+                    instructions: added_objects,
+                });
             }
         }
 
@@ -812,16 +896,15 @@ pub fn scan_referenced_symbols(
 /// Intended to be used for module paths specifically (i.e. the symbol should be external)
 pub fn resolve_dependency_path(
     symbol: &SymbolPath,
-    imports: &[PathBuf],
+    imports: &[(PathBuf, String)],
     parent_module_path: &Path,
     verbose: bool,
 ) -> Result<(PathBuf, String), TasmError> {
     let dependency = symbol.root.clone();
-    let dependency_path = match imports
-        .iter()
-        .find(|i| i.file_stem().is_some_and(|f| f == dependency.as_str()))
-    {
-        Some(path) => {
+    // the name a module is imported as (its file name, or the name given with `as`). the lexer
+    // makes sure that a name refers to one file per module
+    let dependency_path = match imports.iter().find(|(_, name)| *name == dependency) {
+        Some((path, _)) => {
             let mut mpath = parent_module_path
                 .parent()
                 .unwrap_or(&PathBuf::new())
@@ -837,7 +920,7 @@ pub fn resolve_dependency_path(
                         line: Some(symbol.line),
                         details: format!(
                             "Unable to resolve path for module {} in {}: {e}",
-                            display_path(&path),
+                            display_path(path),
                             display_path(&parent_module_path),
                         ),
                         errcode: 43,
