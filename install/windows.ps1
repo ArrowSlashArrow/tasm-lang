@@ -15,13 +15,16 @@ param (
 )
 
 $appname = "tasm";
+$repo = "ArrowSlashArrow/tasm-lang";
 $tasmdir = Join-Path $env:APPDATA $appname;
 
 $help = @"
 This is the install script for the TASM language.
-One of these actions must be specified as the first argument:
+Run it without arguments to be asked what to do, or give one of these actions:
+- "install [version]": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed
+  version. Without a version, it asks which one, suggesting the latest release.
 - "remove": remove the installed version of tasm, if there is one
-- "install <version>": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed version
+- "help": show this text
 
 Options for "install":
 -Toolchain msvc|gnu   build to install, instead of asking (msvc needs the MSVC runtime)
@@ -31,11 +34,34 @@ To run it without downloading it first:
 & ([scriptblock]::Create((iwr -useb https://tasm.mntpoint.org/install.ps1))) install v0.3.3 -Toolchain msvc
 "@
 
+$menuprompt = @"
+What would you like to do?
+[0] Install or update tasm
+[1] Remove tasm
+"@
+
 $installprompt = @"
 Which version would you like to install?
 [0] Using MSVC toolchain (requires MSVC)
 [1] Using GNU toolchain
 "@
+
+# GitHub requires TLS 1.2, which Windows PowerShell 5.1 doesn't always enable
+function Enable-Tls12 {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+}
+
+# the tag of the latest release (e.g. v0.3.3), or $null if it can't be found
+function Get-LatestVersion {
+    try {
+        Enable-Tls12
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing -ErrorAction Stop
+        return $release.tag_name
+    }
+    catch {
+        return $null
+    }
+}
 
 # stdlib is only bundled in releases newer than v0.3.2
 function Test-RequiresStdlib ($version) {
@@ -169,8 +195,23 @@ function Remove-TasmFromPath {
 function install ($version) {
     # validate everything before touching the existing installation
     if (-not $version) {
-        Write-Host "Specify a version: .\windows.ps1 install <version>";
-        return $false;
+        $latest = Get-LatestVersion
+        $prompt = "> Version to install"
+        if ($latest) {
+            $prompt += " (press Enter for the latest, $latest)"
+        }
+        $version = Read-Answer $prompt
+        if ($null -eq $version) {
+            Write-Host "Can't ask which version to install in a non-interactive session. Specify one: install <version>" -ForegroundColor Red
+            return $false
+        }
+        if (-not $version.Trim()) {
+            if (-not $latest) {
+                Write-Host "Couldn't find the latest release. Specify a version, e.g. v0.3.3." -ForegroundColor Red
+                return $false
+            }
+            $version = $latest
+        }
     }
     $version = ConvertTo-Tag $version
 
@@ -203,8 +244,7 @@ function install ($version) {
         Write-Host "Downloading $url..."
         $oldProgress = $ProgressPreference
         try {
-            # GitHub requires TLS 1.2, which Windows PowerShell 5.1 doesn't always enable
-            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            Enable-Tls12
             # the progress bar makes Invoke-WebRequest many times slower in Windows PowerShell
             $ProgressPreference = "SilentlyContinue"
             Invoke-WebRequest -Uri $url -OutFile $outfile_zip -UseBasicParsing -ErrorAction Stop
@@ -341,12 +381,37 @@ function remove {
     return $true
 }
 
+# asks what to do when no action is given; -Toolchain and -Force still apply to install
+function Show-Menu {
+    Write-Host $menuprompt
+    $choice = Read-Answer "> Option number"
+    if ($null -eq $choice) {
+        # non-interactive session
+        Write-Host $help
+        return $true
+    }
+    switch ($choice.Trim()) {
+        "0" { return install $null }
+        "1" { return remove }
+        default {
+            Write-Host "Invalid option. Aborting..."
+            return $false
+        }
+    }
+}
+
 $ok = switch ($action) {
     "install" { install $version }
     "remove" { remove }
-    default {
+    { $_ -in "help", "-h", "--help", "/?" } {
         Write-Host $help
         $true
+    }
+    "" { Show-Menu }
+    default {
+        Write-Host "Unknown action $action" -ForegroundColor Red
+        Write-Host $help
+        $false
     }
 }
 

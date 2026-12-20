@@ -107,6 +107,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 12.1. Installers validate input and download before removing the existing install
 - 12.2. Installers work non-interactively (`-Toolchain`/`--toolchain`, `-Force`/`--yes`), accept versions without `v`, use private temp dirs, and edit PATH safely (Windows keeps `%VAR%` entries; Linux uses marked lines, supports fish and `set -euo pipefail`); `linux.sh` is executable
 - 12.2. Linux installs into `~/.local/share/tasm` (or `$XDG_DATA_HOME/tasm`) with `tasmc`/`tasm-lsp` links in `~/.local/bin`, and migrates `~/.local/bin/tasm`. `tasmc` and `tasm-lsp` look for `stdlib/` next to the executable first, and `--stdlib` is no longer ignored
+- 12.3. CI scripts are more robust include all the useful things (like an install script and the stdlib)
 - 12.4. `.gitattributes` forces LF for shell scripts, and `.gitignore` is cleaned up
 - 12.5. `scripts/stdlib_memory.py` matches the stdlib
 - 12.6. The VS Code extension's metadata, README and grammar are fixed
@@ -341,15 +342,4 @@ All issues in this section are fixed.
 
 ## 12. Install scripts, CI and tooling
 
-### 12.3 🟠 CI gaps
-**Files:** `.github/workflows/pr.yml`, `.github/workflows/release.yml`
-
-**Problem:**
-- `pr.yml` only runs for `master`, but development happens on `dev`. There is no `cargo fmt --check` or `clippy` (CONTRIBUTING requires `cargo fmt`), and no caching.
-- `release.yml`:
-  - It has a leftover debug step (`pwd; ls -R`).
-  - It builds `windows-gnu` on Ubuntu without configuring the MinGW linker (`CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER`), so that build will likely fail (not verified).
-  - It uses `softprops/action-gh-release@v1` (deprecated) and the unpinned `dtolnay/rust-toolchain@master`.
-  - There is no test gate before publishing.
-  - glibc builds are made on `ubuntu-latest`, which ties them to a new glibc.
-  - The musl build includes `cli-clipboard`, which may not link (not verified).
+All issues in this section are fixed.

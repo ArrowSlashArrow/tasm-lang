@@ -2,6 +2,7 @@
 set -euo pipefail
 
 APPNAME="tasm"
+REPO="ArrowSlashArrow/tasm-lang"
 # the XDG spec says to ignore a relative XDG_DATA_HOME
 case "${XDG_DATA_HOME:-}" in
     /*) DATA_HOME="$XDG_DATA_HOME" ;;
@@ -19,9 +20,11 @@ MARKER="# added by the tasm installer"
 
 HELP=$(cat <<'EOF'
 This is the install script for the TASM language.
-One of these actions must be specified as the first argument:
+Run it without arguments to be asked what to do, or give one of these actions:
+  - "install [version]": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed
+    version. Without a version, it asks which one, suggesting the latest release.
   - "remove": remove the installed version of tasm, if there is one
-  - "install <version>": install the given version (e.g. v0.3.3 or 0.3.3), replacing any installed version
+  - "help": show this text
 
 TASM is installed to ~/.local/share/tasm (or $XDG_DATA_HOME/tasm), with tasmc and tasm-lsp
 linked into ~/.local/bin. An installation in ~/.local/bin/tasm (made by older versions of this
@@ -33,6 +36,13 @@ Options for "install":
 
 To run it without downloading it first:
   curl -fsSL https://tasm.mntpoint.org/linux.sh | bash -s -- install v0.3.3 --toolchain musl
+EOF
+)
+
+MENUPROMPT=$(cat <<'EOF'
+What would you like to do?
+[0] Install or update tasm
+[1] Remove tasm
 EOF
 )
 
@@ -55,6 +65,11 @@ error() { printf '%s%s%s\n' "$RED" "$*" "$RESET" >&2; }
 warn() { printf '%s%s%s\n' "$YELLOW" "$*" "$RESET"; }
 success() { printf '%s%s%s\n' "$GREEN" "$*" "$RESET"; }
 
+# Whether ask can read an answer: from stdin, or from the terminal when stdin is the script.
+can_ask() {
+    [ -t 0 ] || (true </dev/tty) 2>/dev/null
+}
+
 # Reads an answer into the variable named by $1. When the script itself comes from stdin
 # (`curl ... | bash`), the answer is read from the terminal instead. Fails without a terminal.
 ask() {
@@ -67,6 +82,16 @@ ask() {
         return 1
     fi
     printf -v "$var" '%s' "$answer"
+}
+
+# Prints the tag of the latest release (e.g. v0.3.3), or nothing if it can't be found.
+# github.com/<repo>/releases/latest redirects to the release's page, which ends in its tag.
+latest_version() {
+    local url
+    url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null)" || return 0
+    case "$url" in
+        */releases/tag/*) echo "${url##*/}" ;;
+    esac
 }
 
 # stdlib is only bundled in releases newer than v0.3.2
@@ -164,15 +189,6 @@ install() {
     done
 
     # validate everything before touching the existing installation
-    if [ -z "$version" ]; then
-        error "Specify a version: ./linux.sh install <version>"
-        return 1
-    fi
-    # release tags start with `v`; accept the version with or without it
-    if [[ "$version" =~ ^[0-9] ]]; then
-        version="v$version"
-    fi
-
     local cmd missing=()
     for cmd in curl tar mktemp; do
         command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
@@ -182,6 +198,30 @@ install() {
         return 1
     fi
 
+    if [ -z "$version" ]; then
+        local latest prompt="> Version to install"
+        latest="$(latest_version)"
+        if [ -n "$latest" ]; then
+            prompt+=" (press Enter for the latest, $latest)"
+        fi
+        if ! ask version "$prompt: "; then
+            error "Can't ask which version to install without a terminal. Specify one: install <version>"
+            return 1
+        fi
+        version="${version//[[:space:]]/}"
+        if [ -z "$version" ]; then
+            if [ -z "$latest" ]; then
+                error "Couldn't find the latest release. Specify a version, e.g. v0.3.3."
+                return 1
+            fi
+            version="$latest"
+        fi
+    fi
+    # release tags start with `v`; accept the version with or without it
+    if [[ "$version" =~ ^[0-9] ]]; then
+        version="v$version"
+    fi
+
     if [ -z "$toolchain" ]; then
         echo "$INSTALLPROMPT"
         local choice
@@ -189,7 +229,7 @@ install() {
             error "Can't ask which build to install without a terminal. Pass --toolchain gnu or --toolchain musl."
             return 1
         fi
-        case "$choice" in
+        case "${choice//[[:space:]]/}" in
             0) toolchain="gnu" ;;
             1) toolchain="musl" ;;
             *)
@@ -356,8 +396,29 @@ remove() {
     fi
 }
 
+# Asks what to do when no action is given. Options such as --toolchain are passed on to install.
+menu() {
+    if ! can_ask; then
+        echo "$HELP"
+        return 0
+    fi
+    echo "$MENUPROMPT"
+    local choice
+    ask choice "> Option number: " || return 1
+    case "${choice//[[:space:]]/}" in
+        0) install "$@" ;;
+        1) remove ;;
+        *)
+            echo "Invalid option. Aborting..."
+            return 1
+            ;;
+    esac
+}
+
 case "${1:-}" in
     install) shift; install "$@" ;;
     remove)  remove ;;
-    *)       echo "$HELP" ;;
+    help|-h|--help) echo "$HELP" ;;
+    ""|-*)   menu "$@" ;;
+    *)       error "Unknown action $1"; echo "$HELP"; exit 1 ;;
 esac
