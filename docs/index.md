@@ -110,7 +110,7 @@ Summary of all instructions:
 | [Wait](#3125-wait) | `NOP`, `WAIT`, `WAITS` |
 | [Time](#3126-time) | `TSPAWN`, `TSTART`, `TSTOP` |
 | [Miscellaneous](#3127-miscellaneous) | `PERS`, `UNPERS`, `RPERSALL`, `UNPERSALL`, `DISPLAY`, `IOBLOCK`, `BREAKPOINT` |
-| Compiler directives | [`ALIAS`](#3128-the-alias-instruction), [`RAW`](#3129-the-raw-instruction), [`RAWTRG`](#31291-the-rawtrg-instruction), [`IMPORT`](#31210-the-import-instruction), [`IMPORTSTD`](#31211-importing-from-the-standard-library-importstd) |
+| Compiler directives | [`ALIAS`](#3128-the-alias-instruction), [`RAW`](#3129-the-raw-instruction), [`RAWTRG`](#31291-the-rawtrg-instruction), [`INCLUDE`](#31292-the-include-instruction), [`IMPORT`](#31210-the-import-instruction), [`IMPORTSTD`](#31211-importing-from-the-standard-library-importstd) |
 
 #### 3.1.2.1. Arithmetic
 All arithmetic instructions are 1-tick, compile to a single Item Edit trigger, and use no extra groups.  
@@ -649,16 +649,50 @@ Execution time: 0 ticks (it takes no space in the routine).
 > [!WARNING]
 > This instruction does not support comments! `;` are used to separate objects in GD, so the whole line (including anything after a `;`) is treated as part of the instruction and NOT as comments. 
 
-Much like the `RAW` instruction, the `RAWTRG` instruction takes an object string and inserts it into the level, except that all given objects are treated as part of the routine. This has the follow implications: 
+Much like the `RAW` instruction, the `RAWTRG` instruction takes an object string and inserts it into the level, except that all given objects are treated as part of the routine. This has the following implications: 
 - All given objects are placed at the compiler-assigned position in the respective routine, in the respective instruction position. 
 - All given objects are appended to the group of routine
 - All given objects are made spawn-triggerable and multi-triggerable.
 
-This instruction is to give the programmer the option to place a trigger that is not yet supported by TASM in the usual position and have the compiler treat that object as a trigger in the routine.  
+This instruction exists to give the programmer the option to place a trigger that is not yet supported by TASM in the usual position and have the compiler treat that object as a trigger in the routine.  
 The same object string restrictions as `RAW` apply.
 
 Flags: none.  
 Execution time: 1 tick.
+
+##### 3.1.2.9.2. The `INCLUDE` instruction
+> [!WARNING]
+> This instruction does not support comments! `;` are used to separate objects in GD, so the whole line (including anything after a `;`) is treated as part of the instruction and NOT as comments. 
+
+Much like the `RAW` instruction, the `INCLUDE` instruction takes an object string and inserts it into the level, except that all objects are forwarded to modules that import this file:
+
+Suppose we have a library `lib.tasm`:
+```x86asm
+_init:
+	RAW	<some object string>
+```
+This library would not include the object when imported.
+
+Instead, we should use `INCLUDE`:
+```x86asm
+_init:
+	INCLUDE <some object string>
+```
+
+Now, we can also import the object defined in the library:
+```x86asm
+_init:
+	import lib
+
+_start:
+	; do something with that object
+```
+
+The same object string restrictions as `RAW` apply.
+
+Flags: none.  
+Execution time: 1 tick.  
+`_init`-only.
 
 #### 3.1.2.10. The `IMPORT` instruction
 The `IMPORT` instruction is a way for the programmer to include library files to use their code in the program. This instruction expects only one argument - a path to the library file. This path must be relative to this file's location but without the `.tasm` extension. 
