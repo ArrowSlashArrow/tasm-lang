@@ -186,13 +186,15 @@ impl Tasm {
             // arithmetic instructions always write back to first argument
             let counter_type = get_item_spec(&instr.args[0]).unwrap().get_type();
             if counter_type == ItemType::Attempts || counter_type == ItemType::MainTime {
-                self.push_error(
-                    TasmErrorType::InvalidAssignment,
-                    instr.line_number,
-                    routine.ident.clone(),
-                    format!("Cannot overwrite value of {counter_type:?}."),
-                    4,
-                );
+                self.errors.push(TasmError {
+                    etype: TasmErrorType::InvalidAssignment,
+                    file: self.routine_file(&routine.ident),
+                    routine: display_name(&routine.ident),
+                    line: Some(instr.line_number),
+                    details: format!("Cannot overwrite value of {counter_type:?}."),
+                    errcode: 4,
+                    is_warn: false,
+                });
                 return;
             }
         }
@@ -250,23 +252,17 @@ impl Tasm {
         let data = match handler(args) {
             Ok(data) => data,
             Err(mut e) => {
-                e.file = self.fname.clone();
-                e.routine = routine.ident.clone();
+                e.file = self.routine_file(&routine.ident);
+                e.routine = display_name(&routine.ident);
                 self.errors.push(e);
                 return;
             }
         };
         let capped = capped_modifiers(&data.objects);
         if !capped.is_empty() {
-            // imported routines are mangled as `<canonical path>::<ident>`; their line numbers
-            // belong to that file
-
             self.errors.push(TasmError {
                 etype: TasmErrorType::ModifierExceedsLimit,
-                file: match routine.ident.rsplit_once("::") {
-                    Some((path, _)) => path.trim_start_matches(r"\\?\").to_string(),
-                    None => self.fname.clone(),
-                },
+                file: self.routine_file(&routine.ident),
                 routine: display_name(&routine.ident),
                 line: Some(instr.line_number),
                 details: capped_modifier_warning(&capped),
@@ -288,8 +284,8 @@ impl Tasm {
                         is_warn: true,
                         etype: TasmErrorType::TooMuchPrecision,
                         errcode: 10,
-                        file: self.fname.clone(),
-                        routine: routine.ident.clone(),
+                        file: self.routine_file(&routine.ident),
+                        routine: display_name(&routine.ident),
                         line: Some(instr.line_number),
                         details: format!("Cannot encode {f} at full precision. See tasmc -e 10."),
                     });
@@ -305,6 +301,16 @@ impl Tasm {
 
         if data.added_item_display {
             self.displayed_items += 1;
+        }
+    }
+
+    /// The file a routine was written in, for error locations. Imported routines are mangled as
+    /// `<canonical path>::<ident>` and their line numbers belong to that file; the main module's
+    /// routines aren't mangled.
+    fn routine_file(&self, routine_ident: &str) -> String {
+        match routine_ident.rsplit_once("::") {
+            Some((path, _)) => path.trim_start_matches(r"\\?\").to_string(),
+            None => self.fname.clone(),
         }
     }
 

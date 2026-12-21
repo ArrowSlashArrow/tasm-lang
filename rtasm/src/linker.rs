@@ -60,10 +60,7 @@ pub struct Linker {
     ///
     /// It is one map for the whole program: `parse_module` adds every external reference of each
     /// module it links, the main module and every loaded dependency. Two different files with
-    /// the same stem (`d1/util` and `d2/util`) therefore share one key, and whichever was
-    /// referenced last wins (issue 5.3).
-    // # TODO: add note explaining this when 5.3 is fixed, and that `import module as other` should be used
-    // # to avoid name collisions
+    /// the same stem (`d1/util` and `d2/util`) will collide and cause an error E0053.
     pub dependency_map: HashMap<(String, String), PathBuf>,
     stdlib_path: PathBuf,
     start_using_this_group: i16,
@@ -597,8 +594,6 @@ impl Linker {
 
         // (routine index, instruction index, remap keys written as items) of every remapping spawn
         let mut item_remaps: Vec<(usize, usize, Vec<i32>)> = vec![];
-
-        // TODO: forward each INCLUDE from each imported module in this module's _init
 
         for (routine_idx, routine) in module.routines.iter_mut().enumerate() {
             'instrs: for (instr_idx, instr) in routine.instructions.iter_mut().enumerate() {

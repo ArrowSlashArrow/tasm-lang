@@ -60,7 +60,9 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
+- 5.3. Importing different modules with the same filename is possible with `import foo as bar`
 - 5.4. All errors are TasmErrors that are emitted from the compiler
+- 5.5. Errors in imported routines name the file they were written in, also when they are found while placing objects
 - 5.7. An imported alias whose value is a routine of its module resolves to that r  outine; an imported alias of another module's routine is an error (E0050)
 - 5.8. The MSRV is 1.91.1, which `PathBuf::add_extension` needs
 - 5.9. Paths in output no longer show the Windows `\\?\` prefix or Debug escaping
@@ -203,7 +205,7 @@ wontfix -->
 
 ## 5. Compiler: linker and modules
 
-### 5.3 🟠 Module identity is the file stem, and it is global
+<!-- ### 5.3 🟠 Module identity is the file stem, and it is global
 **Files:** `rtasm/src/linker.rs:136-137, 650-688`
 
 **Problem:**
@@ -211,7 +213,7 @@ wontfix -->
 - `dependency_map` is keyed by stem across *all* modules. If two different modules each import a different `utils.tasm`, remap resolution in `post_link_processing` can use the wrong one.
 - There is no `import ... as name`.
 
-**Potential fixes:** Key dependencies by `(importing module, stem)` or by canonical path, add `IMPORT path AS name`, and error on ambiguous stems.
+**Potential fixes:** Key dependencies by `(importing module, stem)` or by canonical path, add `IMPORT path AS name`, and error on ambiguous stems. -->
 
 <!-- ### 5.4 🟠 Linker errors stop at the first error and use ad-hoc formats
 **Files:** `rtasm/src/linker.rs` (many `anyhow!` returns), `rtasm/src/main.rs:199-230`
@@ -222,12 +224,12 @@ wontfix -->
 
 **Potential fixes:** Return `Vec<TasmError>` from the linker, and include the file, line and routine of the referencing instruction. -->
 
-### 5.5 🟠 Errors in imported modules can be reported against the wrong file
+<!-- ### 5.5 🟠 Errors in imported modules can be reported against the wrong file
 **File:** `rtasm/src/linker.rs:508`
 
 **Problem:** `find_handler_for_instr(&instr, &module.fname, ...)` uses the *main* module's file name for instructions that came from a library, together with the library's line number.
 
-**Potential fixes:** Store the source file on each `Routine` (or `Instruction`).
+**Potential fixes:** Store the source file on each `Routine` (or `Instruction`). -->
 
 ### 5.6 🟠 Duplicate removal relies on unique group numbers
 **File:** `rtasm/src/linker.rs:364-365`

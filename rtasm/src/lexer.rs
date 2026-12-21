@@ -392,7 +392,7 @@ impl Tasm {
                                     curr_routine.ident.clone(),
                                     err,
                                     code,
-                                ); // todo
+                                );
                                 return;
                             }
                         };

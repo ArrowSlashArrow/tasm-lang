@@ -1,0 +1,7 @@
+; errors found while placing objects must name the file the instruction is in (5.5)
+_init:
+    import sub/lib
+
+_start:
+    spawn lib::r
+    wait -1

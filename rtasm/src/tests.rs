@@ -398,6 +398,40 @@ fn large_modifiers_warn() {
     assert_eq!(lines, vec![(48, 5), (48, 6), (48, 7), (48, 8)]);
 }
 
+/// Errors found while placing objects name the file the instruction was written in, and the
+/// routine as `module::routine` (5.5)
+#[test]
+fn placement_errors_name_their_file() {
+    let (mut res, last_group) = crate::parse_main(&crate::Args::test_args(
+        "../tests/error_location/main.tasm".into(),
+        true,
+    ))
+    .unwrap();
+    let errors = res
+        .handle_routines_inner("test", last_group, false, false)
+        .unwrap_err();
+    let mut found = errors
+        .iter()
+        .map(|e| {
+            let file = std::path::Path::new(&e.file).file_name().unwrap();
+            (
+                file.to_string_lossy().to_string(),
+                e.routine.clone(),
+                e.line.unwrap_or(0) + 1,
+                e.errcode,
+            )
+        })
+        .collect::<Vec<_>>();
+    found.sort();
+    let expected = [
+        ("lib.tasm", "lib::r", 4, 4),
+        ("lib.tasm", "lib::r", 5, 6),
+        ("main.tasm", "_start", 7, 6),
+    ]
+    .map(|(f, r, l, c)| (f.to_string(), r.to_string(), l, c));
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn item_remaps_of_groups_warn() {
     let (res, _) = crate::parse_main(&crate::Args::test_args(

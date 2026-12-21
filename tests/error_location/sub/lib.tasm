@@ -1,0 +1,5 @@
+; line 1
+; line 2
+r:
+    mov ATTEMPTS, 5
+    wait -1
