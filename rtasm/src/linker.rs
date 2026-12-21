@@ -49,19 +49,6 @@ pub struct Linker {
     /// directly or through another loaded module. A module that is imported but never used isn't
     /// in here.
     pub module_cache: HashMap<PathBuf, (Tasm, bool)>,
-    /// Which file a module name refers to, for resolving `module::symbol` references after
-    /// linking (in [`Linker::post_link_processing`]: `remap` flags, and references that
-    /// `parse_module` left unresolved).
-    ///
-    /// **Key:** the module name as written before `::` in a reference, i.e. the file stem in
-    /// the `import` (`util` for `import lib/util`).
-    ///
-    /// **Value:** the canonical path of that module, the same key as in [`Self::module_cache`].
-    ///
-    /// It is one map for the whole program: `parse_module` adds every external reference of each
-    /// module it links, the main module and every loaded dependency. Two different files with
-    /// the same stem (`d1/util` and `d2/util`) will collide and cause an error E0053.
-    pub dependency_map: HashMap<(String, String), PathBuf>,
     stdlib_path: PathBuf,
     start_using_this_group: i16,
     verbose: bool,
@@ -74,7 +61,6 @@ impl Linker {
     pub fn init(args: &Args, stdlib_path: &Path, start_group: i16) -> Self {
         Self {
             module_cache: HashMap::new(),
-            dependency_map: HashMap::new(),
             stdlib_path: stdlib_path.to_path_buf(),
             start_using_this_group: start_group,
             verbose: !args.no_log && args.verbose_logs,
@@ -118,56 +104,41 @@ impl Linker {
             return Ok(module);
         }
 
-        let module_routines_clone = module.routines.clone();
-
-        // collect mutable references here
-        let mut ext_symbols = module
-            .routines
-            .iter_mut()
-            .flat_map(|routine| scan_referenced_symbols_mut(routine))
-            .collect::<Vec<_>>();
-
+        // First resolve every reference, then write the results into the routines (below).
+        // `module::symbol` means the same thing everywhere in this module, so each is resolved
+        // once: (module name, symbol) -> (path of that module, value of the symbol)
+        let mut resolved: HashMap<(String, String), (PathBuf, SymbolValue)> = HashMap::new();
         let mut added_routines = vec![];
 
-        let mut mut_symbols_array_idx = 0;
-        // evaluate external symbols from here
-        for (referenced_in, symbol, is_in_flag) in all_ext_symbols.iter() {
-            // symbol may be either external or local
-            // if local, we need to find the routine in this module and cache that routine.
+        for (referenced_in, symbol, _) in all_ext_symbols.iter() {
             if symbol.is_local {
                 // this branch is only entered when a routine in this module is referenced in a flag
-                let routine_ident = &symbol.ident;
-                let routine = match module_routines_clone
-                    .iter()
-                    .find(|&r| r.ident == *routine_ident)
-                {
-                    Some(r) => r.clone(),
-                    None => {
-                        return Err(vec![TasmError {
-                            etype: TasmErrorType::BadFlag,
-                            file: display_path(module_path),
-                            routine: referenced_in.clone(),
-                            line: Some(symbol.line),
-                            details: "Flag referenced a routine that does not exist".into(),
-                            errcode: 43,
-                            is_warn: false,
-                        }]);
-                    }
+                let Some(routine) = module.routines.iter().find(|r| r.ident == symbol.ident) else {
+                    return Err(vec![TasmError {
+                        etype: TasmErrorType::BadFlag,
+                        file: display_path(module_path),
+                        routine: referenced_in.clone(),
+                        line: Some(symbol.line),
+                        details: "Flag referenced a routine that does not exist".into(),
+                        errcode: 43,
+                        is_warn: false,
+                    }]);
                 };
 
-                // also get this routine's dependencies
+                // also check this routine's dependencies. the routine itself is already in this
+                // module, and its group is resolved in `post_link_processing`
                 let mut routine_cache = HashMap::new();
-                let local_routines = &module_routines_clone;
                 self.index_routine_deps(
                     &mut routine_cache,
-                    &routine,
-                    local_routines,
-                    // this module
+                    routine,
+                    &module.routines,
                     module_path,
                 )?;
+                continue;
+            }
 
-                // aliases will be resolved in `post_processing`
-
+            let key = (symbol.root.clone(), symbol.ident.clone());
+            if resolved.contains_key(&key) {
                 continue;
             }
 
@@ -179,10 +150,6 @@ impl Linker {
                 module_path,
                 referenced_in,
             )?;
-            self.dependency_map.insert(
-                (display_path(module_path), symbol.root.clone()),
-                dependency_path.clone(),
-            );
 
             // get module from cache
             // here, it is guaranteed to be in the cache
@@ -192,18 +159,17 @@ impl Linker {
             // that the dependency itself pulled in from other modules are not copied over: they
             // may only be used by routines of the dependency that this module never references.
             // fetch routine and all its subsequent dependency routines.
-            // element: (routine, is done)
             let mut routine_cache: HashMap<RoutineKey, Routine> = HashMap::new();
 
-            let replace_with_value = match self.find_symbol(&dependency_module, &symbol) {
+            let value = match self.find_symbol(dependency_module, symbol) {
                 Ok(Symbol::Routine(r)) => {
-                    // routines in the same module as that external routine
                     // .clone() is necessary to use routine_cache mutably
                     let group = r.group;
+                    let (r, dependency_routines) = (r.clone(), dependency_module.routines.clone());
                     self.index_routine_deps(
                         &mut routine_cache,
-                        &r.clone(),
-                        &dependency_module.routines.clone(),
+                        &r,
+                        &dependency_routines,
                         &dependency_path,
                     )?;
                     SymbolValue::Group(group)
@@ -212,20 +178,43 @@ impl Linker {
                 Err(e) => return Err(vec![located(e, module_path, referenced_in, symbol.line)]),
             };
 
-            // now, routine_cache has all the routines this one needs
-            // mangle all names to prevent name collisions.
-
-            if !is_in_flag {
-                // this symbol is now resolved and we can turn it into a routine ident
-                if let TasmValue::RoutineRef(r) = &mut ext_symbols[mut_symbols_array_idx] {
-                    r.assigned_value = replace_with_value;
-                }
-                mut_symbols_array_idx += 1;
-            }
             // the routines in the cache are already named after the module they come from
-            // defer pushing to module's routines to avoid creating two simultaneous mutable references
-            for dep_routine in routine_cache.into_values() {
-                added_routines.push(dep_routine);
+            added_routines.extend(routine_cache.into_values());
+            resolved.insert(key, (dependency_path, value));
+        }
+
+        // write the results into this module's routines: every external argument gets its value,
+        // and every external reference (also in remaps) the module it refers to
+        let lookup = |symbol: &SymbolPath| {
+            (!symbol.is_local)
+                .then(|| resolved.get(&(symbol.root.clone(), symbol.ident.clone())))
+                .flatten()
+        };
+        for instr in module
+            .routines
+            .iter_mut()
+            .flat_map(|r| r.instructions.iter_mut())
+        {
+            for arg in instr.args.iter_mut() {
+                if let TasmValue::RoutineRef(symbol) = arg
+                    && let Some((path, value)) = lookup(symbol)
+                {
+                    symbol.assigned_value = value.clone();
+                    symbol.resolved_module = Some(path.clone());
+                }
+            }
+            for flag in instr.flags.iter_mut() {
+                if let ExternRefsDict(entries) = &mut flag.value {
+                    for (key, value) in entries.iter_mut() {
+                        for entry in [key, value] {
+                            if let UnparsedDictFlagEntry::Path(symbol) = entry
+                                && let Some((path, _)) = lookup(symbol)
+                            {
+                                symbol.resolved_module = Some(path.clone());
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -441,9 +430,25 @@ impl Linker {
 
         let mut errors = vec![];
 
-        // dedup copied routines
+        // A routine is copied in once for every reference to it, so keep one copy of each.
+        // Copies are recognised by their name, which is mangled with the module that defines
+        // the routine (`<path>::<ident>`), not by their group
         module.routines.sort_by_key(|a| a.group);
-        module.routines.dedup_by(|a, b| a.group == b.group);
+        let mut linked = HashSet::new();
+        module.routines.retain(|r| linked.insert(r.ident.clone()));
+        // every routine has its own group (`_init` has none). two routines with the same group
+        // would be one routine in the level, so this is a bug in the compiler
+        let mut group_owners: HashMap<i16, &str> = HashMap::new();
+        for r in module.routines.iter().filter(|r| r.ident != INIT_ROUTINE) {
+            if let Some(other) = group_owners.insert(r.group, &r.ident) {
+                panic!(
+                    "internal error: routines {} and {} were both given group {}",
+                    crate::core::display_name(other),
+                    crate::core::display_name(&r.ident),
+                    r.group
+                );
+            }
+        }
 
         // Routine groups are rewritten exactly where a value is known to come from a routine
         // (`Routine::group`, routine references in arguments and in dict flags), so group literals
@@ -508,9 +513,8 @@ impl Linker {
                         }
                     };
 
-                    // the name is looked up among the imports of the module the routine is from
-                    let (importer, _) = routine_location(routine_ident, module_path);
-                    let dep_path = match self.dependency_map.get(&(importer, dep_name.clone())) {
+                    // the module was found while linking the module this remap is written in
+                    let dep_path = match &p.resolved_module {
                         Some(dep) => dep,
                         None => {
                             let (file, routine) = routine_location(routine_ident, module_path);
@@ -604,19 +608,28 @@ impl Linker {
                         // therefore all of these symbols must have a known group
 
                         *arg = if !symbol.has_known_value() {
-                            // this only happens for **ONLY** external symbols in specific routines
-                            // therefore we try to find the external symbol (which is either a routine or alias)
-                            // before erroring
-
-                            // first, find the symbol that is referenced
-                            // these don't fail due to checks in index_routine_deps
+                            // every external argument gets its value while its module is linked,
+                            // so this only happens for routines read from a module that was
+                            // still being linked (5.16). look the symbol up in the module that
+                            // was found for it then
                             let module = symbol.root.clone();
-                            let (importer, _) = routine_location(&routine.ident, module_path);
-                            let dep_module_path = self
-                                .dependency_map
-                                .get(&(importer, module.clone()))
-                                .unwrap();
-                            let dep_module = self.module_cache.get(dep_module_path).unwrap();
+                            let Some(dep_module) = symbol
+                                .resolved_module
+                                .as_ref()
+                                .and_then(|path| self.module_cache.get(path))
+                            else {
+                                let (file, rname) = routine_location(&routine.ident, module_path);
+                                errors.push(TasmError {
+                                    etype: TasmErrorType::ModuleNotFound,
+                                    file,
+                                    routine: rname,
+                                    line: Some(symbol.line),
+                                    details: format!("Unable to find dependency {module}"),
+                                    errcode: 39,
+                                    is_warn: false,
+                                });
+                                continue 'instrs;
+                            };
 
                             // find some value (?)
                             let value = match self.find_symbol(&dep_module.0, symbol) {
@@ -826,26 +839,6 @@ impl Linker {
             },
         }
     }
-}
-
-pub fn scan_referenced_symbols_mut(routine: &mut Routine) -> Vec<&mut TasmValue> {
-    let mut symbols = vec![];
-    for instr in routine.instructions.iter_mut() {
-        // symbols: alias, routine
-        // aliases are resolved* in lexing stage so we only care about routine idents
-        let symbol_args = instr
-            .args
-            .iter_mut()
-            .filter_map(|v| match v {
-                // only deal with external symbols since they are treated in parse_modul
-                TasmValue::RoutineRef(n) if !n.is_local => Some(v),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-
-        symbols.extend(symbol_args);
-    }
-    symbols
 }
 
 // tuple of (path, is in flag )

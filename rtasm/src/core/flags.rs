@@ -283,6 +283,7 @@ impl FlagValue {
                                     ident: right.to_owned(),
                                     assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
                                     line,
+                                    resolved_module: None,
                                 })
                             }
                             None => match group_map.get(s) {
@@ -292,6 +293,7 @@ impl FlagValue {
                                     ident: s.to_owned(),
                                     assigned_value: SymbolValue::Group(*routine),
                                     line,
+                                    resolved_module: None,
                                 }),
                                 None => {
                                     let id = parse_int(s, invalid_dict);

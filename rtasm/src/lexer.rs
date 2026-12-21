@@ -845,6 +845,7 @@ pub fn validate_tasm_value(
                     ident: s,
                     assigned_value: SymbolValue::Group(group),
                     line: curr_line,
+                    resolved_module: None,
                 }))
             }
             Some(_) => {

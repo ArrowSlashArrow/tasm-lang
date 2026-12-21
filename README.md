@@ -4,7 +4,7 @@
 A computational language that compiles to Geometry Dash trigger objects. Allows you to write complex trigger programs without actually placing triggers.
 Not to be confused with the [Borland Turbo Assembler](https://en.wikipedia.org/wiki/Turbo_Assembler).  
   
-TASM is currently in **version v0.3.2**.  
+TASM is currently in **version v0.3.3**.  
 The working compiler is in the `rtasm/` directory.
 
 Documentation can be found [here](https://tasm.mntpoint.org/docs/).  
@@ -37,11 +37,11 @@ Features:
 Installation scripts are available for Windows and Linux:
   * Powershell script [here](https://tasm.mntpoint.org/install.ps1)
   * ```powershell
-    & ([scriptblock]::Create((iwr -useb https://tasm.mntpoint.org/install.ps1))) install v0.3.2
+    iwr https://tasm.mntpoint.org/install.ps1 | iex
     ```
   * Bash script [here](https://tasm.mntpoint.org/linux.sh)
   * ```sh
-    curl -fsSL https://tasm.mntpoint.org/linux.sh | bash -s -- install v0.3.2
+    curl -fsSL https://tasm.mntpoint.org/linux.sh
     ```
 
 The scripts ask which build to install. Pass `-Toolchain msvc|gnu` (Windows) or `--toolchain gnu|musl` (Linux) to skip that question, and `-Force` / `--yes` to replace an installed version without asking. `remove` instead of `install <version>` uninstalls TASM.

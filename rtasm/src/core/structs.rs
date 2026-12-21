@@ -93,6 +93,10 @@ pub struct SymbolPath {
     pub ident: String,               // ident of routine
     pub assigned_value: SymbolValue, // group assigned during binding stage for a single module
     pub line: usize,                 // line it was referenced on
+    /// The canonical path of the module this external symbol refers to, set while linking the
+    /// module it is written in, with that module's imports. Copies of the routine keep it, so
+    /// `post_link_processing` never has to look the module name up again.
+    pub resolved_module: Option<PathBuf>,
 }
 
 impl SymbolPath {
@@ -185,6 +189,7 @@ impl TasmValue {
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
                 line: 0,                  // line filled in later
+                resolved_module: None,    // module path filled in while linking
             }))
         } else if let Some(v) = Self::get_alias_value(s) {
             Ok(v)
