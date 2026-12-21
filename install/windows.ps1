@@ -6,7 +6,7 @@ param (
     [string]$version,
 
     # skip the toolchain prompt
-    [ValidateSet("msvc", "gnu")]
+    [ValidateSet("msvc", "gnu", "")]
     [string]$Toolchain,
 
     # replace an existing installation without asking
