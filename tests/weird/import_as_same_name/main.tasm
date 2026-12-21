@@ -1,0 +1,7 @@
+; two different files imported under the same name in one module (E0053)
+_init:
+    import d1/util as x
+    import d2/util as x
+
+_start:
+    spawn x::f

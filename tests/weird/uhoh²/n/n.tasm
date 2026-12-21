@@ -1,0 +1,15 @@
+; the first n of the tower. main imports this as `n`. in here, `n::` is the second n, and `n` on its
+; own is the routine below
+_init:
+    import n/n
+
+n:
+    spawn n::n
+    add c111, 1
+
+down:
+    spawn n::down
+    spawn n | remap: {971 = n::mark}                ; the second n's mark. nothing else reaches it
+
+mark:
+    add c121, 1

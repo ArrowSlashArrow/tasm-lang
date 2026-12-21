@@ -1,0 +1,9 @@
+; main -> m1 -> m2 -> ... -> m8, each one spawning the next.
+; also spawns the far end directly so the last module gets reached from two depths
+_init:
+    import m1
+    import m8
+
+_start:
+    spawn m1::step
+    spawn m8::step

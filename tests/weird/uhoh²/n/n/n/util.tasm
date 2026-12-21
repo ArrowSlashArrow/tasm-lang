@@ -1,0 +1,10 @@
+; util E. lives next to the third n of the tower, which is the only thing that imports it
+_init:
+    alias go, f                                     ; go is a routine again, but this util's f
+
+f:
+    add c106, 1
+    sl f, c106, 3
+
+nope:
+    add c99, 1                                      ; never linked

@@ -1,0 +1,4 @@
+; module POINTS. `POINTS` on its own is still the points item
+r:
+    add POINTS, 1
+    add c171, 1

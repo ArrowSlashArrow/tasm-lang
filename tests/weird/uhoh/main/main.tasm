@@ -1,0 +1,7 @@
+; also module `main`
+_init:
+    import ../util/util/util                    ; util #3
+
+inner:
+    spawn util::u2
+    add c10, 1

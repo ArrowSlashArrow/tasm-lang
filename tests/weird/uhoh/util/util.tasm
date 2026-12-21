@@ -1,0 +1,7 @@
+; util #2. util #3 is in the folder next to this file
+same:
+    add c13, 1
+
+u1:
+    spawn same
+    add c14, 1

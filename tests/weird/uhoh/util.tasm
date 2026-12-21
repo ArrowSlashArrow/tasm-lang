@@ -1,0 +1,9 @@
+; util #1
+same:
+    add c11, 1
+
+u0:
+    add c12, 1
+
+nothing:
+    ; empty and never referenced

@@ -1,0 +1,9 @@
+; same as same_stem_same_walk, but main spawns a and c on its own
+; so each util gets linked in a different walk
+_init:
+    import a
+    import c
+
+_start:
+    spawn a::used
+    spawn c::z

@@ -1,14 +1,22 @@
 extern crate alloc;
-use std::{collections::HashMap, hint::unreachable_unchecked, path::PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
 
-use gdlib::gdobj::{GDObjConfig, GDObject, Item};
+use core::hint::unreachable_unchecked;
 
-use crate::core::{
-    HandlerFn,
-    consts::GROUP_LIMIT,
-    error::{ParseErrorType, TasmError},
-    flags::Flag,
-    structs::SymbolValue::NotFound,
+use gdlib::cclocallevels::gdobj::{GDObject, meta::GDObjConfig, structs::Item};
+
+use crate::{
+    core::{
+        HandlerFn,
+        consts::GROUP_LIMIT,
+        error::{ParseErrorType, TasmError, TasmErrorType},
+        flags::Flag,
+        structs::SymbolValue::NotFound,
+    },
+    instr::InstrIdent,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Copy)]
@@ -20,7 +28,7 @@ pub enum InstrType {
     Misc,       // instructions that are miscellaneous (dont fit into any of these categories)
     Process,    // any instruction that modifies the process flow (PAUSE, RESUME, STOP)
     Wait,       // any instruction that waits (NOP, WAIT)
-    Debug, // any instruction that is only used by the emulator, and ignored when parsing to GD objects.
+                // Debug, // any instruction that is only used by the emulator, and ignored when parsing to GD objects.
 }
 
 #[derive(Debug, Clone)]
@@ -29,34 +37,71 @@ pub enum TasmValue {
     Timer(i16),
     /// Used for MainTime, Attempts and Points counters
     GDItem(Item),
+    CollBlock(Hitbox),
     Number(f64),
     Group(i16),
     RoutineRef(SymbolPath),
     ModulePath(PathBuf), // PathBuf serves the same function here
+    Literal(String),     // explicitly-marked string literal with \
     /// Default
     String(String),
-    UnresolvedAlias(String), // temporary state
+}
+
+/// Options for colliders in collision triggers
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Hitbox {
+    CollBlock(i16),
+    Player1,
+    Player2,
+    EitherPlayer,
+}
+
+impl Hitbox {
+    pub fn get_id(&self) -> Option<i16> {
+        match self {
+            Self::CollBlock(h) => Some(*h),
+            _ => None,
+        }
+    }
+}
+
+pub fn validate_hitboxes(a: Hitbox, b: Hitbox, line: usize) -> Result<(), TasmError> {
+    if match b {
+        Hitbox::Player1 => false,
+        Hitbox::EitherPlayer => false,
+        Hitbox::Player2 => matches!(a, Hitbox::Player1),
+        Hitbox::CollBlock(_) => true,
+    } {
+        Ok(())
+    } else {
+        Err(TasmError {
+            etype: TasmErrorType::InvalidInstruction,
+            file: String::new(),
+            routine: String::new(),
+            line: Some(line),
+            details: format!("Cannot detect collision between {a:?} and {b:?}"),
+            errcode: 51,
+            is_warn: false,
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct SymbolPath {
-    pub root: Option<String>,        // if None, this routine is local
+    pub root: String,                // path of parent module
+    pub is_local: bool,              // defined in parent?
     pub ident: String,               // ident of routine
     pub assigned_value: SymbolValue, // group assigned during binding stage for a single module
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SymbolPathIdentifier {
-    pub root: Option<String>,
-    pub ident: String,
+    pub line: usize,                 // line it was referenced on
+    /// The canonical path of the module this external symbol refers to, set while linking the
+    /// module it is written in, with that module's imports. Copies of the routine keep it, so
+    /// `post_link_processing` never has to look the module name up again.
+    pub resolved_module: Option<PathBuf>,
 }
 
 impl SymbolPath {
     pub fn has_known_value(&self) -> bool {
-        match self.assigned_value {
-            SymbolValue::NotFound => false,
-            _ => true,
-        }
+        !matches!(self.assigned_value, SymbolValue::NotFound)
     }
 
     pub fn get_group(&self) -> Option<i16> {
@@ -72,19 +117,6 @@ impl SymbolPath {
             SymbolValue::Group(g) => Some(TasmValue::Group(*g)),
             SymbolValue::TasmValue(t) => Some(*t.clone()),
         }
-    }
-
-    pub fn hashable(&self) -> SymbolPathIdentifier {
-        SymbolPathIdentifier {
-            root: self.root.clone(),
-            ident: self.ident.clone(),
-        }
-    }
-}
-
-impl SymbolPath {
-    pub fn is_external(&self) -> bool {
-        self.root.is_some()
     }
 }
 
@@ -111,6 +143,7 @@ pub enum TasmPrimitive {
     Timer,  // subset of item
     Number, // also a float.
     Int,    // subset of number
+    CollBlock,
     Group,
     RoutineRef, // reference to a routine through a path; converted to gid in linking stage
     ModulePath, // path to a module
@@ -118,7 +151,7 @@ pub enum TasmPrimitive {
 }
 
 impl TasmValue {
-    pub(crate) fn to_value(s: &str) -> Result<Self, (ParseErrorType, String, i32)> {
+    pub fn to_value(s: &str) -> Result<Self, (ParseErrorType, String, i32)> {
         let mut iter = s.chars();
         let pref = match iter.next() {
             Some(c) => c,
@@ -132,45 +165,58 @@ impl TasmValue {
             }
         };
         let remaining = iter.collect::<String>();
-        let second_char = if remaining.len() == 0 {
-            "\x00" // null byte doesn't match anything            
-        } else {
-            &remaining[0..1].to_lowercase()
-        };
+        let second_char = remaining.chars().next().unwrap_or(0 as char);
         let remaining_i16 = remaining.parse::<i16>();
-
-        let remaining_i16_hex = if remaining.len() == 0 {
+        // this one is used to capture an int that is too large to fit into an i16
+        let remaining_i128 = remaining.parse::<i128>();
+        let remaining_i128_hex = if remaining.is_empty() {
             "fail".parse()
         } else {
-            i16::from_str_radix(&remaining[1..], 16)
+            let mut chars = remaining.chars();
+            let _ = chars.next();
+            i128::from_str_radix(&chars.collect::<String>(), 16)
         };
 
         // string escapes are checked first
         if pref == '\\' {
-            Ok(Self::String(s[1..].to_string()))
+            Ok(Self::Literal(s[1..].to_string()))
         } else if s.contains("::")
             && let Some((left, right)) = split_at_str_once(s, "::")
         {
             Ok(Self::RoutineRef(SymbolPath {
-                root: Some(left.to_owned()),
+                root: left.to_owned(),
+                is_local: false,
                 ident: right.to_owned(),
                 assigned_value: NotFound, // no group has been assigned yet
+                line: 0,                  // line filled in later
+                resolved_module: None,    // module path filled in while linking
             }))
-        } else if matches!(s, "ATTEMPTS" | "MAINTIME" | "POINTS") {
-            match s {
-                "ATTEMPTS" => Ok(Self::GDItem(Item::Attempts)),
-                "MAINTIME" => Ok(Self::GDItem(Item::MainTime)),
-                "POINTS" => Ok(Self::GDItem(Item::Points)),
-                _ => unsafe { unreachable_unchecked() },
-            }
-        } else if matches!(pref, 'T' | 't' | 'C' | 'c' | 'G' | 'g') {
+        } else if let Some(v) = Self::get_alias_value(s) {
+            Ok(v)
+        } else if matches!(pref.to_ascii_lowercase(), 't' | 'c' | 'g' | 'b' | 'i') {
             // the only possible value here is an item or a string
             let id = if let Ok(id) = remaining_i16 {
                 id
-            } else if second_char == "x"
-                && let Ok(id) = remaining_i16_hex
+            } else if second_char.eq_ignore_ascii_case(&'x')
+                && let Ok(id) = remaining_i128_hex
             {
-                id
+                // check that the id is good
+                if id > GROUP_LIMIT as i128 {
+                    return Err((
+                        ParseErrorType::BadID,
+                        format!("Item/group must be within the range [1, {GROUP_LIMIT}]"),
+                        17,
+                    ));
+                }
+                id as i16
+            } else if let Ok(_big) = remaining_i128 {
+                // if there's an integer ID after an item/counter specifier
+                // but the id is invalid
+                return Err((
+                    ParseErrorType::BadID,
+                    format!("Item/group must be within the range [1, {GROUP_LIMIT}]"),
+                    17,
+                ));
             } else {
                 return Ok(Self::String(s.into()));
             };
@@ -184,36 +230,20 @@ impl TasmValue {
                 ));
             }
 
-            match pref {
-                'T' => Ok(Self::Timer(id)),
+            match pref.to_ascii_lowercase() {
                 't' => Ok(Self::Timer(id)),
-                'C' => Ok(Self::Counter(id)),
                 'c' => Ok(Self::Counter(id)),
-                'G' => Ok(Self::Group(id)),
+                'i' => Ok(Self::Counter(id)),
                 'g' => Ok(Self::Group(id)),
+                'b' => Ok(Self::CollBlock(Hitbox::CollBlock(id))),
                 _ => unsafe {
                     // this is guaranteed to never trigger
                     unreachable_unchecked()
                 },
             }
         } else if let Ok(n) = s.parse::<f64>() {
-            // sanity checks
-            if !n.is_finite() {
-                return Err((
-                    ParseErrorType::InvalidNumber,
-                    "Infinity is not allowed.".into(),
-                    18,
-                ));
-            } else if n.is_nan() {
-                return Err((
-                    ParseErrorType::InvalidNumber,
-                    "NaN is not allowed.".into(),
-                    19,
-                ));
-            }
-
             Ok(Self::Number(n))
-        } else if s.len() > 2 && s.starts_with("0x") {
+        } else if s.len() > 2 && (s.starts_with("0x") || s.starts_with("0X")) {
             // check for hex int literal
             if let Ok(h) = i32::from_str_radix(&s[2..], 16) {
                 Ok(Self::Number(h as f64))
@@ -231,12 +261,11 @@ impl TasmValue {
 
     /// Convert to Self::ModulePath if Self is String.
     pub fn parse_to_pathbuf(&mut self) {
-        let maybe_string = self.to_string();
-        if let None = maybe_string {
+        let Some(maybe_string) = self.to_string() else {
             return;
-        }
+        };
 
-        *self = Self::ModulePath(PathBuf::from(maybe_string.unwrap()));
+        *self = Self::ModulePath(PathBuf::from(maybe_string));
     }
 
     pub fn get_type(&self) -> TasmPrimitive {
@@ -244,10 +273,10 @@ impl TasmValue {
             Self::Counter(_) | Self::Timer(_) | Self::GDItem(_) => TasmPrimitive::Item,
             Self::Number(_) => TasmPrimitive::Number,
             Self::Group(_) => TasmPrimitive::Group,
-            Self::String(_) => TasmPrimitive::String,
+            Self::String(_) | Self::Literal(_) => TasmPrimitive::String,
             Self::RoutineRef(_) => TasmPrimitive::RoutineRef,
             Self::ModulePath(_) => TasmPrimitive::ModulePath,
-            Self::UnresolvedAlias(_) => TasmPrimitive::String,
+            Self::CollBlock(_) => TasmPrimitive::CollBlock,
         }
     }
 
@@ -259,24 +288,18 @@ impl TasmValue {
     }
 
     pub fn is_timer(&self) -> bool {
-        match self {
-            Self::Timer(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::Timer(_))
     }
 
     pub fn is_external_symbol(&self) -> bool {
         match self {
-            Self::RoutineRef(r) => r.is_external(),
+            Self::RoutineRef(r) => !r.is_local,
             _ => false,
         }
     }
 
     pub fn is_routine_ref(&self) -> bool {
-        match self {
-            Self::RoutineRef(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::RoutineRef(_))
     }
 
     pub fn to_int(&self) -> Option<i32> {
@@ -317,6 +340,7 @@ impl TasmValue {
     pub fn to_string(&self) -> Option<String> {
         match self {
             Self::String(s) => Some(s.to_owned()),
+            Self::Literal(s) => Some(s.to_owned()),
             _ => None,
         }
     }
@@ -334,9 +358,28 @@ impl TasmValue {
             _ => None,
         }
     }
+
+    pub fn to_collblock(&self) -> Option<Hitbox> {
+        match self {
+            Self::CollBlock(h) => Some(*h),
+            _ => None,
+        }
+    }
+
+    pub fn get_alias_value(s: &str) -> Option<Self> {
+        match s {
+            "ATTEMPTS" => Some(Self::GDItem(Item::Attempts)),
+            "POINTS" => Some(Self::GDItem(Item::Points)),
+            "MAINTIME" => Some(Self::GDItem(Item::MainTime)),
+            "COLL_P1" => Some(Self::CollBlock(Hitbox::Player1)),
+            "COLL_P2" => Some(Self::CollBlock(Hitbox::Player2)),
+            "COLL_P_ANY" => Some(Self::CollBlock(Hitbox::EitherPlayer)),
+            _ => None,
+        }
+    }
 }
 
-pub(crate) fn split_at_str_once<'a>(s: &'a str, p: &'a str) -> Option<(&'a str, &'a str)> {
+pub fn split_at_str_once<'a>(s: &'a str, p: &'a str) -> Option<(&'a str, &'a str)> {
     if !s.contains(p) {
         return None;
     }
@@ -390,8 +433,9 @@ pub struct HandlerArgs<'a> {
     pub curr_group: i16,
     pub displayed_items: usize,
     pub flag_by_ident: HashMap<String, &'a Flag>,
-
+    pub unordered_start: bool,
     pub line: usize,
+    pub is_release: bool,
 }
 
 #[derive(Debug)]
@@ -401,7 +445,6 @@ pub struct HandlerData {
     pub skip_spaces: i32,
     // extra used groups
     pub used_extra_groups: i16,
-    // both set in malloc, keeps track of the groups of the respective objects
     // set in display instr handler to tell the tasm object to bump displays counter
     pub added_item_display: bool,
 }
@@ -421,6 +464,8 @@ pub struct Tasm {
     /// (line_idx, routine_ident, group_id, lines as (line_idx, line_content))
     pub routine_data: Vec<RoutineData>,
     pub routine_group_map: HashMap<String, i16>, // routine ident => group id
+    /// routines declared without instructions: they get no group and can't be referenced
+    pub empty_routines: HashSet<String>,
     pub group_offset: i16,
     pub has_entry_point: bool,
     pub lines: Vec<String>,
@@ -432,8 +477,10 @@ pub struct Tasm {
     pub release_mode: bool,
     pub defined_aliases: HashMap<String, String>, // alias => value
     pub fname: String,
-    // list of modules that were imported here
-    pub imports: Vec<PathBuf>,
+    /// List of module that are imported in _init: (path, imported as ...)
+    pub imports: Vec<(PathBuf, String)>,
+    // use this directory for the stdlib
+    pub stdlib_dir: PathBuf,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -445,7 +492,7 @@ pub struct Routine {
 
 #[derive(Debug, Clone)]
 pub struct Instruction {
-    pub ident: String,
+    pub ident: InstrIdent,
     pub itype: InstrType,
     pub line_number: usize,
     pub args: Vec<TasmValue>,
@@ -455,14 +502,6 @@ pub struct Instruction {
 }
 
 impl Routine {
-    pub fn empty() -> Self {
-        Routine {
-            ident: String::new(),
-            group: 0,
-            instructions: vec![],
-        }
-    }
-
     pub fn group(mut self, group: i16) -> Self {
         self.group = group;
         self

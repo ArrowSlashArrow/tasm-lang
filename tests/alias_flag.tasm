@@ -1,0 +1,6 @@
+_init:
+    alias HALF, 0.5
+
+
+_start:
+    mov c1, 2   | itemmod:HALF

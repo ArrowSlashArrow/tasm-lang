@@ -1,0 +1,7 @@
+_init:
+    import d1/util
+    import c
+
+used:
+    spawn util::f
+    spawn c::z

@@ -1,0 +1,9 @@
+_init:
+    import b
+
+g:
+    spawn f
+    spawn b::g
+
+f:
+    add c2, 1

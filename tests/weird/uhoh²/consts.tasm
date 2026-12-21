@@ -1,0 +1,4 @@
+; main's consts
+_init:
+    alias MAX_GROUP, g9999
+    alias MAX_SAFE_INT, 1000000

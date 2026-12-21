@@ -1,50 +1,46 @@
-; NOTE: this file is currently still in maintainance as it is not verified to work properly.
+; Note - this file requires --group-offset 128 to compile.
+
+; Pointer to a list of counters.
 
 ; implements a dynamically sized array of integers
 _init:
     import mem_8bit
+    import debug
 
 ; vec specification:
 ; `start`: [int] address of first element
 ; `length`: [int] length of this vector
-; capacity is omitted since we are not working in an environment with an allocator
+; capacity = length here since an element takes exactly 1 counter
 
-
-; paramters:
-; * `C1`: `vec.start`
-; * `C2`: `vec.length`
-; * `C3`: index
-; returns:
-; * `C4`: value at vec[i]. -2147483648 if the index is invalid (idx < 0 or idx >= vec.length)
-; temporary items used: C4
-; time: 4 ticks
+; Warning: while this routine is 0-tickable, it will not return the correct result if called multiple times in the same tick.
+;
+; Accesses some element in a vector.
+; @param c1 vector starting index (element 0)
+; @param c2 vector length
+; @param c3 element to be accessed
+; @returns c4 value at vec[c3].
+; @0tick
 get_nth_item:
     ; check bounds, only continue if 0 < c3 < c2
-    mov mem_8bit::ptrpos, 0
-    spawn __check_bounds | ordered:false remap: {10001 = 2, 10002 = 3, 10003 = __get_nth_item_continue, 10004 = __fail}
+    spawn __check_bounds | ordered:false remap: {9991 = 2, 9992 = 3, 9993 = __get_nth_item_continue, 9994 = debug::__fail} delay:0
 
 ; continue after branch
 __get_nth_item_continue:
-    rawtrg 1,1006,2,555,3,225,36,1,51,1000,47,0.2,210,1,7,0,8,250,9,175
     ; read number at [C1 + C3]
     add mem_8bit::ptrpos, C1, C3
-    spawn mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread}
-    ; move to return variable
-    mov C4, mem_8bit::cmemreg
-
-; debug routine
-__fail:
-    rawtrg 1,1006,2,555,3,225,36,1,51,1000,47,0.2,210,1,7,212,8,0,9,32
+    spawn mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread} noremap:true delay:0
+    ; mov c4, mem_8bit::cmemreg
 
 ; ----- helper functions -----
-; prefixed with `__` to mark them as internal to this module
 
-; C1: length, C2: requested index
-; spawn `g3` if ptr is in bounds, `g4` if not
+; c9991: vector length
+; c9992: current index
+; g9993: success group
+; g9994: fail group
 __check_bounds:
     ; C2 < 0?
-    ifl g10004, __check_bounds_continue, C10002, 0
+    ifl g9994, __check_bounds_continue, C9992, 0
 
 __check_bounds_continue:
     ; C2 >= C1 (length) ?
-    ifge g10004, g10003, C10002, C10001 
+    ifge g9994, g9993, C9992, C9991

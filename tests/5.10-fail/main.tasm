@@ -1,0 +1,9 @@
+; Two libraries each have a local routine called `helper` (unresolved_issues.md, issue 5.10).
+; Both must be linked, and each `spawn helper` must link to the `helper` of its own module.
+; See the test `local_routines_of_different_libraries_dont_collide` in rtasm/src/tests.rs.
+
+_init: 
+    import a       
+
+_start: 
+    spawn a::used

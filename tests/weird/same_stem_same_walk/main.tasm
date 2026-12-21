@@ -1,0 +1,7 @@
+; a and c each import a *different* file called util.tasm, and both are reached
+; while linking a::used. both util::f routines must be linked (5.10)
+_init:
+    import a
+
+_start:
+    spawn a::used

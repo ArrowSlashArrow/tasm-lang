@@ -1,0 +1,5 @@
+_init:
+    alias X, 5
+
+thing:
+    add c1, X

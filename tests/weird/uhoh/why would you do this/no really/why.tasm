@@ -1,0 +1,10 @@
+_init:
+    import ../../404-not-found
+
+why:
+    spawn 404-not-found::found
+    spawn why2
+
+why2:
+    add c17, 1
+    se why2, c17, 1                             ; once more

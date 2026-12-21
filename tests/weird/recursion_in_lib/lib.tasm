@@ -1,0 +1,12 @@
+self_loop:
+    add c1, 1
+    sl self_loop, c1, 10
+
+r1:
+    spawn r2
+
+r2:
+    spawn r3
+
+r3:
+    spawn r1

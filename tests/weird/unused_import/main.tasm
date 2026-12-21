@@ -1,0 +1,7 @@
+; lib gets imported but nothing in it is ever used, so nothing from it gets linked
+_init:
+    import lib
+    import used
+
+_start:
+    spawn used::thing

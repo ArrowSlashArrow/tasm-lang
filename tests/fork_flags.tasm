@@ -1,0 +1,12 @@
+; Spawn flags of fork compares (t = true routine, f = false routine) and FRAND (l = first, r = second).
+_start:
+    fe a, b, c1, 5      | tordered:false fordered:false tnoremap:true fnoremap:false tdelay:0 fdelay:0.5
+    fl a, b, c1, c2     | tordered:false
+    frand a, b, 50      | lordered:false rordered:false lnoremap:true rnoremap:true ldelay:0 rdelay:0
+    srand a, 50         | ordered:false noremap:true delay:0
+
+a:
+    nop
+
+b:
+    nop

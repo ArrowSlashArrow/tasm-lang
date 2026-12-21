@@ -1,0 +1,241 @@
+; useful numbers
+;
+; The aliases below are for use as modifiers, e.g. `mul t2, consts::PI`. GD keeps only 3 decimals of
+; a modifier, caps it at +-1e9 and changes some large ones (see docs section 3.1.2.1.1), so `consts::PI` acts as 3.141
+; there. For the precise value, spawn the matching load_const_* routine (0-tickable), which writes the
+; constant into t1 as precisely as a timer can hold it. Timers are 32-bit floats, so that is about
+; 7 significant digits: 3.1415927 for `PI`.
+
+_init:
+    ; tasm-specific numbers
+    alias MAX_GROUP,        g9999
+    alias MAX_SAFE_INT,     1000000         ; every integer up to this survives as a modifier for all 6 digits (docs section 3.1.2.1.1)
+    alias MIN_SAFE_INT,     -1000000        ; every integer down to this survives as a modifier for all 6 digits
+    alias MAX_INT_MODIFIER, 16777216        ; every integer up to this survives as a modifier (docs section 3.1.2.1.1)
+    alias MIN_INT_MODIFIER, -16777216       ; every integer down to this survives as a modifier 
+    alias INT_LIMIT,        2147483647      ; largest counter value. Not usable as a modifier: GD caps modifiers at 1e9
+    alias NEG_INT_LIMIT,    -2147483648     ; smallest counter value. Not usable as a modifier: GD caps modifiers at -1e9
+    alias MAX_TIMER_VALUE,  9999999.0       ; largest value a timer will accept from an item edit trigger. Too long for a
+                                            ; modifier: GD saves it as 10000000. Every whole number up to this is exact in
+                                            ; a timer, but there's only room for about 7 significant digits in total
+
+    ; math numbers. source: https://doc.rust-lang.org/src/core/num/f32.rs.html
+    ; see docs section 3.1.2.1.1 about loading constants, and the load_const_* routines below
+    alias PI,               3.14159265358979323846264338327950288
+    alias TAU,              6.28318530717958647692528676655900577
+    alias E,                2.71828182845904523536028747135266250
+    alias GOLDEN_RATIO,     1.618033988749894848204586834365638118
+    alias EULER_GAMMA,      0.577215664901532860606512090082402431      ; The Euler-Mascheroni constant (γ)
+    alias HALF_PI,          1.57079632679489661923132169163975144
+    alias FRAC_PI_3,        1.04719755119659774615421446109316763       ; pi/3
+    alias FRAC_PI_4,        0.785398163397448309615660845819875721      ; pi/4
+    alias FRAC_PI_6,        0.52359877559829887307710723054658381       ; pi/6
+    alias FRAC_PI_8,        0.39269908169872415480783042290993786       ; pi/8
+    alias FRAC_1_PI,        0.318309886183790671537767526745028724      ; 1/pi
+    alias SQRT_2,           1.41421356237309504880168872420969808
+    alias FRAC_1_SQRT_2,    0.707106781186547524400844362104849039      ; 1 / sqrt2
+    alias LOG2_E,           1.44269504088896340735992468100189214
+    alias LOG2_10,          3.32192809488736234787031942948939018
+    alias LOG10_E,          0.434294481903251827651128918916605082
+    alias LOG10_2,          0.301029995663981195213738894724493027
+    alias LN_2,             0.693147180559945309417232121458176568
+    alias LN_10,            2.30258509299404568401799145468436421
+
+; Loads the maximum integer value a counter can hold in GD at full precision. (see docs section 3.1.2.1.1).
+; This has to be a counter: timers can't go above 9,999,999, and don't have enough digits for it.
+; @param c1 Where the constant will be written
+; @0tick
+load_const_positive_int_limit:
+    mov c1, 32768
+    mul c1, 65535
+    add c1, 32767
+
+; Loads `PI` into t1: the closest value a timer can hold to 3.141592653589793238...
+; It's built as (-37 / 2^7 + 102944) / 2^15. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_PI:
+    mov t1, -37
+    div t1, 128
+    add t1, 102944
+    div t1, 32768
+
+; Loads `TAU` into t1: the closest value a timer can hold to 6.283185307179586476...
+; It's built as (-37 / 2^7 + 102944) / 2^14. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_TAU:
+    mov t1, -37
+    div t1, 128
+    add t1, 102944
+    div t1, 16384
+
+; Loads `E` into t1: the closest value a timer can hold to 2.718281828459045235...
+; It's built as (-44 / 2^7 + 89073) / 2^15. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_E:
+    mov t1, -44
+    div t1, 128
+    add t1, 89073
+    div t1, 32768
+
+; Loads `GOLDEN_RATIO` into t1: the closest value a timer can hold to 1.618033988749894848...
+; It's built as (61 / 2^7 + 106039) / 2^16. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_GOLDEN_RATIO:
+    mov t1, 61
+    div t1, 128
+    add t1, 106039
+    div t1, 65536
+
+; Loads `EULER_GAMMA` (The Euler-Mascheroni constant (γ)) into t1: the closest value a timer can hold to 0.577215664901532860...
+; It's built as (-24 / 2^7 + 75657) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_EULER_GAMMA:
+    mov t1, -24
+    div t1, 128
+    add t1, 75657
+    div t1, 131072
+
+; Loads `HALF_PI` into t1: the closest value a timer can hold to 1.570796326794896619...
+; It's built as (-37 / 2^7 + 102944) / 2^16. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_HALF_PI:
+    mov t1, -37
+    div t1, 128
+    add t1, 102944
+    div t1, 65536
+
+; Loads `FRAC_PI_3` (pi/3) into t1: the closest value a timer can hold to 1.047197551196597746...
+; It's built as (18 / 2^7 + 68629) / 2^16. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_PI_3:
+    mov t1, 18
+    div t1, 128
+    add t1, 68629
+    div t1, 65536
+
+; Loads `FRAC_PI_4` (pi/4) into t1: the closest value a timer can hold to 0.785398163397448309...
+; It's built as (-37 / 2^7 + 102944) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_PI_4:
+    mov t1, -37
+    div t1, 128
+    add t1, 102944
+    div t1, 131072
+
+; Loads `FRAC_PI_6` (pi/6) into t1: the closest value a timer can hold to 0.523598775598298873...
+; It's built as (18 / 2^7 + 68629) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_PI_6:
+    mov t1, 18
+    div t1, 128
+    add t1, 68629
+    div t1, 131072
+
+; Loads `FRAC_PI_8` (pi/8) into t1: the closest value a timer can hold to 0.392699081698724154...
+; It's built as (-37 / 2^8 + 51472) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_PI_8:
+    mov t1, -37
+    div t1, 256
+    add t1, 51472
+    div t1, 131072
+
+; Loads `FRAC_1_PI` (1/pi) into t1: the closest value a timer can hold to 0.318309886183790671...
+; It's built as (-125 / 2^8 + 41722) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_1_PI:
+    mov t1, -125
+    div t1, 256
+    add t1, 41722
+    div t1, 131072
+
+; Loads `SQRT_2` into t1: the closest value a timer can hold to 1.414213562373095048...
+; It's built as (-13 / 2^7 + 92682) / 2^16. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_SQRT_2:
+    mov t1, -13
+    div t1, 128
+    add t1, 92682
+    div t1, 65536
+
+; Loads `FRAC_1_SQRT_2` (1 / sqrt2) into t1: the closest value a timer can hold to 0.707106781186547524...
+; It's built as (-13 / 2^7 + 92682) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_FRAC_1_SQRT_2:
+    mov t1, -13
+    div t1, 128
+    add t1, 92682
+    div t1, 131072
+
+; Loads `LOG2_E` into t1: the closest value a timer can hold to 1.442695040888963407...
+; It's built as (59 / 2^7 + 94548) / 2^16. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LOG2_E:
+    mov t1, 59
+    div t1, 128
+    add t1, 94548
+    div t1, 65536
+
+; Loads `LOG2_10` into t1: the closest value a timer can hold to 3.321928094887362347...
+; It's built as (-8 / 2^7 + 108853) / 2^15. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LOG2_10:
+    mov t1, -8
+    div t1, 128
+    add t1, 108853
+    div t1, 32768
+
+; Loads `LOG10_E` into t1: the closest value a timer can hold to 0.434294481903251827...
+; It's built as (-39 / 2^8 + 56924) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LOG10_E:
+    mov t1, -39
+    div t1, 256
+    add t1, 56924
+    div t1, 131072
+
+; Loads `LOG10_2` into t1: the closest value a timer can hold to 0.301029995663981195...
+; It's built as (-101 / 2^8 + 39457) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LOG10_2:
+    mov t1, -101
+    div t1, 256
+    add t1, 39457
+    div t1, 131072
+
+; Loads `LN_2` into t1: the closest value a timer can hold to 0.693147180559945309...
+; It's built as (24 / 2^7 + 90852) / 2^17. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LN_2:
+    mov t1, 24
+    div t1, 128
+    add t1, 90852
+    div t1, 131072
+
+; Loads `LN_10` into t1: the closest value a timer can hold to 2.302585092994045684...
+; It's built as (14 / 2^7 + 75451) / 2^15. A timer has 24 significant bits, so every step is exact.
+; @param t1 Where the constant will be written
+; @0tick
+load_const_LN_10:
+    mov t1, 14
+    div t1, 128
+    add t1, 75451
+    div t1, 32768

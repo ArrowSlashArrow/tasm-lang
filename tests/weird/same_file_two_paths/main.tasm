@@ -1,0 +1,9 @@
+; shared/s.tasm gets imported as `shared/s` from here and as `../shared/s` from sub/b.
+; both paths are the same file so it's one module and s::thing gets linked once
+_init:
+    import shared/s
+    import sub/b
+
+_start:
+    spawn s::thing
+    spawn b::other

@@ -1,0 +1,6 @@
+_init:
+    import m3
+
+step:
+    add c2, 1
+    spawn m3::step

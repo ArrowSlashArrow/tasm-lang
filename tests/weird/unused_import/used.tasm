@@ -1,0 +1,5 @@
+thing:
+    add c2, 1
+
+not_this:
+    add c3, 1

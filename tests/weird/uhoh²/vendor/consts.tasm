@@ -1,0 +1,4 @@
+; lib's consts. same name as main's, different numbers
+_init:
+    alias MAX_GROUP, g942
+    alias MAX_SAFE_INT, 7

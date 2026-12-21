@@ -1,0 +1,16 @@
+; the fourth n. util here is util C, the copy of util B
+_init:
+    import n/n
+    import ../../../../z/util                       ; util C
+
+n:
+    spawn n::n
+    add c114, 1
+    add util::go, util::same                        ; add c933, 7 again, from util C this time
+
+down:
+    spawn n::down
+    spawn n | remap: {974 = n::mark, 985 = util::f} ; util C's f, not util B's
+
+mark:
+    add c124, 1

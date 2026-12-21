@@ -1,0 +1,12 @@
+; module `a`, 7 folders deep. it imports the other module `a` at the top
+_init:
+    import ../../../../../../../a
+    import ../../../../../../../util/util/util  ; util #3 again
+
+deep:
+    spawn a::shallow                            ; ./a.tasm's shallow
+    spawn util::same                            ; util #3's same
+    spawn deep2
+
+deep2:
+    add c22, 1

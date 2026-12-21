@@ -1,25 +1,82 @@
-; Sample implementation of a random number generator.
+; Produces a random number from i32::MIN to i32::MAX. Compile with -u
 _init:
-    DISPLAY T1
-    DISPLAY T2
-    DISPLAY T3
+    display result
 
-set1:
-    MOV T2, 1
-set0:
-    MOV T2, 0
+    alias multiplier, c1
+    alias result, c2
 
-rand_iter:
-    FRAND set0, set1, 50
-    WAIT 2  ; wait for T2 to be set
-    
-    MUL T2, T3
-    ADD T1, T2
-
-    DIV T3, 2
-    SG rand_iter, T3, 0.1
-
+; @0tick
 _start:
-    MOV T3, 8388608 ; factor
-    MUL T1, T3, -1  ; result
-    SPAWN rand_iter
+    mov multiplier, 32768
+    mul multiplier, 32768   ; set multiplier to 2^30
+
+    ; now, generate the number
+    
+    ; do this for every bit in the number
+    ifrand random_add, random_subtract, 50  ; 2^30
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^29
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^28
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^27
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^26
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^25
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^24
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^23
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^22
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^21
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^20
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^19
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^18
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^17
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^16
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^15
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^14
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^13
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^12
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^11
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^10
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^9
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^8
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^7
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^6
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^5
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^4
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^3
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^2
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^1
+    div multiplier, 2
+    ifrand random_add, random_subtract, 50  ; 2^0
+
+random_subtract:
+    sub result, multiplier
+
+random_add:
+    add result, multiplier

@@ -1,0 +1,8 @@
+; b::x gets reached from main directly and from inside b (through y).
+; it's the same routine so it gets linked once
+_init:
+    import b
+
+_start:
+    spawn b::x
+    spawn b::y

@@ -1,0 +1,181 @@
+; This module defines branchless compares and boolean gates.
+; The boolean gates (and, or, not, ...) use c9800-c9807 internally.
+
+_init:
+    alias __cs1, c9800                      ; scratch
+    alias __cs2, c9801                      ; scratch
+    alias __cs3, c9802                      ; scratch
+    alias __cs4, c9803                      ; scratch
+    alias __cs5, c9804                      ; scratch
+    alias __a,   c9805                      ; c1 as a boolean
+    alias __b,   c9806                      ; c2 as a boolean
+    alias __t,   c9807
+
+; The compares work on any two integers in c1 and c2 and use no scratch counters.
+; d = c1 - c2 can be up to +-4,294,967,295, which doesn't fit in a counter, so it is never stored:
+; the first instruction divides it by 1e9 and rounds it, which leaves -5 to 5 in c3 with the
+; same sign as d (or 0). The second divides that by 5 and rounds again, which gives 0, 1 or -1.
+; (GD caps modifiers at 1e9.) Rounding is never combined with an `iter:` other than `=`, so the
+; result doesn't depend on whether GD rounds before or after assigning.
+
+; Returns `c1 > c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 > c2`
+; @0tick
+greater:
+    sub c3, c1, c2              | itemmod:1000000000 divmod:true finmode:ceil    ; d > 0: 1 to 5, else -4 to 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, -4 to 0 -> 0
+
+; Returns `c1 >= c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 >= c2`
+; @0tick
+gequals:
+    sub c3, c1, c2              | itemmod:1000000000 divmod:true finmode:floor   ; d >= 0: 0 to 4, else -5 to -1
+    mov c3, c3                  | itemmod:5 divmod:true finmode:floor            ; 0 to 4 -> 0, -5 to -1 -> -1
+    add c3, 1
+
+; Returns `c1 < c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 < c2`
+; @0tick
+less:
+    sub c3, c2, c1              | itemmod:1000000000 divmod:true finmode:ceil    ; -d > 0: 1 to 5, else -4 to 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, -4 to 0 -> 0
+
+; Returns `c1 <= c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 <= c2`
+; @0tick
+lequals:
+    sub c3, c2, c1              | itemmod:1000000000 divmod:true finmode:floor   ; -d >= 0: 0 to 4, else -5 to -1
+    mov c3, c3                  | itemmod:5 divmod:true finmode:floor            ; 0 to 4 -> 0, -5 to -1 -> -1
+    add c3, 1
+
+; Returns `c1 == c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 == c2`
+; @0tick
+equals:
+    sub c3, c1, c2              | resmode:+ itemmod:1000000000 divmod:true finmode:ceil ; |d| > 0: 1 to 5, else 0
+    mov c3, c3                  | itemmod:-5 divmod:true finmode:floor           ; 1 to 5 -> -1, 0 -> 0
+    add c3, 1
+
+; Returns `c1 != c2` as a boolean in `c3`.
+; @param c1 the first integer
+; @param c2 the second integer
+; @returns c3 `c1 != c2`
+; @0tick
+nequals:
+    sub c3, c1, c2              | resmode:+ itemmod:1000000000 divmod:true finmode:ceil ; |d| > 0: 1 to 5, else 0
+    mov c3, c3                  | itemmod:5 divmod:true finmode:ceil             ; 1 to 5 -> 1, 0 -> 0
+
+; Returns `c1` AND `c2` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 `c1` AND `c2`
+; @0tick
+and:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mul c3, __a, __b
+
+; Returns `c1` OR `c2` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 `c1` OR `c2`
+; @0tick
+or:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    add c3, __a, __b
+    mul __t, __a, __b
+    sub c3, __t                             ; a + b - ab
+
+; Returns NOT `c1` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the boolean
+; @returns c3 NOT `c1`
+; @0tick
+not:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov c3, __a                 | itemmod:-1                ; c3 = 1 - __a
+    add c3, 1
+
+; Returns NOT (`c1` AND `c2`) as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 NOT (`c1` AND `c2`)
+; @0tick
+nand:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mul c3, __a, __b
+    mul c3, -1
+    add c3, 1
+
+; Returns NOT (`c1` OR `c2`) as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 NOT (`c1` OR `c2`)
+; @0tick
+nor:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    add c3, __a, __b
+    mul __t, __a, __b
+    sub c3, __t                             ; a + b - ab
+    mul c3, -1
+    add c3, 1
+
+; Returns `c1` XOR `c2` as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 `c1` XOR `c2`
+; @0tick
+xor:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    sub c3, __a, __b            | resmode:+                 ; |a - b|
+
+; Returns NOT (`c1` XOR `c2`) as a boolean (0 or 1) in `c3`. Any value other than 0 counts as true.
+; @param c1 the first boolean
+; @param c2 the second boolean
+; @returns c3 NOT (`c1` XOR `c2`)
+; @0tick
+xnor:
+    mov __a, 0                              ; __a = c1 != 0
+    add __a, c1                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __a, __a                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    mov __b, 0                              ; __b = c2 != 0
+    add __b, c2                 | resmode:+ itemmod:1000000000 divmod:true finmode:ceil
+    mov __b, __b                | itemmod:4 divmod:true finmode:ceil ; 1 to 3 -> 1 (GD caps itemmod at 1e9)
+    sub c3, __a, __b            | resmode:+                 ; |a - b|
+    mul c3, -1
+    add c3, 1

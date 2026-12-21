@@ -1,0 +1,2 @@
+# tests/weird
+This is a collection of edge cases for the linker, meant to expose any bugs in the logic of the linker that may slip by a code review. Some of these examples are normal pieces of code, but some are outlandish designed purely to brtually probe the linker in every which way.

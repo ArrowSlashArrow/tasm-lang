@@ -1,0 +1,11 @@
+; Library for lazy_link.tasm. `unused` is never referenced by the program, so neither it nor
+; `lazy_link_dep::not_needed`, which only `unused` references, may be linked.
+
+_init:
+    import lazy_link_dep
+
+used:
+    spawn lazy_link_dep::needed
+
+unused:
+    spawn lazy_link_dep::not_needed

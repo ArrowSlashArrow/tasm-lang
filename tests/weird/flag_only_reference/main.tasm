@@ -1,0 +1,8 @@
+; routines that are never spawned, only named in a remap, still have to get linked.
+; inside the library, `entry` reaches `hidden` only through a remap, and `hidden` is the
+; only thing that spawns dep::deep
+_init:
+    import lib
+
+_start:
+    spawn g900 | remap: {901 = lib::entry}

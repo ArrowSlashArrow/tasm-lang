@@ -1,0 +1,6 @@
+_init:
+	IMPORT kernel.tasm/kernel					; tabs. kernel #2, a file inside a folder called kernel.tasm
+
+LOUD:
+	SPAWN kernel::quiet
+	ADD C19, 1

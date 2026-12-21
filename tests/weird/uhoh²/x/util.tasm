@@ -1,0 +1,11 @@
+; util B and util C. x/util.tasm and z/util.tasm are this file, byte for byte, and they're still two
+; different modules
+_init:
+    alias go, c933                                  ; here go is a counter
+    alias same, 7                                   ; and same is a number
+
+f:
+    add go, same
+
+unused:
+    spawn f

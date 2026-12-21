@@ -1,0 +1,11 @@
+; Groups of linked library routines are compressed: _start = 1, other = 2, then the
+; library's used_a = 3, used_b = 4, used_c = 5 (they had 4, 6 and 8 before compression).
+_init:
+    import compression_lib
+
+_start:
+    spawn compression_lib::used_a
+    spawn other | remap: {9002 = compression_lib::target_alias}
+
+other:
+    nop

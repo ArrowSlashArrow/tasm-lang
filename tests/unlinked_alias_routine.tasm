@@ -1,0 +1,10 @@
+; The alias refers to a routine that is never linked into the program, so the remap
+; has no group to point at (E0040).
+_init:
+    import compression_lib
+
+_start:
+    spawn other | remap: {9002 = compression_lib::unlinked_alias}
+
+other:
+    nop

@@ -1,0 +1,43 @@
+; good luck.
+;
+; every routine bumps its own counter so you can tell them apart in the linker output.
+; a few rules this file sticks to so it compiles (the linker can't handle these yet):
+; * two different files with the same name never get reached from the same spawn in main (5.10)
+; * remaps only point at modules whose file name is used exactly once (5.3)
+; * no module imports two different files with the same name
+_init:
+    alias OBSCURE, hidden                       ; an alias of a local routine (not allowed in remaps, E0032)
+    import src/src/src/hub
+    import ./src/../src/core/kernel             ; there's another kernel. this isn't that one
+    import main/main/main                       ; yes this file is also called main
+    import util
+    import ./util                               ; same file again, spelled differently
+    import why would you do this/no really/why
+    import Shouty
+    import 404-consts                           ; no routines in here, only aliases
+    import this/file/does/not/exist             ; never used so it never gets loaded :)
+    import a/a/a/a/a/a/a/a
+
+_start:
+    spawn hub::_start                           ; the hub's _start, not ours
+    spawn kernel::boot
+    spawn main::main                            ; main/main/main.tasm's routine `main`
+    spawn f                                     ; ours
+    spawn util::same                            ; ./util.tasm (there are 3 utils and 3 `same`s)
+    spawn why::why
+    SpAwN Shouty::LOUD
+    add 404-consts::CTR, 404-consts::AMT        ; add c21, 16
+    spawn a::deep                               ; the deep one, not ./a.tasm
+    spawn g900 | remap: {901 = hub::secret, hub::tick = 902, 903 = hidden}
+    fe hub::tick, kernel::boot, c1, 3
+    spawn hub                                   ; ours, not the module
+    spawn OBSCURE                               ; hidden
+
+f:
+    add c1, 1
+
+hidden:
+    add c2, 1
+
+hub:
+    spawn hub::hub                              ; the hub module's routine called hub

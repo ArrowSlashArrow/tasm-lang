@@ -1,0 +1,11 @@
+; lib (1), what windows calls a copy of lib.tasm. it isn't one
+_init:
+    import ./lib
+    import y/util                                   ; util D
+    import remap                                    ; the module called remap
+
+a:
+    add c160, 1
+    spawn lib::a                                    ; lib's a, not this one
+    spawn util::go                                  ; util D's go: g950
+    spawn util::same | remap: {987 = util::go, util::same = 988, remap::r = remap::s}

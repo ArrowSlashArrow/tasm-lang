@@ -1,0 +1,14 @@
+; lattice level 8
+_init:
+    import l9
+    import l10
+
+f:
+    spawn l9::f
+    srand l9::f, 50
+    kill l9::f
+    spawn l10::f
+    spawn g | remap: {608 = l9::g}
+
+g:
+    add c208, 1

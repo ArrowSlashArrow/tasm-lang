@@ -1,0 +1,3 @@
+_init:
+    import lib2
+    alias run_helper, lib2::runhelper2

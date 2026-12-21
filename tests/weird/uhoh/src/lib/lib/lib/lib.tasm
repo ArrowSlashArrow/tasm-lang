@@ -1,0 +1,17 @@
+; lib::lib -> lib2 -> lib3 -> lib -> ...
+_init:
+    import ../../../src/src/hub                 ; same hub, third spelling
+
+lib:
+    spawn lib2
+    spawn hub::loop
+
+lib2:
+    spawn lib3
+    add c7, 1
+
+lib3:
+    spawn lib | remap: {906 = hub::hub}
+
+_start:
+    add c8, 1                                   ; not the program's entry point and never linked

@@ -1,0 +1,5 @@
+a:
+    add c1, 1
+
+b:
+    spawn a

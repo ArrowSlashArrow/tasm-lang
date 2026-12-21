@@ -1,0 +1,4 @@
+; module g5
+r:
+    spawn g951                                      ; a group literal
+    add c170, 1

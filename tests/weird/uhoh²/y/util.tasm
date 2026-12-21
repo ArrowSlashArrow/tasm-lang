@@ -1,0 +1,11 @@
+; util D. it imports util C, so in here `util::` is util C, and `same` on its own is the routine below
+_init:
+    import ../z/util                                ; util C
+    alias go, g950                                  ; and here go is a group
+
+same:
+    add c105, 1
+    add util::go, util::same                        ; util C's aliases: add c933, 7
+
+f:
+    add c104, 1                                     ; never linked

@@ -1,0 +1,18 @@
+; two diamonds stacked on top of each other:
+;        main
+;       /    \
+;      a      b
+;      | \  / |
+;      |  \/  |
+;      |  /\  |
+;      c      d
+;       \    /
+;         e
+; every module is reached through more than one path, e::bottom through four
+_init:
+    import a
+    import b
+
+_start:
+    spawn a::top
+    spawn b::top

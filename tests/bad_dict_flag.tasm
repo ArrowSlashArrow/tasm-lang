@@ -1,0 +1,3 @@
+_start:
+    spawn g1 | remap:{ 1 = 2 = 3 }
+    spawn g1 | remap:{ 1=a }

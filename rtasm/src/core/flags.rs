@@ -1,8 +1,99 @@
 use std::collections::HashMap;
 
-use gdlib::gdobj::triggers::{Op, RoundMode, SignMode};
+use gdlib::cclocallevels::gdobj::structs::{Op, RoundMode, SignMode};
 
-use crate::core::structs::{SymbolPath, SymbolValue, split_at_str_once};
+use crate::core::structs::{SymbolPath, SymbolValue, TasmValue, split_at_str_once};
+
+pub struct FlagParser<'a> {
+    pub kv: HashMap<String, Flag>,
+    pub key: String,
+    pub value: String,
+    pub in_key: bool,
+    pub in_dict_value: bool,
+    pub haystack: &'a str,
+    pub gm: &'a HashMap<String, i16>,
+    pub aliases: &'a HashMap<String, String>,
+    pub line: usize,
+}
+
+impl<'a> FlagParser<'a> {
+    pub fn init(
+        line: usize,
+        s: &'a str,
+        gm: &'a HashMap<String, i16>,
+        aliases: &'a HashMap<String, String>,
+    ) -> Self {
+        Self {
+            line,
+            kv: HashMap::new(),
+            key: String::new(),
+            value: String::new(),
+            in_key: true,
+            in_dict_value: false,
+            haystack: s.trim(),
+            gm,
+            aliases,
+        }
+    }
+
+    pub fn push_kv(&mut self) -> Result<(), (String, i32)> {
+        let key = core::mem::take(&mut self.key);
+        let key = key.trim();
+        let value = core::mem::take(&mut self.value);
+        self.key.clear();
+        self.value.clear();
+        self.in_key = true;
+
+        let flag = Flag::from(
+            key.to_string(),
+            &value,
+            get_flag_type(key).ok_or((format!("unknown flag `{key}`"), 31))?,
+            self.gm,
+            self.aliases,
+            self.line,
+        )
+        .map_err(|e| (e, 32))?;
+
+        if self.kv.insert(key.to_string(), flag).is_some() {
+            Err((
+                format!("flag `{key}` was already declared for this instruction"),
+                9,
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn parse_flags(&mut self) -> Result<Vec<Flag>, (String, i32)> {
+        // assume we start at the beginning of the haystack
+        for ch in self.haystack.chars() {
+            if self.in_key {
+                match ch {
+                    ':' => self.in_key = false,
+                    c => self.key.push(c),
+                }
+            } else {
+                match (ch.is_whitespace(), self.value.is_empty()) {
+                    (true, true) => continue,
+                    (true, false) if !self.in_dict_value => {
+                        self.push_kv()?;
+                        continue;
+                    }
+                    (false, true) if ch == '{' => {
+                        // in a dict flag, wait until '}' to exit
+                        self.in_dict_value = true;
+                    }
+                    (false, _) if self.in_dict_value && ch == '}' => self.in_dict_value = false,
+                    // (true, false) if self.in_dict_value => self.value.push(ch)
+                    _ => self.value.push(ch),
+                }
+            }
+        }
+        self.push_kv()?;
+
+        Ok(self.kv.values().cloned().collect::<Vec<_>>())
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Flag {
@@ -18,9 +109,10 @@ impl Flag {
         t: FlagValueType,
         gm: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
-    ) -> Option<Self> {
-        Some(Self {
-            value: FlagValue::try_from(val, &t, gm, aliases)?,
+        line: usize,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            value: FlagValue::try_from(val, &t, gm, aliases, line)?,
             ident,
             _ftype: t,
         })
@@ -32,7 +124,7 @@ pub enum FlagValue {
     RoundSign((RoundMode, SignMode)),
     Float(f64),
     Op(Op),
-    Dict(Vec<(i16, i16)>),
+    Dict(Vec<(i32, i32)>),
     Bool(bool),
     // parse this to a dict again when we resolve the external references
     ExternRefsDict(Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)>),
@@ -47,9 +139,32 @@ pub enum FlagValueType {
     Bool,
 }
 
-fn string_to_roundsign(s: &str) -> FlagValue {
+fn string_to_roundsign(s: &str) -> Option<FlagValue> {
+    use FlagValue::RoundSign as f;
+    use RoundMode as r;
+    use SignMode as s;
     if s.is_empty() {
-        return FlagValue::RoundSign((RoundMode::None, SignMode::None));
+        return Some(f((r::None, s::None)));
+    }
+
+    match s
+        .replace("round", "r")
+        .replace("floor", "f")
+        .replace("ceil", "c")
+        .trim()
+    {
+        "r+" => Some(f((r::Nearest, s::Absolute))),
+        "r-" => Some(f((r::Nearest, s::Negative))),
+        "r" => Some(f((r::Nearest, s::None))),
+        "f+" => Some(f((r::Floor, s::Absolute))),
+        "f-" => Some(f((r::Floor, s::Negative))),
+        "f" => Some(f((r::Floor, s::None))),
+        "c+" => Some(f((r::Ceiling, s::Absolute))),
+        "c-" => Some(f((r::Ceiling, s::Negative))),
+        "c" => Some(f((r::Ceiling, s::None))),
+        "+" => Some(f((r::None, s::Absolute))),
+        "-" => Some(f((r::None, s::Negative))),
+        _ => None,
     }
     /* values have to be formatted like {round}{sign}:
      * round+   r+
@@ -63,40 +178,20 @@ fn string_to_roundsign(s: &str) -> FlagValue {
      * ceil     c
      * +        +
      * -        -
-     *
-     * if the roundmode is not a recognized string, it defaults to none.
      */
-
-    let suf = s.chars().last().unwrap();
-    let mut pref = s.to_owned();
-
-    let sign = match suf {
-        '+' => {
-            pref.pop();
-            SignMode::Absolute
-        }
-        '-' => {
-            pref.pop();
-            SignMode::Negative
-        }
-        _ => SignMode::None,
-    };
-
-    let round = match pref.as_str() {
-        "round" | "r" => RoundMode::Nearest,
-        "ceil" | "c" => RoundMode::Ceiling,
-        "floor" | "f" => RoundMode::Floor,
-        _ => RoundMode::None,
-    };
-
-    FlagValue::RoundSign((round, sign))
 }
 
+impl From<FlagValue> for f32 {
+    fn from(val: FlagValue) -> Self {
+        val.to_float().unwrap() as f32
+    }
+}
 impl From<FlagValue> for f64 {
     fn from(val: FlagValue) -> Self {
         val.to_float().unwrap()
     }
 }
+
 impl From<FlagValue> for bool {
     fn from(val: FlagValue) -> Self {
         val.to_bool().unwrap()
@@ -107,7 +202,7 @@ impl From<FlagValue> for Op {
         val.to_op().unwrap()
     }
 }
-impl From<FlagValue> for Vec<(i16, i16)> {
+impl From<FlagValue> for Vec<(i32, i32)> {
     fn from(val: FlagValue) -> Self {
         val.to_cloned_dict().unwrap()
     }
@@ -118,103 +213,135 @@ impl From<FlagValue> for (RoundMode, SignMode) {
     }
 }
 
+pub fn resolve_flag_int(s: &str) -> Option<i32> {
+    if let Some(stripped) = s.strip_prefix("0x") {
+        i32::from_str_radix(stripped, 16).ok()
+    } else if let Ok(n) = s.parse::<i32>() {
+        Some(n)
+    } else {
+        match TasmValue::to_value(s) {
+            Ok(v) => match v {
+                TasmValue::CollBlock(b) => b.get_id(),
+                TasmValue::Counter(c) => Some(c),
+                TasmValue::GDItem(i) => Some(i.id()),
+                TasmValue::Group(g) => Some(g),
+                TasmValue::Timer(t) => Some(t),
+                _ => None,
+            }
+            .map(|a| a as i32),
+            Err(_) => None,
+        }
+    }
+}
+
 impl FlagValue {
     fn try_from(
         value: &str,
         t: &FlagValueType,
         group_map: &HashMap<String, i16>,
         aliases: &HashMap<String, String>,
-    ) -> Option<Self> {
+        line: usize,
+    ) -> Result<Self, String> {
         match t {
-            FlagValueType::RoundSign => Some(string_to_roundsign(value)),
-            FlagValueType::Float => match value.parse::<f64>() {
-                Ok(f) => {
-                    if f.is_finite() {
-                        Some(Self::Float(f))
-                    } else {
-                        None
-                    }
-                }
-                Err(_) => None,
-            },
+            FlagValueType::RoundSign => {
+                string_to_roundsign(value).ok_or(format!("{value} is not a valid round/sign mode"))
+            }
+            FlagValueType::Float => match aliases.get(value) {
+                Some(x) => x,
+                None => value,
+            }
+            .parse::<f64>()
+            .map(Self::Float)
+            .map_err(|e| e.to_string()),
             FlagValueType::Op => match value {
-                "+" => Some(Self::Op(Op::Add)),
-                "-" => Some(Self::Op(Op::Sub)),
-                "*" => Some(Self::Op(Op::Mul)),
-                "/" => Some(Self::Op(Op::Div)),
-                _ => None,
+                "+" => Ok(Self::Op(Op::Add)),
+                "-" => Ok(Self::Op(Op::Sub)),
+                "*" => Ok(Self::Op(Op::Mul)),
+                "/" => Ok(Self::Op(Op::Div)),
+                invalid => Err(format!("Invalid arithmetic operator: {invalid}")),
             },
             FlagValueType::Dict => {
-                let mut invalid_dict = false;
-                let resolve_int = |s: &str| -> Option<i16> {
-                    if s.starts_with("0x") {
-                        i16::from_str_radix(&s[2..], 16)
-                    } else {
-                        s.parse::<i16>()
-                    }
-                    .ok()
-                    // .or_else(|| unparsed_pairs.push(group_map.get(s).copied()))
-                };
+                // empty: not invalid
+                let mut invalid_dict = String::new();
 
-                let parse_int = |s: &str, invalid_dict: &mut bool| -> i16 {
-                    resolve_int(s)
-                        .or_else(|| aliases.get(s).and_then(|a| resolve_int(a)))
+                let parse_int = |s: &str, invalid_dict: &mut String| -> i32 {
+                    resolve_flag_int(s)
+                        .or_else(|| aliases.get(s).and_then(|a| resolve_flag_int(a)))
                         .unwrap_or_else(|| {
-                            *invalid_dict = true;
+                            *invalid_dict = format!("{s} is not a valid integer or ID");
                             0
                         })
                 };
 
                 let resolve_unparsed_entry =
-                    |s: &str, invalid_dict: &mut bool| -> UnparsedDictFlagEntry {
+                    |s: &str, invalid_dict: &mut String| -> UnparsedDictFlagEntry {
                         match split_at_str_once(s, "::") {
                             Some((left, right)) => {
                                 UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: Some(left.to_owned()),
+                                    root: left.to_owned(),
+                                    is_local: false,
                                     ident: right.to_owned(),
                                     assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
+                                    line,
+                                    resolved_module: None,
                                 })
                             }
                             None => match group_map.get(s) {
                                 Some(routine) => UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: None, // this is a local routine
+                                    root: "TODO >:)".into(), // this is a local routine
+                                    is_local: true,
                                     ident: s.to_owned(),
                                     assigned_value: SymbolValue::Group(*routine),
+                                    line,
+                                    resolved_module: None,
                                 }),
-                                None => UnparsedDictFlagEntry::Int(parse_int(s, invalid_dict)),
+                                None => {
+                                    let id = parse_int(s, invalid_dict);
+                                    let written_as_item = is_item_literal(s)
+                                        || aliases.get(s).is_some_and(|a| is_item_literal(a));
+                                    if written_as_item {
+                                        UnparsedDictFlagEntry::Item(id)
+                                    } else {
+                                        UnparsedDictFlagEntry::Int(id)
+                                    }
+                                }
                             },
                         }
                     };
 
                 let unparsed_pairs: Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)> = value
-                    [1..value.len() - 1]
+                    .trim_start_matches("{")
+                    .trim_end_matches("}")
                     .split(',')
                     .map(|kv| {
                         let (key, v) = match split_at_str_once(kv, "=") {
                             Some(p) => p,
                             None => {
-                                invalid_dict = true;
+                                invalid_dict =
+                                    format!("couldn't parse invalid key-value pair: {kv}");
                                 ("", "")
                             }
                         };
 
                         (
-                            resolve_unparsed_entry(key, &mut invalid_dict),
-                            resolve_unparsed_entry(v, &mut invalid_dict),
+                            resolve_unparsed_entry(key.trim(), &mut invalid_dict),
+                            resolve_unparsed_entry(v.trim(), &mut invalid_dict),
                         )
                     })
                     .collect::<Vec<_>>();
 
-                if invalid_dict {
-                    None
+                if invalid_dict.is_empty() {
+                    Ok(Self::ExternRefsDict(unparsed_pairs))
                 } else {
-                    Some(Self::ExternRefsDict(unparsed_pairs))
+                    Err(invalid_dict)
                 }
             }
             FlagValueType::Bool => match value {
-                "true" => Some(Self::Bool(true)),
-                "false" => Some(Self::Bool(false)),
-                _ => None,
+                "true" => Ok(Self::Bool(true)),
+                "false" => Ok(Self::Bool(false)),
+                what => Err(format!(
+                    "idk what planet you live on but `{what}` is not a valid boolean value (true or false)"
+                )),
             },
         }
     }
@@ -236,19 +363,19 @@ impl FlagValue {
             _ => None,
         }
     }
-    pub fn to_dict(&self) -> Option<&Vec<(i16, i16)>> {
+    pub fn to_dict(&self) -> Option<&Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d),
             _ => None,
         }
     }
-    pub fn to_cloned_dict(&self) -> Option<Vec<(i16, i16)>> {
+    pub fn to_cloned_dict(&self) -> Option<Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d.clone()),
             _ => None,
         }
     }
-    pub fn to_owned_dict(self) -> Option<Vec<(i16, i16)>> {
+    pub fn to_owned_dict(self) -> Option<Vec<(i32, i32)>> {
         match self {
             Self::Dict(d) => Some(d),
             _ => None,
@@ -286,16 +413,356 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
         "remap" => FlagValueType::Dict,
         "ordered" => FlagValueType::Bool,
         "noremap" => FlagValueType::Bool,
+        "lmodop" => FlagValueType::Op,
+        "lmod" => FlagValueType::Float,
+        "lmode" => FlagValueType::RoundSign,
+        "rmodop" => FlagValueType::Op,
+        "rmod" => FlagValueType::Float,
+        "rmode" => FlagValueType::RoundSign,
+        "lnoremap" => FlagValueType::Bool,
+        "rnoremap" => FlagValueType::Bool,
+        // fork compares: t = branch for a true comparison, f = for a false one
+        "tordered" => FlagValueType::Bool,
+        "fordered" => FlagValueType::Bool,
+        "tnoremap" => FlagValueType::Bool,
+        "fnoremap" => FlagValueType::Bool,
+        "tdelay" => FlagValueType::Float,
+        "fdelay" => FlagValueType::Float,
+        "tol" => FlagValueType::Float,
+        // FRAND: l = first routine, r = second routine
+        "lordered" => FlagValueType::Bool,
+        "rordered" => FlagValueType::Bool,
+        "ldelay" => FlagValueType::Float,
+        "rdelay" => FlagValueType::Float,
         "tpaused" => FlagValueType::Bool,
         "tmod" => FlagValueType::Float,
         "tstop" => FlagValueType::Bool,
         "nover" => FlagValueType::Bool,
+        "extra1" => FlagValueType::Float,
+        "extra2" => FlagValueType::Float,
+        "nospawn" => FlagValueType::Bool,
+        "onexit" => FlagValueType::Bool,
         _ => return None,
     })
 }
 
 #[derive(Debug, Clone)]
 pub enum UnparsedDictFlagEntry {
-    Int(i16),
+    Int(i32),
+    /// An ID written as an item (`c1`, `t3`, or an alias of one). GD remaps every ID type, so
+    /// the linker warns when it would also remap a group (E0049).
+    Item(i32),
     Path(SymbolPath),
+}
+
+/// Whether `s` is written as an item (counter, timer or built-in item).
+fn is_item_literal(s: &str) -> bool {
+    matches!(
+        TasmValue::to_value(s),
+        Ok(TasmValue::Counter(_) | TasmValue::Timer(_) | TasmValue::GDItem(_))
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_with(
+        s: &str,
+        gm: &HashMap<String, i16>,
+        aliases: &HashMap<String, String>,
+    ) -> Result<HashMap<String, Flag>, (String, i32)> {
+        FlagParser::init(0, s, gm, aliases)
+            .parse_flags()
+            .and_then(|f| {
+                Ok(f.iter()
+                    .map(|f| (f.ident.clone(), f.clone()))
+                    .collect::<HashMap<_, _>>())
+            })
+    }
+
+    fn parse(s: &str) -> Result<HashMap<String, Flag>, (String, i32)> {
+        parse_with(s, &HashMap::new(), &HashMap::new())
+    }
+
+    fn parse_ok(s: &str) -> HashMap<String, Flag> {
+        parse(s).unwrap_or_else(|(e, _)| panic!("`{s}` should parse, got error: {e}"))
+    }
+
+    fn assert_err(s: &str) {
+        if let Ok(flags) = parse(s) {
+            panic!(
+                "`{s}` should fail, got {:?}",
+                flags.keys().collect::<Vec<_>>()
+            );
+        }
+    }
+
+    fn value<'a>(flags: &'a HashMap<String, Flag>, key: &str) -> &'a FlagValue {
+        match flags.get(key) {
+            Some(f) => &f.value,
+            None => panic!(
+                "flag `{key}` missing, got {:?}",
+                flags.keys().collect::<Vec<_>>()
+            ),
+        }
+    }
+
+    fn dict<'a>(
+        flags: &'a HashMap<String, Flag>,
+        key: &str,
+    ) -> &'a Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)> {
+        match value(flags, key) {
+            FlagValue::ExternRefsDict(d) => d,
+            other => panic!("flag `{key}` should be a dict, got {other:?}"),
+        }
+    }
+
+    /* single flags, one per value type */
+
+    #[test]
+    fn single_bool() {
+        let f = parse_ok("ordered:false");
+        assert_eq!(f.len(), 1);
+        assert!(matches!(value(&f, "ordered"), FlagValue::Bool(false)));
+        assert!(matches!(
+            value(&parse_ok("ordered:true"), "ordered"),
+            FlagValue::Bool(true)
+        ));
+    }
+
+    #[test]
+    fn single_float() {
+        let f = parse_ok("delay:0.5");
+        assert!(matches!(value(&f, "delay"), FlagValue::Float(x) if *x == 0.5));
+        let f = parse_ok("itemmod:-3");
+        assert!(matches!(value(&f, "itemmod"), FlagValue::Float(x) if *x == -3.0));
+    }
+
+    #[test]
+    fn single_op() {
+        for (s, op) in [
+            ("+", Op::Add),
+            ("-", Op::Sub),
+            ("*", Op::Mul),
+            ("/", Op::Div),
+        ] {
+            let f = parse_ok(&format!("op:{s}"));
+            assert!(
+                matches!(value(&f, "op"), FlagValue::Op(o) if *o == op),
+                "op:{s} parsed to the wrong operator"
+            );
+        }
+    }
+
+    #[test]
+    fn single_roundsign() {
+        use RoundMode as r;
+        use SignMode as s;
+        let cases = [
+            ("r+", r::Nearest, s::Absolute),
+            ("round-", r::Nearest, s::Negative),
+            ("f", r::Floor, s::None),
+            ("floor+", r::Floor, s::Absolute),
+            ("c-", r::Ceiling, s::Negative),
+            ("ceil", r::Ceiling, s::None),
+            ("+", r::None, s::Absolute),
+            ("-", r::None, s::Negative),
+        ];
+        for (text, round, sign) in cases {
+            let f = parse_ok(&format!("resmode:{text}"));
+            assert!(
+                matches!(value(&f, "resmode"), FlagValue::RoundSign((a, b)) if *a == round && *b == sign),
+                "resmode:{text} parsed to the wrong mode"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_roundsign_means_none() {
+        let f = parse_ok("resmode:");
+        assert!(matches!(
+            value(&f, "resmode"),
+            FlagValue::RoundSign((RoundMode::None, SignMode::None))
+        ));
+    }
+
+    /* several flags and whitespace */
+
+    #[test]
+    fn two_flags() {
+        let f = parse_ok("ordered:false delay:3");
+        assert_eq!(f.len(), 2);
+        assert!(matches!(value(&f, "ordered"), FlagValue::Bool(false)));
+        assert!(matches!(value(&f, "delay"), FlagValue::Float(x) if *x == 3.0));
+    }
+
+    #[test]
+    fn three_flags_of_different_types() {
+        let f = parse_ok("op:* resmode:f+ noremap:true");
+        assert_eq!(f.len(), 3);
+        assert!(matches!(value(&f, "op"), FlagValue::Op(Op::Mul)));
+        assert!(matches!(
+            value(&f, "resmode"),
+            FlagValue::RoundSign((RoundMode::Floor, SignMode::Absolute))
+        ));
+        assert!(matches!(value(&f, "noremap"), FlagValue::Bool(true)));
+    }
+
+    #[test]
+    fn repeated_whitespace_between_flags() {
+        let f = parse_ok("ordered:false   \t delay:3");
+        assert_eq!(f.len(), 2);
+    }
+
+    #[test]
+    fn leading_and_trailing_whitespace() {
+        // the lexer hands over everything after `|`, which usually starts with a space
+        let f = parse_ok(" ordered:false ");
+        assert_eq!(f.len(), 1);
+        assert!(matches!(value(&f, "ordered"), FlagValue::Bool(false)));
+    }
+
+    #[test]
+    fn empty_roundsign_followed_by_flag() {
+        let Err((f, _)) = parse("resmode: ordered:false") else {
+            panic!("unexpected success");
+        };
+        assert!(f.contains("is not a valid round/sign mode"))
+    }
+
+    /* dicts */
+
+    #[test]
+    fn dict_of_ints() {
+        let f = parse_ok("remap:{1=2,3=4}");
+        let d = dict(&f, "remap");
+        assert_eq!(d.len(), 2);
+        assert!(matches!(
+            d[0],
+            (UnparsedDictFlagEntry::Int(1), UnparsedDictFlagEntry::Int(2))
+        ));
+        assert!(matches!(
+            d[1],
+            (UnparsedDictFlagEntry::Int(3), UnparsedDictFlagEntry::Int(4))
+        ));
+    }
+
+    #[test]
+    fn dict_with_spaces_then_another_flag() {
+        let f = parse_ok("remap:{1=2, 3=4} ordered:false");
+        assert_eq!(f.len(), 2);
+        assert_eq!(dict(&f, "remap").len(), 2);
+        assert!(matches!(value(&f, "ordered"), FlagValue::Bool(false)));
+    }
+
+    #[test]
+    fn dict_hex_and_items() {
+        let f = parse_ok("remap:{0x10=c1,t2=g3}");
+        let d = dict(&f, "remap");
+        assert!(matches!(
+            d[0],
+            (
+                UnparsedDictFlagEntry::Int(16),
+                UnparsedDictFlagEntry::Item(1)
+            )
+        ));
+        // groups are not items: only counters, timers and built-in items are
+        assert!(matches!(
+            d[1],
+            (
+                UnparsedDictFlagEntry::Item(2),
+                UnparsedDictFlagEntry::Int(3)
+            )
+        ));
+    }
+
+    #[test]
+    fn dict_local_routine() {
+        let gm = HashMap::from([("helper".to_string(), 5i16)]);
+        let f = parse_with("remap:{helper=7}", &gm, &HashMap::new()).unwrap();
+        let d = dict(&f, "remap");
+        match &d[0].0 {
+            UnparsedDictFlagEntry::Path(p) => {
+                assert!(p.is_local);
+                assert_eq!(p.ident, "helper");
+                assert!(matches!(p.assigned_value, SymbolValue::Group(5)));
+            }
+            other => panic!("expected a routine path, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn dict_module_symbol() {
+        let f = parse_ok("remap:{lib::sym=3}");
+        match &dict(&f, "remap")[0].0 {
+            UnparsedDictFlagEntry::Path(p) => {
+                assert_eq!(p.root, "lib");
+                assert_eq!(p.ident, "sym");
+                assert!(matches!(p.assigned_value, SymbolValue::NotFound));
+            }
+            other => panic!("expected a module path, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn dict_alias() {
+        let aliases = HashMap::from([
+            ("ctr".to_string(), "c3".to_string()),
+            ("num".to_string(), "9".to_string()),
+        ]);
+        let f = parse_with("remap:{ctr=num}", &HashMap::new(), &aliases).unwrap();
+        assert!(matches!(
+            dict(&f, "remap")[0],
+            (
+                UnparsedDictFlagEntry::Item(3),
+                UnparsedDictFlagEntry::Int(9)
+            )
+        ));
+    }
+
+    #[test]
+    fn bad_dicts() {
+        assert_err("remap:{1}"); // no `=`
+        assert_err("remap:{1=}"); // empty value
+        assert_err("remap:{=2}"); // empty key
+        assert_err("remap:{1=abc}"); // not an int, item, routine or alias
+    }
+
+    /* errors */
+
+    #[test]
+    fn unknown_flag() {
+        assert_err("yomama:123");
+        assert_err("ordered:false yomama:123");
+    }
+
+    #[test]
+    fn missing_or_empty_parts() {
+        assert_err("ordered"); // no `:`
+        assert_err(":false"); // no key
+        assert_err("ordered:"); // empty bool
+        assert_err("delay:"); // empty float
+    }
+
+    #[test]
+    fn bad_values() {
+        assert_err("ordered:yes");
+        assert_err("ordered:False"); // bools are case-sensitive
+        assert_err("delay:abc");
+        assert_err("delay:1:2");
+        assert_err("op:%");
+        assert_err("resmode:x");
+    }
+
+    #[test]
+    fn duplicate_flag() {
+        let (e, _) = parse("ordered:false ordered:true").unwrap_err();
+        assert!(e.contains("already declared"), "unexpected error: {e}");
+    }
+
+    #[test]
+    fn error_in_second_flag_is_reported() {
+        assert_err("ordered:false delay:abc");
+    }
 }

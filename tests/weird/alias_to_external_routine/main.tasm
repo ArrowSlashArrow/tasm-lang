@@ -1,0 +1,5 @@
+_init:
+    import lib
+
+_start:
+    spawn lib::run_helper   ; ew

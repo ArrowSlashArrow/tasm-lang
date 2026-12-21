@@ -1,0 +1,5 @@
+_init:
+    import test_lib
+
+_start:
+    spawn test_lib::utility

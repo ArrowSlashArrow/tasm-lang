@@ -1,0 +1,6 @@
+; a library that imports itself and refers to its own routine through its module name
+_init:
+    import lib
+
+_start:
+    spawn lib::outer

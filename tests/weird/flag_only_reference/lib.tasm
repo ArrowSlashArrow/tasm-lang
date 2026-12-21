@@ -1,0 +1,11 @@
+_init:
+    import dep
+
+entry:
+    spawn g900 | remap: {902 = hidden}
+
+hidden:
+    spawn dep::deep
+
+never:
+    add c9, 1

@@ -1,0 +1,10 @@
+; lib/main.tasm has the same name as this file. `main::f` is the library's f, `f` is this one
+_init:
+    import lib/main
+
+_start:
+    spawn f
+    spawn main::f
+
+f:
+    add c1, 1

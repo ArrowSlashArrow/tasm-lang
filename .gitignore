@@ -1,8 +1,18 @@
 # auto-generated files
 .vscode
 target/
-pytasm/namespace.json
+old/pytasm/namespace.json
 *.gmd
+*.gdlvl
 # docs stuff
 .retype/
 retype.manifest
+docs/v0.3.3-draft/
+# extension
+node_modules
+*.vsix
+.env
+wasm2tasm/
+package*.json
+# experiments
+experiment*

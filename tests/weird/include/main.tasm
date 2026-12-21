@@ -1,0 +1,11 @@
+; main -> a, b -> c, and every module INCLUDEs one object in its _init (x = 10, 20, 30, 40)
+; main's _init must end up with each of them exactly once, also c's, which is imported twice.
+; c also has a RAW object (x = 99), which stays in c.
+_init:
+    include 1,1,2,10,3,15
+    import a
+    import b
+
+_start:
+    spawn a::left
+    spawn b::right

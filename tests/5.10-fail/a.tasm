@@ -1,0 +1,9 @@
+_init: 
+    import b       
+
+used: 
+    spawn helper
+    spawn b::x
+    
+helper: 
+    add c1, 1

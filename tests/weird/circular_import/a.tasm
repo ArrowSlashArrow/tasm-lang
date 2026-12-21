@@ -1,0 +1,5 @@
+_init:
+    import b
+
+ping:
+    spawn b::pong

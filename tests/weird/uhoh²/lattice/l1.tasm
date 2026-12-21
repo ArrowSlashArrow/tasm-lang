@@ -1,0 +1,14 @@
+; lattice level 1
+_init:
+    import l2
+    import l3
+
+f:
+    spawn l2::f
+    srand l2::f, 50
+    kill l2::f
+    spawn l3::f
+    spawn g | remap: {601 = l2::g}
+
+g:
+    add c201, 1

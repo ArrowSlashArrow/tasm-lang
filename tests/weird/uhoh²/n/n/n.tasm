@@ -1,0 +1,16 @@
+; the second n
+_init:
+    import n/n
+    import ../../x/util                             ; util B
+
+n:
+    spawn n::n
+    add c112, 1
+    add util::go, util::same                        ; util B's aliases: add c933, 7
+
+down:
+    spawn n::down
+    spawn n | remap: {972 = n::mark, 982 = util::f, util::go = 983}
+
+mark:
+    add c122, 1

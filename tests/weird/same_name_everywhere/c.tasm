@@ -1,0 +1,5 @@
+g:
+    spawn f
+
+f:
+    add c4, 1

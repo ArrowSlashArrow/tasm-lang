@@ -1,0 +1,6 @@
+; same as missing_symbol but the bad reference is two modules down
+_init:
+    import a
+
+_start:
+    spawn a::fine

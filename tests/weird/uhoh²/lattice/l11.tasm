@@ -1,0 +1,14 @@
+; lattice level 11
+_init:
+    import l12
+    import l13
+
+f:
+    spawn l12::f
+    srand l12::f, 50
+    kill l12::f
+    spawn l13::f
+    spawn g | remap: {611 = l12::g}
+
+g:
+    add c211, 1

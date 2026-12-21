@@ -1,0 +1,61 @@
+; Latest working version: 2.2091
+
+; Tests for math::pow.
+; Each display shows one result; the expected value is in the comment next to it.
+_init:
+    import ../../../stdlib/math
+    alias pow_1, t10
+    alias pow_2, t11
+    alias pow_3, t12
+    alias pow_4, t13
+    alias pow_5, t14
+    alias pow_6, t15
+    alias pow_7, t16
+    alias pow_8, t17
+
+    display pow_1    ; expected: 1024.00   (pow(2, 10))
+    display pow_2    ; expected: 1.41   (pow(2, 0.5))
+    display pow_3    ; expected: -8.00   (pow(-2, 3))
+    display pow_4    ; expected: 4.00   (pow(-2, 2))
+    display pow_5    ; expected: 0.01   (pow(10, -2))
+    display pow_6    ; expected: 1.00   (pow(0, 0) is defined as 1)
+    display pow_7    ; expected: 0.00   (pow(0, 5))
+    display pow_8    ; expected: 2.76   (pow(1.5, 2.5))
+
+
+_start:
+    ; pow's result (t3) is copied after each call instead of remapped: remapping t3 would also remap
+    ; group 3, which is math::__exp after linking (warning E0049). Each call gets its own dummy remap
+    ; so GD spawns pow again within the same tick.
+    mov t1, 2
+    mov t2, 10
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1001}
+    mov pow_1, t3
+    mov t1, 2
+    mov t2, 0.5
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1002}
+    mov pow_2, t3
+    mov t1, -2
+    mov t2, 3
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1003}
+    mov pow_3, t3
+    mov t1, -2
+    mov t2, 2
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1004}
+    mov pow_4, t3
+    mov t1, 10
+    mov t2, -2
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1005}
+    mov pow_5, t3
+    mov t1, 0
+    mov t2, 0
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1006}
+    mov pow_6, t3
+    mov t1, 0
+    mov t2, 5
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1007}
+    mov pow_7, t3
+    mov t1, 1.5
+    mov t2, 2.5
+    spawn math::pow             | ordered:false delay:0 remap: {-1 = -1008}
+    mov pow_8, t3
