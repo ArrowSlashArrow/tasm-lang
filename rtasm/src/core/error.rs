@@ -336,7 +336,14 @@ import a different file as `util`.",
     "E0054: Invalid module name.
 
 The name given in `import path as name` (or `import path, name`) is used before `::` to
-refer to the module, so it must not be empty or contain whitespace, `,`, `:`, `/` or `\\`."
+refer to the module, so it must not be empty or contain whitespace, `,`, `:`, `/` or `\\`.",
+    "E0055: Invalid ExtraID2 value
+    
+An unexpected value was given for the extra2 flag in an EVENT instruction.
+
+ExtraID2 can only be 0 (representing both players), 1 (player 1) or 2 (player 2).
+
+See https://docs.rs/gdlib/latest/gdlib/cclocallevels/gdobj/structs/enum.ExtraID2.html for more info."
 ];
 
 /// Representative of TASM high-level lexer, parser, and logic errors.

@@ -1106,7 +1106,15 @@ pub fn event(args: HandlerArgs) -> HandlerReturn {
                     .to_float()
                     .unwrap() as i32,
             )
-            .unwrap_or_default(),
+            .map_err(|e| TasmError {
+                etype: TasmErrorType::BadFlag,
+                file: String::new(),
+                routine: String::new(),
+                line: Some(args.line),
+                details: format!("Invalid ExtraID2 value: {e}"),
+                errcode: 55,
+                is_warn: false,
+            })?,
         },
     )]))
 }

@@ -57,6 +57,7 @@ Severity: 🔴 wrong output or crash · 🟠 confusing or silently wrong behavio
 - 4.3. `WAITS` follows the spawn-order speed and rounds instead of truncating
 - 4.6. `RAWTRG` in `_init` no longer adds group 0
 - 4.7. `RAW` and `RAWTRG` can accept multiple objects in an object string
+- 4.8. `EVENT` flags are checked
 - 4.10. `TSPAWN` argset aligned with group beginning convention
 - 5.1. Level labels show `module::name` instead of absolute file paths
 - 5.2. Only routines reachable from the program are linked, and linked routines are named after the module that defines them
@@ -181,14 +182,13 @@ wontfix -->
 **Potential fixes:** Error or warn on position ≤ 0 and duplicates. 
 
 wontfix -->
-
+<!-- 
 ### 4.8 🟡 `EVENT` silently truncates and defaults its flags
 **File:** `rtasm/src/instr/fns.rs:1096-1128`
 
 **Problem:**
-- `extra1` is cast with `as i16` (no range check).
 - An invalid `extra2` becomes the default via `unwrap_or_default()` with no error.
-- Only one event per trigger is supported, although GD event triggers accept several.
+- Only one event per trigger is supported, although GD event triggers accept several. -->
 
 <!-- ### 4.9 ⚪ Misleading internal names
 **File:** `rtasm/src/instr/mod.rs:477-497`, `rtasm/src/instr/fns.rs`
