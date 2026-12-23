@@ -1,0 +1,31 @@
+; Hello world program. 
+;
+; Compile with --group-offset 8192 (required by mem_13bit as of v0.3.3)
+
+_init:
+    import ../stdlib/print
+
+    raw 1,2016,2,1185,3,585,57,9907,36,1,371,0.4,506,1;
+
+; compile with -u
+_start:
+    spawn print::setup_tty_camera | ordered:false delay:0
+
+    ; load string
+    mov c100, 0x48    ; H
+    mov c101, 0x65    ; e
+    mov c102, 0x6c    ; l
+    mov c103, 0x6c    ; l
+    mov c104, 0x6f    ; o
+    mov c105, 0x2c    ; ,
+    mov c106, 0x20    ;  
+    mov c107, 0x77    ; w
+    mov c108, 0x6f    ; o
+    mov c109, 0x72    ; r
+    mov c110, 0x6c    ; l
+    mov c111, 0x64    ; d
+    mov c112, 0x21    ; !
+    mov c8, 100
+    mov c9, 13
+
+    spawn print::print_chars | delay: 0 ordered: false remap : {print::string_start = c8, print::string_end = c9}
