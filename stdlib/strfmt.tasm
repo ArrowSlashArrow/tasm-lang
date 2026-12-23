@@ -4,30 +4,30 @@
 ; at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
 
 _init:
-    alias output_buf_ptr, 9702      ; address for start of return string
-    alias output_buf_len, c9701
+    alias output_buf_ptr, 8002      ; address for start of return string
+    alias output_buf_len, c8001
     
     ; output buffer cells
-    alias __obuf0, c9702
-    alias __obuf1, c9703
-    alias __obuf2, c9704
-    alias __obuf3, c9705
-    alias __obuf4, c9706
-    alias __obuf5, c9707
-    alias __obuf6, c9708
-    alias __obuf7, c9709
-    alias __obuf8, c9710
-    alias __obuf9, c9711
-    alias __obuf10, c9712
-    alias __obuf11, c9713
-    alias __obuf12, c9714
-    alias __obuf13, c9715
-    alias __obuf14, c9716
-    alias __obuf15, c9717
-    alias __obuf16, c9718
-    alias __obuf17, c9719
-    alias __obuf18, c9720
-    alias __obuf19, c9721
+    alias __obuf0, c8002
+    alias __obuf1, c8003
+    alias __obuf2, c8004
+    alias __obuf3, c8005
+    alias __obuf4, c8006
+    alias __obuf5, c8007
+    alias __obuf6, c8008
+    alias __obuf7, c8009
+    alias __obuf8, c8010
+    alias __obuf9, c8011
+    alias __obuf10, c8012
+    alias __obuf11, c8013
+    alias __obuf12, c8014
+    alias __obuf13, c8015
+    alias __obuf14, c8016
+    alias __obuf15, c8017
+    alias __obuf16, c8018
+    alias __obuf17, c8019
+    alias __obuf18, c8020
+    alias __obuf19, c8021
 
 ; Returns "true" if c1 is 1 (boolean true), and "false" otherwise.
 ; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
