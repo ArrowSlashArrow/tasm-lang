@@ -22,6 +22,9 @@ _init:
     alias string_start, c9906
     alias string_end, c9907
 
+    ; camera guide for cursor [32x18]
+    include 1,2016,2,960,3,690,57,9800,155,1,36,1,371,0.59,506,1;
+
     ; alias __print_char_08, font::cursor_back    ; backspace \b
 
 
@@ -212,3 +215,14 @@ __print_char_fetch:     ; moved since this part is 0-tickable but the rest of __
     mov __cursor_char, mem_13bit::cmemreg
     spawn __print_char              | delay:0 ordered:false
     add __cursor_mut, 1
+
+; Positions and zooms the camera to be positioned on the cursor.
+;@0tick
+setup_tty_camera:
+    rawtrg 1,1913,2,-75,3,15,36,1,371,0.59,10,0,30,0,85,2;
+    rawtrg 1,1914,2,-75,3,45,36,1,85,2,71,9800,213,1;
+
+; Removes the camera setup from the cursor view.
+exit_tty_camera:
+    rawtrg 1,1913,1,155,1,62,1,87,1,36,1,371,1,10,0,30,0,85,2;
+    rawtrg 1,1914,57,1,155,1,62,1,87,1,36,1,85,2,71,9800,110,1,213,1;

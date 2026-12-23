@@ -12,7 +12,10 @@
 ;       You can call these directly after one another for optimal speed, but wait 2+ ticks before printing another character.
 ;
 ; Footnote: this file was generated automatically using a script located in `scripts/generate_bitmap_font.py`.
-;
+
+; using IDs 9908-9924
+
+
 _init:
     alias cursor, g9909
     alias cursor_origin, g9908

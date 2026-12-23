@@ -22,6 +22,8 @@
 ; constants are loaded into a counter as a whole number, and divided when they're used: 1 / ln(2) is
 ; 1442695041 / 10^9. The number is loaded in two parts of at most 5 digits (14426 * 100000 + 95041).
 
+; using IDs: 9500-9608
+
 _init:
     import compare
 
