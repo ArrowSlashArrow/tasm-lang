@@ -598,51 +598,6 @@ bitwise_not:
     add c3, 1000000000                       ; 2 * 1e9 + leftover
     add c3,  147483648
 
-; Packs four bytes into one counter in little-endian format. This routine expects that **ALL** inputs are **BYTES** meaning that they occupy only the range \[0, 255].
-; If this is not the case, an erroneous result is practically guaranteed.
-; @param c1 first byte
-; @param c2 second byte
-; @param c3 third byte
-; @param c4 fourth byte
-; @returns c5   packed bytes
-; @0tick
-pack_bytes_little_endian:
-    ; since we are working with a signed integer, we need to modify the MSB
-    ; according to two's complement. b = c4 - 256 * floor(b / 128)
-    ; use __cs1 for b
-    fldiv __cs1, c4, 0x80
-    mul __cs1, 0x100
-    sub __cs1, c4, __cs1
-
-    mov c5, __cs1
-    mul c5, 0x100
-    add c5, c3
-    mul c5, 0x100
-    add c5, c2
-    mul c5, 0x100
-    add c5, c1
-
-; Unpacks a counter to four bytes in little endian format.
-; @param c5 packed bytes
-; @returns c1..c4 unpacked bytes; c1 is least significant, c4 is most significant
-; @0tick
-unpack_bytes_little_endian:
-    ; use __cs3 for modulus, use __cs2 for modulo temp result
-    mov __cs3, 0x100    ; modulus
-    spawn math::modulo  | delay:0 ordered:false remap:{ c1 = c5, c2 = __cs3, c3 = __cs2 }
-    mov c1, __cs2       ; byte 0
-    fldiv c5, __cs3
-    spawn math::modulo  | delay:0 ordered:false remap:{ c1 = c5, c2 = __cs3, c3 = __cs2 }
-    mov c2, __cs2       ; byte 1
-    fldiv c5, __cs3
-    spawn math::modulo  | delay:0 ordered:false remap:{ c1 = c5, c2 = __cs3, c3 = __cs2 }
-    mov c3, __cs2       ; byte 2
-    fldiv c4, c5, __cs3 ; byte 3 (as two's complement)
-    ; modulus no longer needed 
-    fldiv __cs3, c4, 0x100
-    mul __cs3, 0x100
-    sub c4, __cs3
-
 ; ---- internal routines; don't spawn these directly ----
 
 ; __and_y = |__and_a| AND |__and_b|, bit by bit over the 31 bits below the sign bit.

@@ -203,6 +203,32 @@ _init:
     alias __isqrt_cand,     c9568
     alias __isqrt_q,        c9569
     alias __mod_res,        c9570
+    alias __q,              c9571
+
+; Returns the number of decimal digits of `c1`, ignoring its sign: 0 to 9 have 1 digit, -2147483648 has 10.
+; @param c1 the integer
+; @returns c2 its number of digits (1 to 10)
+; @0tick
+digit_count:
+    mov c2, 1
+    mov __q, c1     | resmode:+ itemmod:10 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil   ; +1 if |x| >= 10
+    mov __q, c1     | resmode:+ itemmod:100 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil   ; +1 if |x| >= 100
+    mov __q, c1     | resmode:+ itemmod:1000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:10000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:100000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:1000000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:10000000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:100000000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil
+    mov __q, c1     | resmode:+ itemmod:1000000000 divmod:true finmode:floor
+    add c2, __q     | itemmod:1000000000 divmod:true finmode:ceil   ; +1 if |x| >= 1,000,000,000
 
 ; Returns a mod b.
 ; @param C1 a

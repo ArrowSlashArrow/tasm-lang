@@ -4,6 +4,10 @@
 ; at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
 
 _init:
+    import math
+    import font
+    import compare
+    import mem_13bit
     alias output_buf_ptr, 8002      ; address for start of return string
     alias output_buf_len, c8001
     
@@ -29,6 +33,23 @@ _init:
     alias __obuf18, c8020
     alias __obuf19, c8021
 
+    alias __digit0, c8022    ; format_int: digit k of the number (k = 0 is the lowest), as a character
+    alias __digit1, c8023
+    alias __digit2, c8024
+    alias __digit3, c8025
+    alias __digit4, c8026
+    alias __digit5, c8027
+    alias __digit6, c8028
+    alias __digit7, c8029
+    alias __digit8, c8030
+    alias __digit9, c8031
+
+    alias __cs1, c8095  ; scratch
+    alias __cs2, c8096
+    alias __cs3, c8097
+    alias __cs4, c8098
+    alias __cs5, c8099
+
 ; Returns "true" if c1 is 1 (boolean true), and "false" otherwise.
 ; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
 ; @param c1 boolean value
@@ -38,18 +59,237 @@ format_bool:
 
 ;@0tick
 __format_bool_true:
-    mov __obuf0, 0x74
-    mov __obuf1, 0x72
-    mov __obuf2, 0x75
-    mov __obuf3, 0x65
+    mov __obuf0, font::char_t
+    mov __obuf1, font::char_r
+    mov __obuf2, font::char_u
+    mov __obuf3, font::char_e
     mov output_buf_len, 4           ; len of buffer
 
 ;@0tick
 __format_bool_false:
     ; 66 61 6c 73 65
-    mov __obuf0, 0x66
-    mov __obuf1, 0x61
-    mov __obuf2, 0x6c
-    mov __obuf3, 0x73
-    mov __obuf4, 0x65
+    mov __obuf0, font::char_f
+    mov __obuf1, font::char_a
+    mov __obuf2, font::char_l
+    mov __obuf3, font::char_s
+    mov __obuf4, font::char_e
     mov output_buf_len, 5           ; len of buffer
+
+; Returns the given integer formatted as a string.
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+; Uses no memory controller (mem_13bit can only be called once per tick, which would make this take
+; a tick per digit): all 10 digits are worked out, then one of 11 routines, picked by the length,
+; copies them to the buffer.
+; @param c1 input integer
+; @0tick
+format_int: ; max. 11 chars needed
+    ; The digits are worked out from n = -|number|: every integer has one, while |-2147483648| doesn't fit
+    ; in a counter. Since n <= 0, dividing it by 10 rounding up (ceil) rounds towards 0, so each step is
+    ;   q = ceil(n / 10), digit = 10q - n (0 to 9), n = q
+    ; and gives the digits from the lowest up. Digits above the number's length come out as 0.
+    mov __cs1, c1           | resmode:-     ; n = -|number|
+    mov __cs2, 10           ; base
+
+    ; length = number of digits, + 1 for the '-'
+    spawn math::digit_count     | delay:0 ordered:false remap:{ c1 = __cs1, c2 = __cs4 }
+    mov output_buf_len, __cs4
+    isl __format_int_sign, c1, 0
+
+    ; digit 0
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit0, __cs4, __cs2
+    sub __digit0, __cs1                     ; digit = 10q - n
+    add __digit0, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 1
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit1, __cs4, __cs2
+    sub __digit1, __cs1                     ; digit = 10q - n
+    add __digit1, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 2
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit2, __cs4, __cs2
+    sub __digit2, __cs1                     ; digit = 10q - n
+    add __digit2, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 3
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit3, __cs4, __cs2
+    sub __digit3, __cs1                     ; digit = 10q - n
+    add __digit3, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 4
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit4, __cs4, __cs2
+    sub __digit4, __cs1                     ; digit = 10q - n
+    add __digit4, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 5
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit5, __cs4, __cs2
+    sub __digit5, __cs1                     ; digit = 10q - n
+    add __digit5, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 6
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit6, __cs4, __cs2
+    sub __digit6, __cs1                     ; digit = 10q - n
+    add __digit6, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 7
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit7, __cs4, __cs2
+    sub __digit7, __cs1                     ; digit = 10q - n
+    add __digit7, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 8
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit8, __cs4, __cs2
+    sub __digit8, __cs1                     ; digit = 10q - n
+    add __digit8, font::char_0
+    mov __cs1, __cs4                            ; n = q
+    ; digit 9
+    div __cs4, __cs1, __cs2     | resmode:ceil  ; q = ceil(n / 10)
+    mul __digit9, __cs4, __cs2
+    sub __digit9, __cs1                     ; digit = 10q - n
+    add __digit9, font::char_0
+
+    ; copy the digits to the buffer: exactly one of these runs
+    ise __format_int_len_1, output_buf_len, 1
+    ise __format_int_len_2, output_buf_len, 2
+    ise __format_int_len_3, output_buf_len, 3
+    ise __format_int_len_4, output_buf_len, 4
+    ise __format_int_len_5, output_buf_len, 5
+    ise __format_int_len_6, output_buf_len, 6
+    ise __format_int_len_7, output_buf_len, 7
+    ise __format_int_len_8, output_buf_len, 8
+    ise __format_int_len_9, output_buf_len, 9
+    ise __format_int_len_10, output_buf_len, 10
+    ise __format_int_len_11, output_buf_len, 11
+    ; a negative number's leading 0 (the digit after its last one) becomes the '-'
+    isl __format_int_minus, c1, 0
+
+;@0tick
+__format_int_sign:
+    add output_buf_len, 1
+
+;@0tick
+__format_int_minus:
+    mov __obuf0, font::char_-
+
+; the 1 lowest digits, highest first
+;@0tick
+__format_int_len_1:
+    mov __obuf0, __digit0
+
+; the 2 lowest digits, highest first
+;@0tick
+__format_int_len_2:
+    mov __obuf0, __digit1
+    mov __obuf1, __digit0
+
+; the 3 lowest digits, highest first
+;@0tick
+__format_int_len_3:
+    mov __obuf0, __digit2
+    mov __obuf1, __digit1
+    mov __obuf2, __digit0
+
+; the 4 lowest digits, highest first
+;@0tick
+__format_int_len_4:
+    mov __obuf0, __digit3
+    mov __obuf1, __digit2
+    mov __obuf2, __digit1
+    mov __obuf3, __digit0
+
+; the 5 lowest digits, highest first
+;@0tick
+__format_int_len_5:
+    mov __obuf0, __digit4
+    mov __obuf1, __digit3
+    mov __obuf2, __digit2
+    mov __obuf3, __digit1
+    mov __obuf4, __digit0
+
+; the 6 lowest digits, highest first
+;@0tick
+__format_int_len_6:
+    mov __obuf0, __digit5
+    mov __obuf1, __digit4
+    mov __obuf2, __digit3
+    mov __obuf3, __digit2
+    mov __obuf4, __digit1
+    mov __obuf5, __digit0
+
+; the 7 lowest digits, highest first
+;@0tick
+__format_int_len_7:
+    mov __obuf0, __digit6
+    mov __obuf1, __digit5
+    mov __obuf2, __digit4
+    mov __obuf3, __digit3
+    mov __obuf4, __digit2
+    mov __obuf5, __digit1
+    mov __obuf6, __digit0
+
+; the 8 lowest digits, highest first
+;@0tick
+__format_int_len_8:
+    mov __obuf0, __digit7
+    mov __obuf1, __digit6
+    mov __obuf2, __digit5
+    mov __obuf3, __digit4
+    mov __obuf4, __digit3
+    mov __obuf5, __digit2
+    mov __obuf6, __digit1
+    mov __obuf7, __digit0
+
+; the 9 lowest digits, highest first
+;@0tick
+__format_int_len_9:
+    mov __obuf0, __digit8
+    mov __obuf1, __digit7
+    mov __obuf2, __digit6
+    mov __obuf3, __digit5
+    mov __obuf4, __digit4
+    mov __obuf5, __digit3
+    mov __obuf6, __digit2
+    mov __obuf7, __digit1
+    mov __obuf8, __digit0
+
+; the 10 lowest digits, highest first
+;@0tick
+__format_int_len_10:
+    mov __obuf0, __digit9
+    mov __obuf1, __digit8
+    mov __obuf2, __digit7
+    mov __obuf3, __digit6
+    mov __obuf4, __digit5
+    mov __obuf5, __digit4
+    mov __obuf6, __digit3
+    mov __obuf7, __digit2
+    mov __obuf8, __digit1
+    mov __obuf9, __digit0
+
+; the 11 lowest digits, highest first
+;@0tick
+__format_int_len_11:
+    mov __obuf0, font::char_0             ; (becomes the '-')
+    mov __obuf1, __digit9
+    mov __obuf2, __digit8
+    mov __obuf3, __digit7
+    mov __obuf4, __digit6
+    mov __obuf5, __digit5
+    mov __obuf6, __digit4
+    mov __obuf7, __digit3
+    mov __obuf8, __digit2
+    mov __obuf9, __digit1
+    mov __obuf10, __digit0
+
+; formatters todo:
+; - float
+; - byte slice
+; - vec
+; - int as hex
