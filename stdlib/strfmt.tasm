@@ -1,0 +1,55 @@
+; String formatting for different types.
+;
+; Formatted strings are returned as byte slices. The output string for each formatting function starts 
+; at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+
+_init:
+    alias output_buf_ptr, 9702      ; address for start of return string
+    alias output_buf_len, c9701
+    
+    ; output buffer cells
+    alias __obuf0, c9702
+    alias __obuf1, c9703
+    alias __obuf2, c9704
+    alias __obuf3, c9705
+    alias __obuf4, c9706
+    alias __obuf5, c9707
+    alias __obuf6, c9708
+    alias __obuf7, c9709
+    alias __obuf8, c9710
+    alias __obuf9, c9711
+    alias __obuf10, c9712
+    alias __obuf11, c9713
+    alias __obuf12, c9714
+    alias __obuf13, c9715
+    alias __obuf14, c9716
+    alias __obuf15, c9717
+    alias __obuf16, c9718
+    alias __obuf17, c9719
+    alias __obuf18, c9720
+    alias __obuf19, c9721
+
+; Returns "true" if c1 is 1 (boolean true), and "false" otherwise.
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+; @param c1 boolean value
+; @0tick
+format_bool:
+    fe __format_bool_true, __format_bool_false, c1, 1
+
+;@0tick
+__format_bool_true:
+    mov __obuf0, 0x74
+    mov __obuf1, 0x72
+    mov __obuf2, 0x75
+    mov __obuf3, 0x65
+    mov output_buf_len, 4           ; len of buffer
+
+;@0tick
+__format_bool_false:
+    ; 66 61 6c 73 65
+    mov __obuf0, 0x66
+    mov __obuf1, 0x61
+    mov __obuf2, 0x6c
+    mov __obuf3, 0x73
+    mov __obuf4, 0x65
+    mov output_buf_len, 5           ; len of buffer
