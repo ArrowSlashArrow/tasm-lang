@@ -71,6 +71,16 @@
         "category": "TASM"
       },
       {
+        "command": "tasm.compileGdlvl",
+        "title": "Compile to .gdlvl",
+        "category": "TASM"
+      },
+      {
+        "command": "tasm.compileGdlvlRelease",
+        "title": "Compile to .gdlvl (Release Mode)",
+        "category": "TASM"
+      },
+      {
         "command": "tasm.compileClipboard",
         "title": "Compile to Clipboard",
         "category": "TASM"
@@ -94,10 +104,18 @@
           "default": "",
           "description": "Path to the tasmc executable used by the compile commands. If empty, a build in the repository's rtasm/target, the installer's location (%APPDATA%\\tasm or ~/.local/bin/tasm), or tasmc on PATH is used."
         },
+        "tasm.compiler.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra tasmc arguments for every compile command, e.g. [\"--group-offset\", \"128\"]."
+        },
         "tasm.stdlibPath": {
           "type": "string",
           "default": "",
-          "description": "Directory used for IMPORTSTD. If empty, the installer's location is used (%APPDATA%\\tasm\\stdlib or ~/.local/bin/tasm/stdlib)."
+          "description": "Directory used for IMPORTSTD, by the language server and (as `--stdlib`) by the compile commands. If empty, the installer's location is used (%APPDATA%\\tasm\\stdlib or ~/.local/share/tasm/stdlib)."
         },
         "tasm.diagnostics.requireEntryPoint": {
           "type": "boolean",
@@ -131,6 +149,14 @@
           "when": "editorLangId == tasm"
         },
         {
+          "command": "tasm.compileGdlvl",
+          "when": "editorLangId == tasm"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "editorLangId == tasm"
+        },
+        {
           "command": "tasm.compileClipboard",
           "when": "editorLangId == tasm"
         },
@@ -156,9 +182,19 @@
           "group": "tasm@3"
         },
         {
-          "command": "tasm.compileClipboard",
+          "command": "tasm.compileGdlvl",
           "when": "editorLangId == tasm",
           "group": "tasm@4"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "editorLangId == tasm",
+          "group": "tasm@5"
+        },
+        {
+          "command": "tasm.compileClipboard",
+          "when": "editorLangId == tasm",
+          "group": "tasm@6"
         }
       ],
       "explorer/context": [
@@ -178,9 +214,19 @@
           "group": "tasm@3"
         },
         {
-          "command": "tasm.compileClipboard",
+          "command": "tasm.compileGdlvl",
           "when": "resourceExtname == .tasm",
           "group": "tasm@4"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "resourceExtname == .tasm",
+          "group": "tasm@5"
+        },
+        {
+          "command": "tasm.compileClipboard",
+          "when": "resourceExtname == .tasm",
+          "group": "tasm@6"
         }
       ]
     }

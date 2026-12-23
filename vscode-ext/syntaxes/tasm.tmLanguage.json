@@ -15,13 +15,31 @@
 	],
 	"repository": {
 		"comment": {
-			"match": "(;).*$",
+			"begin": ";",
+			"end": "$",
 			"name": "comment.line.semicolon.tasm",
-			"captures": {
-				"1": {
+			"beginCaptures": {
+				"0": {
 					"name": "punctuation.definition.comment.tasm"
 				}
-			}
+			},
+			"patterns": [
+				{
+					"match": "(@(?:param|returns))[ \\t]+([^\\s]+)",
+					"captures": {
+						"1": {
+							"name": "storage.type.class.doc.tasm"
+						},
+						"2": {
+							"name": "variable.parameter.doc.tasm"
+						}
+					}
+				},
+				{
+					"match": "@(?:0tick|no0tick|returns|param)\\b",
+					"name": "storage.type.class.doc.tasm"
+				}
+			]
 		},
 		"routine-label": {
 			"patterns": [
@@ -63,7 +81,7 @@
 					"include": "#alias-instruction"
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(add|sub|mul|div|fldiv|mov|addm|subm|addd|subd))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(add|sub|mul|div|fldiv|mov))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.arithmetic.tasm",
 					"beginCaptures": {
@@ -81,7 +99,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(se|sne|sl|sle|sg|sge|fe|fne|fl|fle|fg|fge|ise|isne|isl|isle|isg|isge|ife|ifne|ifl|ifle|ifg|ifge|srand|frand|isrand|ifrand))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(se|sne|sl|sle|sg|sge|fe|fne|fl|fle|fg|fge|ise|isne|isl|isle|isg|isge|ife|ifne|ifl|ifle|ifg|ifge|srand|frand|isrand|ifrand))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.compare.tasm",
 					"beginCaptures": {
@@ -99,7 +117,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(spawn|pause|resume|kill|toggleon|toggleoff|event))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(spawn|pause|resume|kill|toggleon|toggleoff|event))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.process.tasm",
 					"beginCaptures": {
@@ -117,7 +135,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(nop|wait|waits))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(nop|wait|waits))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.wait.tasm",
 					"beginCaptures": {
@@ -135,7 +153,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(tspawn|tstart|tstop))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(tspawn|tstart|tstop))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.time.tasm",
 					"beginCaptures": {
@@ -153,7 +171,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(instcoll|coll))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(instcoll|coll))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.collision.tasm",
 					"beginCaptures": {
@@ -171,7 +189,7 @@
 					]
 				},
 				{
-					"begin": "^[ \\t]+(~)?(?i:(pers|unpers|rpersall|unpersall|display|ioblock))\\b",
+					"begin": "^[ \\t]+(~)?(?i:(pers|unpers|rpersall|unpersall|display|ioblock))(?![\\w:])",
 					"end": "$",
 					"name": "meta.instruction.misc.tasm",
 					"beginCaptures": {
@@ -197,7 +215,7 @@
 							"name": "keyword.control.concurrent.tasm"
 						},
 						"2": {
-							"name": "variable.function.unknown-instruction.tasm"
+							"name": "invalid.illegal.unknown-instruction.tasm"
 						}
 					},
 					"patterns": [
@@ -209,7 +227,7 @@
 			]
 		},
 		"raw-instruction": {
-			"begin": "^[ \\t]+(~)?(?i:(rawtrg|raw))\\b",
+			"begin": "^[ \\t]+(~)?(?i:(rawtrg|raw|include))(?![\\w:])",
 			"end": "$",
 			"name": "meta.instruction.raw.tasm",
 			"beginCaptures": {
@@ -231,7 +249,8 @@
 			]
 		},
 		"import-instruction": {
-			"begin": "^[ \\t]+(~)?(?i:(importstd|import))\\b",
+			"comment": "import path | import path, name | import path as name",
+			"begin": "^[ \\t]+(~)?(?i:(importstd|import))(?![\\w:])(?:[ \\t]+([^\\s,;]+))?(?:(?:[ \\t]*(,)[ \\t]*|[ \\t]+(?i:(as))[ \\t]+)([^\\s,;]+))?",
 			"end": "$",
 			"name": "meta.instruction.import.tasm",
 			"beginCaptures": {
@@ -240,20 +259,28 @@
 				},
 				"2": {
 					"name": "keyword.control.import.tasm"
+				},
+				"3": {
+					"name": "string.unquoted.path.tasm"
+				},
+				"4": {
+					"name": "punctuation.separator.comma.tasm"
+				},
+				"5": {
+					"name": "keyword.control.import.as.tasm"
+				},
+				"6": {
+					"name": "entity.name.namespace.tasm"
 				}
 			},
 			"patterns": [
 				{
 					"include": "#comment"
-				},
-				{
-					"match": "[A-Za-z0-9_.\\-]+(?:/[A-Za-z0-9_.\\-]+)*",
-					"name": "string.unquoted.path.tasm"
 				}
 			]
 		},
 		"alias-instruction": {
-			"begin": "^[ \\t]+(~)?(?i:(alias))\\b[ \\t]*([A-Za-z_]\\w*)?",
+			"begin": "^[ \\t]+(~)?(?i:(alias))(?![\\w:])[ \\t]*([A-Za-z_]\\w*)?",
 			"end": "$",
 			"name": "meta.instruction.alias.tasm",
 			"beginCaptures": {
@@ -296,19 +323,26 @@
 					"include": "#escaped-string"
 				},
 				{
+					"include": "#value"
+				}
+			]
+		},
+		"value": {
+			"patterns": [
+				{
+					"include": "#qualified-identifier"
+				},
+				{
 					"include": "#builtin-alias"
+				},
+				{
+					"include": "#item-group-hitbox"
 				},
 				{
 					"include": "#number"
 				},
 				{
 					"include": "#special-number"
-				},
-				{
-					"include": "#item-group-hitbox"
-				},
-				{
-					"include": "#qualified-identifier"
 				},
 				{
 					"include": "#identifier"
@@ -338,22 +372,7 @@
 					"include": "#round-mode"
 				},
 				{
-					"include": "#number"
-				},
-				{
-					"include": "#special-number"
-				},
-				{
-					"include": "#builtin-alias"
-				},
-				{
-					"include": "#item-group-hitbox"
-				},
-				{
-					"include": "#qualified-identifier"
-				},
-				{
-					"include": "#identifier"
+					"include": "#value"
 				},
 				{
 					"include": "#operator"
@@ -361,7 +380,7 @@
 			]
 		},
 		"flag-name": {
-			"match": "(?<!\\w)(?<!::)([A-Za-z_]\\w*)(:)(?!:)",
+			"match": "(?<![\\w.\\-])(?<!::)([A-Za-z_]\\w*)[ \\t]*(:)(?!:)",
 			"captures": {
 				"1": {
 					"name": "variable.parameter.flag.tasm"
@@ -387,7 +406,7 @@
 			},
 			"patterns": [
 				{
-					"match": "[=:]",
+					"match": "=",
 					"name": "keyword.operator.assignment.tasm"
 				},
 				{
@@ -395,22 +414,16 @@
 					"name": "punctuation.separator.comma.tasm"
 				},
 				{
-					"include": "#number"
-				},
-				{
-					"include": "#qualified-identifier"
-				},
-				{
-					"include": "#identifier"
+					"include": "#value"
 				}
 			]
 		},
 		"boolean": {
-			"match": "(?<!\\w)(?<!::)(?:true|false)(?![\\w:])",
+			"match": "(?<![\\w.\\-])(?<!::)(?:true|false)(?![\\w:])",
 			"name": "constant.language.boolean.tasm"
 		},
 		"round-mode": {
-			"match": "(?<!\\w)(?<!::)(?:round|ceil|floor|r|c|f)[+-]?(?![\\w:])",
+			"match": "(?<![\\w.\\-])(?<!::)(?:round|ceil|floor|r|c|f)[+-]?(?![\\w:])",
 			"name": "constant.language.round-mode.tasm"
 		},
 		"operator": {
@@ -418,7 +431,7 @@
 			"name": "keyword.operator.arithmetic.tasm"
 		},
 		"escaped-string": {
-			"match": "(\\\\)(\\w+)",
+			"match": "(\\\\)([^\\s,|;]+)",
 			"captures": {
 				"1": {
 					"name": "constant.character.escape.tasm"
@@ -429,39 +442,39 @@
 			}
 		},
 		"builtin-alias": {
-			"match": "(?<!\\w)(?<!::)(?:ATTEMPTS|POINTS|MAINTIME|COLL_P1|COLL_P2|COLL_P_ANY)(?![\\w:])",
+			"match": "(?<![\\w.\\-])(?<!::)(?:ATTEMPTS|POINTS|MAINTIME|COLL_P1|COLL_P2|COLL_P_ANY)(?![\\w:])",
 			"name": "support.constant.builtin-alias.tasm"
 		},
 		"number": {
-			"match": "(?<![\\w.])(?:0[xX][0-9A-Fa-f]+|-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)(?![\\w.])",
+			"match": "(?<![\\w.\\-])(?:0[xX][0-9A-Fa-f]+|-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)(?![\\w.:])",
 			"name": "constant.numeric.tasm"
 		},
 		"special-number": {
-			"match": "(?i)(?<!\\w)(?<!::)-?(?:inf(?:inity)?|nan)(?![\\w:])",
+			"match": "(?i)(?<![\\w.\\-])(?<!::)-?(?:inf(?:inity)?|nan)(?![\\w:])",
 			"name": "constant.numeric.special.tasm"
 		},
 		"item-group-hitbox": {
 			"patterns": [
 				{
-					"match": "(?<!\\w)(?<!::)[Cc](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
+					"match": "(?<![\\w.\\-])(?<!::)[CcIi](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
 					"name": "variable.other.counter.tasm"
 				},
 				{
-					"match": "(?<!\\w)(?<!::)[Tt](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
+					"match": "(?<![\\w.\\-])(?<!::)[Tt](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
 					"name": "variable.other.timer.tasm"
 				},
 				{
-					"match": "(?<!\\w)(?<!::)[Gg](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
+					"match": "(?<![\\w.\\-])(?<!::)[Gg](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
 					"name": "entity.name.type.group.tasm"
 				},
 				{
-					"match": "(?<!\\w)(?<!::)[Bb]\\d+(?![\\w:])",
+					"match": "(?<![\\w.\\-])(?<!::)[Bb](?:[xX][0-9A-Fa-f]+|\\d+)(?![\\w:])",
 					"name": "entity.name.type.hitbox.tasm"
 				}
 			]
 		},
 		"qualified-identifier": {
-			"match": "(?<!\\w)(?<!::)([A-Za-z_]\\w*)(::)([A-Za-z_]\\w*)(?![\\w:])",
+			"match": "(?<![\\w.\\-])(?<!::)([A-Za-z0-9_][A-Za-z0-9_.\\-]*)(::)([A-Za-z_]\\w*)(?![\\w:])",
 			"captures": {
 				"1": {
 					"name": "entity.name.namespace.tasm"
@@ -475,7 +488,7 @@
 			}
 		},
 		"identifier": {
-			"match": "(?<!\\w)(?<!::)[A-Za-z_]\\w*",
+			"match": "(?<![\\w.\\-])(?<!::)[A-Za-z_]\\w*",
 			"name": "variable.other.tasm"
 		}
 	}

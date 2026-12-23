@@ -11,6 +11,7 @@ Support for TASM (Trigger Assembly)
   - suggestions from modules that aren't imported yet (stdlib, and `.tasm` files in the file's directory and its subdirectories) once 2 characters of a name are typed; choosing one adds the `import`/`importstd` to `_init`
 - Compile commands (command palette, editor and explorer context menus), which run `tasmc` in the file's directory:
   - **TASM: Compile to .gmd**, **(Release Mode)** and **(Unordered Start)**: write `<file>.tasm.gmd` next to the file
+  - **TASM: Compile to .gdlvl** and **(Release Mode)**: write `<file>.tasm.gdlvl` next to the file
   - **TASM: Compile to Clipboard** (Windows only, paste with BetterEdit)
   - a **Compile to Clipboard** lens above `_start:` (runs with `--no-entry-point --clipboard`)
 
@@ -27,5 +28,6 @@ Each GitHub release has a `.vsix` per platform (`win32-x64`, `linux-x64`) with t
 ## Settings
 - `tasm.server.path`: path to the `tasm-lsp` executable.
 - `tasm.compiler.path`: path to the `tasmc` executable used by the compile commands (default: a build in `rtasm/target/` when running from source, the installer's location, then `PATH`).
-- `tasm.stdlibPath`: directory used for `IMPORTSTD` (default: the installer's location).
+- `tasm.compiler.extraArgs`: extra `tasmc` arguments for every compile command, e.g. `["--group-offset", "128"]`.
+- `tasm.stdlibPath`: directory used for `IMPORTSTD` by the language server, and passed to the compile commands as `--stdlib` (default: the installer's location).
 - `tasm.diagnostics.requireEntryPoint`: report E0011 for files without `_start` (off by default, since libraries don't have one).

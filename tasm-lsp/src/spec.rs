@@ -318,6 +318,53 @@ mod tests {
         }
     }
 
+    /// The VS Code grammar (../vscode-ext/syntaxes/tasm.tmLanguage.json) highlights a fixed list of
+    /// mnemonics, and marks every other one as unknown. It has to list exactly the compiler's.
+    #[test]
+    fn grammar_matches_compiler() {
+        use std::collections::BTreeSet;
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../vscode-ext/syntaxes/tasm.tmLanguage.json"
+        );
+        let grammar: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("grammar not found"))
+                .unwrap();
+
+        fn begins(v: &serde_json::Value, out: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::String(b)) = map.get("begin") {
+                        out.push(b.clone());
+                    }
+                    map.values().for_each(|v| begins(v, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|v| begins(v, out)),
+                _ => {}
+            }
+        }
+        let mut patterns = vec![];
+        begins(&grammar["repository"], &mut patterns);
+        // mnemonics are written as `(?i:(add|sub|...))` at the start of an instruction rule
+        let in_grammar: BTreeSet<String> = patterns
+            .iter()
+            .filter_map(|b| b.split_once("(?i:(").map(|(_, rest)| rest))
+            .filter_map(|rest| rest.split_once("))").map(|(list, _)| list))
+            .flat_map(|list| list.split('|').map(str::to_lowercase))
+            .collect();
+        let in_compiler: BTreeSet<String> = InstrIdent::ALL
+            .into_iter()
+            .map(|i| format!("{i:?}").to_lowercase())
+            .collect();
+
+        let missing: Vec<_> = in_compiler.difference(&in_grammar).collect();
+        let extra: Vec<_> = in_grammar.difference(&in_compiler).collect();
+        assert!(
+            missing.is_empty() && extra.is_empty(),
+            "update vscode-ext/syntaxes/tasm.tmLanguage.json: missing {missing:?}, not instructions {extra:?}"
+        );
+    }
+
     #[test]
     fn info() {
         let add = instr_info(InstrIdent::ADD);

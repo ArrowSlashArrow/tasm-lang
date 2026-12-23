@@ -101,13 +101,33 @@ const COMPILE_COMMANDS = {
     "tasm.compileGmd": { args: ["--gmd"], target: "gmd" },
     "tasm.compileGmdRelease": { args: ["--gmd", "--release"], target: "gmd" },
     "tasm.compileGmdUnorderedStart": { args: ["--gmd", "--unordered-start"], target: "gmd" },
+    "tasm.compileGdlvl": { args: ["--gdlvl"], target: "gdlvl" },
+    "tasm.compileGdlvlRelease": { args: ["--gdlvl", "--release"], target: "gdlvl" },
     "tasm.compileClipboard": { args: ["--clipboard"], target: "clipboard" },
     // used by the "Compile to Clipboard" lens above `_start`
     "tasm.compileClipboardLens": { args: ["--no-entry-point", "--clipboard"], target: "clipboard" },
 };
 
 /**
- * Compiles a TASM file with tasmc. tasmc runs in the file's directory, so a .gmd is written
+ * The arguments every compile gets: `--stdlib` from `tasm.stdlibPath` (so that IMPORTSTD finds the same
+ * folder as the language server), then `tasm.compiler.extraArgs`.
+ */
+function sharedArgs() {
+    const config = vscode.workspace.getConfiguration("tasm");
+    const args = [];
+    const stdlib = config.get("stdlibPath");
+    if (stdlib) {
+        args.push("--stdlib", stdlib);
+    }
+    const extra = config.get("compiler.extraArgs");
+    if (Array.isArray(extra)) {
+        args.push(...extra.map(String));
+    }
+    return args;
+}
+
+/**
+ * Compiles a TASM file with tasmc. tasmc runs in the file's directory, so a .gmd or .gdlvl is written
  * next to the file (named after it, e.g. `main.tasm.gmd`).
  * @param {vscode.Uri | undefined} uri the file; defaults to the active editor's file
  */
@@ -127,6 +147,7 @@ async function compile(context, uri, { args, target }) {
     const name = path.basename(file);
     const cwd = path.dirname(file);
     const compiler = findCompiler(context);
+    args = [...args, ...sharedArgs()];
     output ??= vscode.window.createOutputChannel("TASM");
     output.appendLine(`> ${compiler} ${[name, ...args].join(" ")}  (in ${cwd})`);
 
@@ -151,9 +172,9 @@ async function compile(context, uri, { args, target }) {
         return;
     }
     vscode.window.showInformationMessage(
-        target === "gmd"
-            ? `Compiled ${name} to ${path.join(cwd, `${name}.gmd`)}.`
-            : `Compiled ${name} to the clipboard.`
+        target === "clipboard"
+            ? `Compiled ${name} to the clipboard.`
+            : `Compiled ${name} to ${path.join(cwd, `${name}.${target}`)}.`
     );
 }
 
