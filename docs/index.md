@@ -461,7 +461,12 @@ Flags:
 - `extra1`: the "Extra ID" option of the event trigger (float, truncated to an integer).
 - `extra2`: the "Extra ID 2" option of the event trigger (float, truncated to an integer). See the [list of accepted values](https://docs.rs/gdlib/latest/gdlib/cclocallevels/gdobj/structs/enum.ExtraID2.html).
 
-`_init` only. Like any other trigger in `_init`, it is placed to the left of x=0 and becomes active when the level starts.
+
+If this instruction is used in `_init`, it immediately becomes active at the first tick of the program.
+If this instruction is used in any other routine, it becomes active when the routine is spawned.
+
+To stop an event listener, a `KILL` instruction must be used, with the argument being the group of the event trigger.
+
 #### 3.1.2.5. Wait
 > [!NOTE]
 > These instructions wait only if the routine that they are in is spawned with spawn ordered. They do nothing otherwise.
@@ -776,7 +781,6 @@ All initializer instructions correspond to custom in-level structures, which may
 Below is a list of instructions and their corresponding structures:
 - `IOBLOCK`: An [IOBlock](#121-ioblock) that is put at y=75 and some specified x-position that acts as a debug group spawn. The x-position is processed such that it translates to a block position, e.g. 5 becomes 5 blocks (+ 2 for margin) to the right of the y-axis, centered on a cell.
 - `DISPLAY`: Displays a counter for the given item at x=-75. Each additional `DISPLAY` is placed one block (30 units) above the previous one, starting at y=75.
-- `EVENT`: An event trigger. Unlike the other two, this is a regular trigger and is placed with the other `_init` triggers.
 - `ALIAS`: See [this documentation](#3128-the-alias-instruction)
 - `IMPORT`: See [this documentation](#31210-the-import-instruction)
 - `IMPORTSTD`: See [this documentation](#31211-importing-from-the-standard-library-importstd)

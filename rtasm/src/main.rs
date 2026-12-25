@@ -120,6 +120,10 @@ pub struct Args {
     /// symlinks), else %APPDATA%\tasm\stdlib on Windows and ~/.local/share/tasm/stdlib on Linux/macOS.
     #[arg(long, short)]
     stdlib: Option<String>,
+
+    /// Enables two player mode on the level.
+    #[arg(long, short = '2')]
+    two_player: bool,
 }
 
 /// Where to write an exported level: the given file, a file named after the level in the given
@@ -334,6 +338,15 @@ fn main() -> Result<()> {
                 summary.unwatchable[summary.unwatchable.len() - 1]
             );
         }
+    }
+
+    if args.two_player
+        && let Some(data) = level.get_decrypted_data_ref()
+    {
+        data.headers.insert(
+            GDLevelHeaderKey::from_id(level_header::TWO_PLAYER_MODE),
+            GDLevelHeaderValue::Bool(true),
+        );
     }
 
     if args.no_export {

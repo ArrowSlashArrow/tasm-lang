@@ -602,8 +602,7 @@ instructions! {
         InstrType::Process,
         &["nospawn", "onexit"],
     ),
-    // event listener. EVENT is also exclusive to `_init`, but it counts as a process instruction
-    EVENT => (true, &[argset!((Group, Int) => event)], InstrType::Process, &["extra1", "extra2"]),
+    EVENT => (false, &[argset!((Group, Int) => event)], InstrType::Process, &["extra1", "extra2"]),
     // compiler directives: the lexer handles these by itself, so they have no argsets or flags
     IMPORT => (true, &[], InstrType::Init, &[]),
     IMPORTSTD => (true, &[], InstrType::Init, &[]),
