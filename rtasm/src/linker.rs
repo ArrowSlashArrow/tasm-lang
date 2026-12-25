@@ -11,7 +11,7 @@ use crate::{
         error::{TasmError, TasmErrorType},
         flags::{
             FlagValue::{self, ExternRefsDict},
-            UnparsedDictFlagEntry,
+            UnparsedFlagInt,
         },
         structs::{
             Instruction, Routine, SymbolPath, SymbolValue, Tasm, TasmValue, fits_arg_signature,
@@ -21,7 +21,10 @@ use crate::{
     lexer, log,
 };
 
-use tasmc::{core::structs::Hitbox, instr::InstrIdent};
+use tasmc::{
+    core::{flags::FlagValue::ExternRefsList, structs::Hitbox},
+    instr::InstrIdent,
+};
 
 use crate::Args;
 
@@ -204,16 +207,28 @@ impl Linker {
                 }
             }
             for flag in instr.flags.iter_mut() {
-                if let ExternRefsDict(entries) = &mut flag.value {
-                    for (key, value) in entries.iter_mut() {
-                        for entry in [key, value] {
-                            if let UnparsedDictFlagEntry::Path(symbol) = entry
-                                && let Some((path, _)) = lookup(symbol)
-                            {
-                                symbol.resolved_module = Some(path.clone());
+                match &mut flag.value {
+                    ExternRefsDict(entries) => {
+                        for (key, value) in entries.iter_mut() {
+                            for entry in [key, value] {
+                                if let UnparsedFlagInt::Path(symbol) = entry
+                                    && let Some((path, _)) = lookup(symbol)
+                                {
+                                    symbol.resolved_module = Some(path.clone());
+                                }
                             }
                         }
                     }
+                    ExternRefsList(entries) => {
+                        for value in entries.iter_mut() {
+                            if let UnparsedFlagInt::Path(symbol) = value
+                                && let Some((path, _)) = lookup(symbol)
+                            {
+                                symbol.resolved_module = Some(path.clone())
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -425,7 +440,7 @@ impl Linker {
     ) -> Result<i16, Vec<TasmError>> {
         // these happen here:
         // * remove duplicate routines and compress the routine groups
-        // * re-parse ExternRefDict flags with new aliases
+        // * re-parse ExternRefsDict and ExternRefsList flags with new aliases
         // * re-scan instructions with placeholder fn
 
         let mut errors = vec![];
@@ -492,12 +507,12 @@ impl Linker {
             }
         }
 
-        let resolve_unparsed_entry = |foreign_key: &UnparsedDictFlagEntry,
+        let resolve_unparsed_entry = |foreign_key: &UnparsedFlagInt,
                                       errors: &mut Vec<TasmError>,
                                       routine_ident: &str|
          -> i32 {
             match foreign_key {
-                UnparsedDictFlagEntry::Path(p) => {
+                UnparsedFlagInt::Path(p) => {
                     // this can be either a routine id or an alias
                     // since an alias and routine can't have a name collision, order shouldn't matter here
                     let dep_name = match &p.is_local {
@@ -514,6 +529,7 @@ impl Linker {
                     };
 
                     // the module was found while linking the module this remap is written in
+                    // list_flag currently trips this error when using an imported flag. not sure why.
                     let dep_path = match &p.resolved_module {
                         Some(dep) => dep,
                         None => {
@@ -592,7 +608,7 @@ impl Linker {
                         }
                     }
                 }
-                UnparsedDictFlagEntry::Int(i) | UnparsedDictFlagEntry::Item(i) => *i,
+                UnparsedFlagInt::Int(i) | UnparsedFlagInt::Item(i) => *i,
             }
         };
 
@@ -686,32 +702,53 @@ impl Linker {
 
                 // replace all ExternRefsDict flags with Dicts since they are now linked and ready to be used in trigger constructors
                 for flag in &mut instr.flags {
-                    if let ExternRefsDict(unparsed) = &flag.value {
-                        let item_keys = unparsed
-                            .iter()
-                            .filter_map(|(key, _)| match key {
-                                UnparsedDictFlagEntry::Item(id) => Some(*id),
-                                _ => None,
-                            })
-                            .collect::<Vec<_>>();
-                        if flag.ident == "remap" && !item_keys.is_empty() {
-                            item_remaps.push((routine_idx, instr_idx, item_keys));
-                        }
-                        flag.value = FlagValue::Dict(
-                            unparsed
+                    match &flag.value {
+                        ExternRefsDict(unparsed) => {
+                            let item_keys = unparsed
                                 .iter()
-                                .map(|(foreign_key, foreign_value)| {
-                                    (
-                                        resolve_unparsed_entry(foreign_key, &mut errors, rtn_ident),
+                                .filter_map(|(key, _)| match key {
+                                    UnparsedFlagInt::Item(id) => Some(*id),
+                                    _ => None,
+                                })
+                                .collect::<Vec<_>>();
+                            if flag.ident == "remap" && !item_keys.is_empty() {
+                                item_remaps.push((routine_idx, instr_idx, item_keys));
+                            }
+                            flag.value = FlagValue::Dict(
+                                unparsed
+                                    .iter()
+                                    .map(|(foreign_key, foreign_value)| {
+                                        (
+                                            resolve_unparsed_entry(
+                                                foreign_key,
+                                                &mut errors,
+                                                rtn_ident,
+                                            ),
+                                            resolve_unparsed_entry(
+                                                foreign_value,
+                                                &mut errors,
+                                                rtn_ident,
+                                            ),
+                                        )
+                                    })
+                                    .collect(),
+                            );
+                        }
+                        ExternRefsList(unparsed) => {
+                            flag.value = FlagValue::List(
+                                unparsed
+                                    .iter()
+                                    .map(|foreign_value| {
                                         resolve_unparsed_entry(
                                             foreign_value,
                                             &mut errors,
                                             rtn_ident,
-                                        ),
-                                    )
-                                })
-                                .collect(),
-                        );
+                                        )
+                                    })
+                                    .collect::<Vec<_>>(),
+                            );
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -866,10 +903,16 @@ pub fn scan_referenced_symbols(
                         e.iter()
                             .flat_map(|(a, b)| [a, b])
                             .filter_map(|entry| match entry {
-                                UnparsedDictFlagEntry::Int(_) | UnparsedDictFlagEntry::Item(_) => {
-                                    None
-                                }
-                                UnparsedDictFlagEntry::Path(p) => Some((p.clone(), true)),
+                                UnparsedFlagInt::Int(_) | UnparsedFlagInt::Item(_) => None,
+                                UnparsedFlagInt::Path(p) => Some((p.clone(), true)),
+                            })
+                            .collect::<Vec<_>>(),
+                    ),
+                    FlagValue::ExternRefsList(e) => Some(
+                        e.iter()
+                            .filter_map(|entry| match entry {
+                                UnparsedFlagInt::Int(_) | UnparsedFlagInt::Item(_) => None,
+                                UnparsedFlagInt::Path(p) => Some((p.clone(), true)),
                             })
                             .collect::<Vec<_>>(),
                     ),

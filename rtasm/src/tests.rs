@@ -1,6 +1,8 @@
-use std::fs;
+use std::{collections::HashMap, fs};
 
+use gdlib::cclocallevels::gdobj::meta::GDObjConfig;
 use paste::paste;
+use tasmc::core::flags::get_universal_flag_handler;
 
 use crate::core::structs::{TasmPrimitive, TasmValue, fits_arg_signature};
 
@@ -143,6 +145,7 @@ tasm_test!("hex_identifiers", true);
 tasm_test!("init_spawn", false);
 tasm_test!("instr_does_not_accept_flag", false);
 tasm_test!("link_test", true);
+tasm_test!("list_flag", true);
 tasm_test!("literal", true);
 tasm_test!("lowercase", true);
 tasm_test!("memory", true);
@@ -454,7 +457,13 @@ fn waits_uses_spawn_order_speed() {
         crate::instr::fns::waits(HandlerArgs {
             args: &[TasmValue::Number(seconds)],
             is_release,
-            ..Default::default()
+            // ..Default::default()
+            cfg: GDObjConfig::new(),
+            curr_group: 0,
+            displayed_items: 0,
+            flag_by_ident: &HashMap::new(),
+            line: 0,
+            unordered_start: false,
         })
         .unwrap()
         .skip_spaces
@@ -555,6 +564,17 @@ fn diamond_dependency_links_shared_routine_once() {
     assert_eq!(spawned_group(start, 1), routine2.group);
     assert_eq!(spawned_group(routine1, 0), routine3.group);
     assert_eq!(spawned_group(routine2, 0), routine3.group);
+}
+
+/// All universal flags should have a handler.
+#[test]
+fn all_universal_flags_have_handlers() {
+    for flag in crate::instr::BASE {
+        assert!(
+            get_universal_flag_handler(flag).is_some(),
+            "{flag} does not have a handler!"
+        );
+    }
 }
 
 /// The main module and a library both have a routine called `helper`. A local `spawn helper`

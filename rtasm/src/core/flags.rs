@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use gdlib::cclocallevels::gdobj::structs::{Op, RoundMode, SignMode};
+use gdlib::cclocallevels::gdobj::{
+    GDObject,
+    structs::{Op, RoundMode, SignMode},
+};
 
 use crate::core::structs::{SymbolPath, SymbolValue, TasmValue, split_at_str_once};
 
@@ -9,11 +12,11 @@ pub struct FlagParser<'a> {
     pub key: String,
     pub value: String,
     pub in_key: bool,
-    pub in_dict_value: bool,
     pub haystack: &'a str,
     pub gm: &'a HashMap<String, i16>,
     pub aliases: &'a HashMap<String, String>,
     pub line: usize,
+    pub last_bracket: Option<char>,
 }
 
 impl<'a> FlagParser<'a> {
@@ -29,10 +32,10 @@ impl<'a> FlagParser<'a> {
             key: String::new(),
             value: String::new(),
             in_key: true,
-            in_dict_value: false,
             haystack: s.trim(),
             gm,
             aliases,
+            last_bracket: None,
         }
     }
 
@@ -75,16 +78,15 @@ impl<'a> FlagParser<'a> {
             } else {
                 match (ch.is_whitespace(), self.value.is_empty()) {
                     (true, true) => continue,
-                    (true, false) if !self.in_dict_value => {
+                    (true, false) if self.last_bracket.is_none() => {
                         self.push_kv()?;
                         continue;
                     }
-                    (false, true) if ch == '{' => {
-                        // in a dict flag, wait until '}' to exit
-                        self.in_dict_value = true;
-                    }
-                    (false, _) if self.in_dict_value && ch == '}' => self.in_dict_value = false,
-                    // (true, false) if self.in_dict_value => self.value.push(ch)
+                    // in a bracketed value, push_kv when we get a matching closing bracket
+                    (false, true) if self.detect_opening_bracket(ch) => {}
+                    // now we can push kv
+                    (false, _)
+                        if self.last_bracket.is_some() && self.detect_closing_bracket(ch) => {}
                     _ => self.value.push(ch),
                 }
             }
@@ -92,6 +94,32 @@ impl<'a> FlagParser<'a> {
         self.push_kv()?;
 
         Ok(self.kv.values().cloned().collect::<Vec<_>>())
+    }
+
+    fn detect_opening_bracket(&mut self, ch: char) -> bool {
+        match ch {
+            '{' => self.last_bracket = Some(ch),
+            '[' => self.last_bracket = Some(ch),
+            _ => return false,
+        };
+        true
+    }
+
+    fn detect_closing_bracket(&mut self, ch: char) -> bool {
+        match ch {
+            '}' if let Some(c) = self.last_bracket
+                && c == '{' =>
+            {
+                self.last_bracket = None
+            }
+            ']' if let Some(c) = self.last_bracket
+                && c == '[' =>
+            {
+                self.last_bracket = None
+            }
+            _ => return false,
+        };
+        true
     }
 }
 
@@ -125,9 +153,11 @@ pub enum FlagValue {
     Float(f64),
     Op(Op),
     Dict(Vec<(i32, i32)>),
+    List(Vec<i32>),
     Bool(bool),
     // parse this to a dict again when we resolve the external references
-    ExternRefsDict(Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)>),
+    ExternRefsDict(Vec<(UnparsedFlagInt, UnparsedFlagInt)>),
+    ExternRefsList(Vec<UnparsedFlagInt>),
 }
 
 #[derive(Debug, Clone)]
@@ -137,6 +167,7 @@ pub enum FlagValueType {
     Op,
     Dict,
     Bool,
+    IntList,
 }
 
 fn string_to_roundsign(s: &str) -> Option<FlagValue> {
@@ -242,6 +273,47 @@ impl FlagValue {
         aliases: &HashMap<String, String>,
         line: usize,
     ) -> Result<Self, String> {
+        let parse_int = |s: &str| -> Result<i32, String> {
+            resolve_flag_int(s)
+                .or_else(|| aliases.get(s).and_then(|a| resolve_flag_int(a)))
+                .ok_or_else(|| format!("{s} is not a valid integer or ID"))
+        };
+
+        let resolve_unparsed_entry = |s: &str| -> Result<UnparsedFlagInt, String> {
+            match split_at_str_once(s, "::") {
+                Some((left, right)) => {
+                    Ok(UnparsedFlagInt::Path(SymbolPath {
+                        root: left.to_owned(),
+                        is_local: false,
+                        ident: right.to_owned(),
+                        assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
+                        line,
+                        resolved_module: None,
+                    }))
+                }
+                None if let Some(routine) = group_map.get(s) => {
+                    Ok(UnparsedFlagInt::Path(SymbolPath {
+                        root: "TODO >:)".into(), // this is a local routine
+                        is_local: true,
+                        ident: s.to_owned(),
+                        assigned_value: SymbolValue::Group(*routine),
+                        line,
+                        resolved_module: None,
+                    }))
+                }
+                None => {
+                    let id = parse_int(s)?;
+                    let written_as_item =
+                        is_item_literal(s) || aliases.get(s).is_some_and(|a| is_item_literal(a));
+                    if written_as_item {
+                        Ok(UnparsedFlagInt::Item(id))
+                    } else {
+                        Ok(UnparsedFlagInt::Int(id))
+                    }
+                }
+            }
+        };
+
         match t {
             FlagValueType::RoundSign => {
                 string_to_roundsign(value).ok_or(format!("{value} is not a valid round/sign mode"))
@@ -260,81 +332,34 @@ impl FlagValue {
                 "/" => Ok(Self::Op(Op::Div)),
                 invalid => Err(format!("Invalid arithmetic operator: {invalid}")),
             },
-            FlagValueType::Dict => {
-                // empty: not invalid
-                let mut invalid_dict = String::new();
-
-                let parse_int = |s: &str, invalid_dict: &mut String| -> i32 {
-                    resolve_flag_int(s)
-                        .or_else(|| aliases.get(s).and_then(|a| resolve_flag_int(a)))
-                        .unwrap_or_else(|| {
-                            *invalid_dict = format!("{s} is not a valid integer or ID");
-                            0
-                        })
-                };
-
-                let resolve_unparsed_entry =
-                    |s: &str, invalid_dict: &mut String| -> UnparsedDictFlagEntry {
-                        match split_at_str_once(s, "::") {
-                            Some((left, right)) => {
-                                UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: left.to_owned(),
-                                    is_local: false,
-                                    ident: right.to_owned(),
-                                    assigned_value: SymbolValue::NotFound, // this will get filled in during post-linking
-                                    line,
-                                    resolved_module: None,
-                                })
-                            }
-                            None => match group_map.get(s) {
-                                Some(routine) => UnparsedDictFlagEntry::Path(SymbolPath {
-                                    root: "TODO >:)".into(), // this is a local routine
-                                    is_local: true,
-                                    ident: s.to_owned(),
-                                    assigned_value: SymbolValue::Group(*routine),
-                                    line,
-                                    resolved_module: None,
-                                }),
-                                None => {
-                                    let id = parse_int(s, invalid_dict);
-                                    let written_as_item = is_item_literal(s)
-                                        || aliases.get(s).is_some_and(|a| is_item_literal(a));
-                                    if written_as_item {
-                                        UnparsedDictFlagEntry::Item(id)
-                                    } else {
-                                        UnparsedDictFlagEntry::Int(id)
-                                    }
-                                }
-                            },
-                        }
-                    };
-
-                let unparsed_pairs: Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)> = value
+            FlagValueType::Dict => Ok(Self::ExternRefsDict(
+                value
                     .trim_start_matches("{")
                     .trim_end_matches("}")
                     .split(',')
                     .map(|kv| {
-                        let (key, v) = match split_at_str_once(kv, "=") {
-                            Some(p) => p,
-                            None => {
-                                invalid_dict =
-                                    format!("couldn't parse invalid key-value pair: {kv}");
-                                ("", "")
-                            }
+                        let Some((key, v)) = split_at_str_once(kv, "=") else {
+                            return Err(format!("couldn't parse invalid key-value pair: {kv}"));
                         };
 
-                        (
-                            resolve_unparsed_entry(key.trim(), &mut invalid_dict),
-                            resolve_unparsed_entry(v.trim(), &mut invalid_dict),
-                        )
+                        Ok((
+                            resolve_unparsed_entry(key.trim())?,
+                            resolve_unparsed_entry(v.trim())?,
+                        ))
                     })
-                    .collect::<Vec<_>>();
+                    .collect::<Result<Vec<_>, String>>()?,
+            )),
+            FlagValueType::IntList => {
+                // list format: [a, b, c, ...]
 
-                if invalid_dict.is_empty() {
-                    Ok(Self::ExternRefsDict(unparsed_pairs))
-                } else {
-                    Err(invalid_dict)
-                }
+                Ok(Self::ExternRefsList(
+                    value
+                        .trim_start_matches("[")
+                        .trim_end_matches("]")
+                        .split(",")
+                        .map(|maybe_int| resolve_unparsed_entry(maybe_int.trim()))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ))
             }
             FlagValueType::Bool => match value {
                 "true" => Ok(Self::Bool(true)),
@@ -354,6 +379,8 @@ impl FlagValue {
             Self::Float(_) => FlagValueType::Float,
             Self::RoundSign(_) => FlagValueType::RoundSign,
             Self::ExternRefsDict(_) => FlagValueType::Dict,
+            Self::List(_) => FlagValueType::IntList,
+            Self::ExternRefsList(_) => FlagValueType::IntList,
         }
     }
 
@@ -399,20 +426,31 @@ impl FlagValue {
             _ => None,
         }
     }
+    pub fn to_list(&self) -> Option<&Vec<i32>> {
+        match self {
+            Self::List(f) => Some(f),
+            _ => None,
+        }
+    }
 }
 
 pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
     Some(match ident {
+        // universal
+        "groups" => FlagValueType::IntList,
+        // arithmetic
         "resmode" => FlagValueType::RoundSign,
         "finmode" => FlagValueType::RoundSign,
         "itemmod" => FlagValueType::Float,
         "divmod" => FlagValueType::Bool,
         "iter" => FlagValueType::Op,
         "op" => FlagValueType::Op,
+        // spawn
         "delay" => FlagValueType::Float,
         "remap" => FlagValueType::Dict,
         "ordered" => FlagValueType::Bool,
         "noremap" => FlagValueType::Bool,
+        // compare (all)
         "lmodop" => FlagValueType::Op,
         "lmod" => FlagValueType::Float,
         "lmode" => FlagValueType::RoundSign,
@@ -446,8 +484,35 @@ pub fn get_flag_type(ident: &str) -> Option<FlagValueType> {
     })
 }
 
+pub fn get_universal_flag_handler(ident: &str) -> Option<fn(&mut [GDObject], FlagValue)> {
+    match ident {
+        "groups" => Some(universal_flag_groups),
+        _ => None,
+    }
+}
+
+pub fn universal_flag_groups(o: &mut [GDObject], f: FlagValue) {
+    if o.is_empty() {
+        return;
+    }
+    // only mutate the first object since that is the important one
+    // auxiliary objects are never at index 0 by convention (they could produce side effects if mutated)
+    // on everything i love im not lying
+    let mut first_cfg = o[0].config.clone();
+    first_cfg.add_groups(
+        // SAFETY: at this stage, flag values have been validated by the lexer (or linker)
+        // and are safe to .unwrap, as we are confident that they hold the correct type of data.
+        f.to_list()
+            .unwrap()
+            .iter()
+            .map(|g| *g as i16)
+            .collect::<Vec<_>>(),
+    );
+    o[0].set_config(first_cfg);
+}
+
 #[derive(Debug, Clone)]
-pub enum UnparsedDictFlagEntry {
+pub enum UnparsedFlagInt {
     Int(i32),
     /// An ID written as an item (`c1`, `t3`, or an alias of one). GD remaps every ID type, so
     /// the linker warns when it would also remap a group (E0049).
@@ -511,7 +576,7 @@ mod tests {
     fn dict<'a>(
         flags: &'a HashMap<String, Flag>,
         key: &str,
-    ) -> &'a Vec<(UnparsedDictFlagEntry, UnparsedDictFlagEntry)> {
+    ) -> &'a Vec<(UnparsedFlagInt, UnparsedFlagInt)> {
         match value(flags, key) {
             FlagValue::ExternRefsDict(d) => d,
             other => panic!("flag `{key}` should be a dict, got {other:?}"),
@@ -640,11 +705,11 @@ mod tests {
         assert_eq!(d.len(), 2);
         assert!(matches!(
             d[0],
-            (UnparsedDictFlagEntry::Int(1), UnparsedDictFlagEntry::Int(2))
+            (UnparsedFlagInt::Int(1), UnparsedFlagInt::Int(2))
         ));
         assert!(matches!(
             d[1],
-            (UnparsedDictFlagEntry::Int(3), UnparsedDictFlagEntry::Int(4))
+            (UnparsedFlagInt::Int(3), UnparsedFlagInt::Int(4))
         ));
     }
 
@@ -662,18 +727,12 @@ mod tests {
         let d = dict(&f, "remap");
         assert!(matches!(
             d[0],
-            (
-                UnparsedDictFlagEntry::Int(16),
-                UnparsedDictFlagEntry::Item(1)
-            )
+            (UnparsedFlagInt::Int(16), UnparsedFlagInt::Item(1))
         ));
         // groups are not items: only counters, timers and built-in items are
         assert!(matches!(
             d[1],
-            (
-                UnparsedDictFlagEntry::Item(2),
-                UnparsedDictFlagEntry::Int(3)
-            )
+            (UnparsedFlagInt::Item(2), UnparsedFlagInt::Int(3))
         ));
     }
 
@@ -683,7 +742,7 @@ mod tests {
         let f = parse_with("remap:{helper=7}", &gm, &HashMap::new()).unwrap();
         let d = dict(&f, "remap");
         match &d[0].0 {
-            UnparsedDictFlagEntry::Path(p) => {
+            UnparsedFlagInt::Path(p) => {
                 assert!(p.is_local);
                 assert_eq!(p.ident, "helper");
                 assert!(matches!(p.assigned_value, SymbolValue::Group(5)));
@@ -696,7 +755,7 @@ mod tests {
     fn dict_module_symbol() {
         let f = parse_ok("remap:{lib::sym=3}");
         match &dict(&f, "remap")[0].0 {
-            UnparsedDictFlagEntry::Path(p) => {
+            UnparsedFlagInt::Path(p) => {
                 assert_eq!(p.root, "lib");
                 assert_eq!(p.ident, "sym");
                 assert!(matches!(p.assigned_value, SymbolValue::NotFound));
@@ -714,10 +773,7 @@ mod tests {
         let f = parse_with("remap:{ctr=num}", &HashMap::new(), &aliases).unwrap();
         assert!(matches!(
             dict(&f, "remap")[0],
-            (
-                UnparsedDictFlagEntry::Item(3),
-                UnparsedDictFlagEntry::Int(9)
-            )
+            (UnparsedFlagInt::Item(3), UnparsedFlagInt::Int(9))
         ));
     }
 

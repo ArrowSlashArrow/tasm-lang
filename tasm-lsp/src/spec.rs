@@ -144,6 +144,7 @@ pub fn flag_type_name(t: &FlagValueType) -> &'static str {
         FlagValueType::Op => "operator",
         FlagValueType::Dict => "dict",
         FlagValueType::Bool => "bool",
+        FlagValueType::IntList => "list",
     }
 }
 

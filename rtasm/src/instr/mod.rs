@@ -72,16 +72,50 @@ pub fn placeholder_panic_fn(args: HandlerArgs) -> HandlerReturn {
         is_warn: false,
     })
 }
-pub const SPAWN_COMPARE_FLAGS: &[&str] = &[
-    "ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "delay", "tol",
-];
-pub const FORK_COMPARE_FLAGS: &[&str] = &[
-    "tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap", "lmod", "lmodop", "lmode",
-    "rmod", "rmodop", "rmode", "tol",
-];
+
+const fn concat_flags<const N: usize>(
+    a: &'static [&'static str],
+    b: &'static [&'static str],
+) -> [&'static str; N] {
+    assert!(N == a.len() + b.len());
+    let mut out = [""; N];
+    let mut idx = 0;
+    while idx < N {
+        out[idx] = if idx < a.len() {
+            a[idx]
+        } else {
+            b[idx - a.len()]
+        };
+        idx += 1;
+    }
+    out
+}
+
+macro_rules! ccflags {
+    ($a:tt + $b:expr) => {
+        &concat_flags::<{ $a.len() + $b.len() }>($a, $b)
+    };
+}
+
+// every instruction has these
+pub const BASE: &[&str] = &["groups"];
+
+pub const SPAWN_COMPARE_FLAGS: &[&str] = ccflags!(
+    BASE + &[
+        "ordered", "noremap", "lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "delay", "tol",
+    ]
+);
+
+pub const FORK_COMPARE_FLAGS: &[&str] = ccflags!(
+    BASE + &[
+        "tordered", "fordered", "tdelay", "fdelay", "tnoremap", "fnoremap", "lmod", "lmodop",
+        "lmode", "rmod", "rmodop", "rmode", "tol",
+    ]
+);
 pub const INSTANT_COMPARE_FLAGS: &[&str] =
-    &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "tol"];
-pub const ARITHMETIC_FLAGS: &[&str] = &["itemmod", "resmode", "finmode", "op", "iter", "divmod"];
+    ccflags!(BASE + &["lmod", "lmodop", "lmode", "rmod", "rmodop", "rmode", "tol"]);
+pub const ARITHMETIC_FLAGS: &[&str] =
+    ccflags!(BASE + &["itemmod", "resmode", "finmode", "op", "iter", "divmod"]);
 
 pub type HandlerAssoc = (&'static [TasmPrimitive], HandlerFn);
 pub type Handlers = &'static [HandlerAssoc];

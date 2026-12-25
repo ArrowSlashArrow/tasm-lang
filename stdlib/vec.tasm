@@ -1,5 +1,3 @@
-; Note - this file requires --group-offset 128 to compile.
-
 ; Pointer to a list of counters.
 
 ; implements a dynamically sized array of integers

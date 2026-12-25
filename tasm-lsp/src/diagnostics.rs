@@ -10,7 +10,7 @@ use gdlib::cclocallevels::gdobj::{meta::GDObjConfig, structs::ItemType};
 use lsp_types::{Diagnostic, DiagnosticSeverity, Url};
 use tasmc::{
     core::{
-        flags::{FlagValue, UnparsedDictFlagEntry},
+        flags::{FlagValue, UnparsedFlagInt},
         structs::{HandlerArgs, InstrType, Instruction, TasmValue, fits_arg_signature},
     },
     instr::{capped_modifier_warning, capped_modifiers, get_item_spec, placeholder_panic_fn},
@@ -218,7 +218,7 @@ fn check_instruction(
         ));
     }
 
-    let flag_by_ident = flags
+    let flag_by_ident = &flags
         .iter()
         .map(|f| (f.ident.clone(), f))
         .collect::<HashMap<_, _>>();
@@ -246,14 +246,10 @@ fn check_instruction(
     }
 }
 
-fn dict_entry(
-    world: &World,
-    index: &DocIndex,
-    entry: &UnparsedDictFlagEntry,
-) -> Result<i32, CodedError> {
+fn dict_entry(world: &World, index: &DocIndex, entry: &UnparsedFlagInt) -> Result<i32, CodedError> {
     match entry {
-        UnparsedDictFlagEntry::Int(i) | UnparsedDictFlagEntry::Item(i) => Ok(*i),
-        UnparsedDictFlagEntry::Path(p) => match p.is_local {
+        UnparsedFlagInt::Int(i) | UnparsedFlagInt::Item(i) => Ok(*i),
+        UnparsedFlagInt::Path(p) => match p.is_local {
             true => Ok(p.get_group().unwrap_or(1) as i32),
             false => world.resolve_dict_entry(index, &format!("{}::{}", p.root, p.ident)),
         },

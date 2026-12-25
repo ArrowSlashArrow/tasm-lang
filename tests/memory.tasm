@@ -4,7 +4,7 @@ _init:
     display C20
     display mem_8bit::cmemreg
     display mem_8bit::ptrpos
-    display mem_8bit::temp
+    display mem_8bit::__temp
 
 ; test program to check that memory works
 _start:

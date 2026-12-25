@@ -827,10 +827,16 @@ Flags are written as `flag:value`. The TASM flag parser is very particular, so b
 > [!NOTE]
 > The types of values that flags accept are different to those listed in the [Types of Values](#33-types-of-values) section. Please refer to the [Flag types](#3142-flag-types) section for more info on accepted values for flags.
 
+**Universal flags (work on any instruction):**
+| Flag   | Usage                                                                                  | Type |  
+| ------ | -------------------------------------------------------------------------------------- | ---- |
+| groups | Adds these groups to the primary object of the instruction (i.e. not to any auxiliary objects) in addition to the group of the routine that this instruction belongs to. | Integer list |
+
 > [!NOTE]
 > "Item result" refers to the intermediate result between the operands in an item edit trigger (used in arithmetic instructions) that is processed before any additional operations, such as usage of the multiplier or assignment to the target item. This trigger is produced with the instruction `add c1, c2 | mod:1.125 iter:+`
 > ![Item Result](item_result.png)
 
+**Instruction-specific flags:**
 | Flag     | Usage                                                                                                 | Instructions | Type       |
 | -------- | ----------------------------------------------------------------------------------------------------- | ------------ | ---------- |
 | resmode  | Rounding and sign config for the item result. This is invoked before `finmode`.                       | Arithmetic   | Round/Sign |

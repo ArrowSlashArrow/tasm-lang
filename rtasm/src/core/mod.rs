@@ -11,9 +11,10 @@ use crate::{
     core::{
         consts::{ENTRY_POINT, GROUP_LIMIT, INIT_ROUTINE},
         error::{TasmError, TasmErrorType},
+        flags::get_universal_flag_handler,
         structs::{HandlerArgs, HandlerData, InstrType, Instruction, Routine, Tasm, TasmValue},
     },
-    instr::{capped_modifier_warning, capped_modifiers, fns::ioblock, get_item_spec},
+    instr::{BASE, capped_modifier_warning, capped_modifiers, fns::ioblock, get_item_spec},
 };
 
 extern crate alloc;
@@ -152,7 +153,9 @@ impl Tasm {
                 displayed_items: self.displayed_items,
                 curr_group: self.curr_group,
                 unordered_start,
-                ..Default::default()
+                flag_by_ident: &HashMap::new(),
+                is_release: false,
+                line: 0,
             })
             .unwrap();
 
@@ -244,7 +247,7 @@ impl Tasm {
             curr_group: self.curr_group, // used as auxiliary group
             line: instr.line_number,
             displayed_items: self.displayed_items,
-            flag_by_ident: flag_assoc,
+            flag_by_ident: &flag_assoc,
             unordered_start: false,
             is_release: self.release_mode,
         };
@@ -274,12 +277,15 @@ impl Tasm {
         let check_float_precision =
             |f: f32| -> bool { format!("{f:.6}").parse::<f32>().unwrap() == f };
 
-        for obj in data.objects.into_iter() {
+        let mut objects = data.objects;
+
+        for obj in objects.iter() {
             for (_pid, prop) in obj.get_properties() {
                 if let GDValue::Float(f) = prop
                     && !check_float_precision(*f)
                     && self.logs_enabled
                 {
+                    // ngl this error is pretty cortisol-inducing
                     self.errors.push(TasmError {
                         is_warn: true,
                         etype: TasmErrorType::TooMuchPrecision,
@@ -291,8 +297,17 @@ impl Tasm {
                     });
                 }
             }
-            level.add_object(obj);
         }
+
+        // handle universal flags here
+        for universal in BASE {
+            if let Some(v) = flag_assoc.get(&universal.to_string()) {
+                // ideally, this doesn't fail. there is a test that should cover this
+                (get_universal_flag_handler(universal).unwrap())(&mut objects, v.value.clone());
+            }
+        }
+
+        level.add_objects(objects);
 
         let skip_spaces = data.skip_spaces as f32 * spacing;
         self.curr_group += data.used_extra_groups;
