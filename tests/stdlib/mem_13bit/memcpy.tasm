@@ -1,0 +1,331 @@
+; tests for `mem_13bit::memcpy` (c1 = source, c2 = destination, c3 = length)
+;
+; Copies from the source "abcdefgh" into four destinations that start as "........":
+;   full: all 8 characters      -> "abcdefgh"
+;   part: the first 3           -> "abc....."   (nothing is written past the length)
+;   offs: 4 from source + 4     -> "efgh...."   (the source address is used, not just its start)
+;   zero: length 0              -> "........"   (nothing is written at all)
+;
+; Then it prints each destination, straight from memory, with "ok" or "FAIL":
+;
+;   src:  abcdefgh
+;   full: abcdefgh  ok
+;   part: abc.....  ok
+;   offs: efgh....  ok
+;   zero: ........  ok
+;
+; The verdicts compare every cell with `isne`, so they don't depend on `mem_13bit` itself.
+; `memcpy` has no completion signal: each copy gets `COPY_TICKS` before the next one starts, and
+; c1..c3 are left alone meanwhile (the copy loop reads them on every iteration).
+
+_init:
+    import ../../../stdlib/mem_13bit
+    import ../../../stdlib/print
+    import ../../../stdlib/font
+
+    alias DOT, 0x2e
+    alias COPY_TICKS, 17    ; enough for 8 elements at a tick each ( 8 * 2 + 1)
+
+    ; the source, and the four destinations (8 cells each)
+    alias SRC, 100          ; "abcdefgh" in c100..c107
+    alias SRC_E, 104        ; "efgh", in the middle of the source
+    alias FULL, 200
+    alias PART, 210
+    alias OFFS, 220
+    alias ZERO, 230
+
+    ; strings to print
+    alias LABEL_SRC, 300    ; "src:  "
+    alias LABEL_FULL, 306   ; "full: "
+    alias LABEL_PART, 312   ; "part: "
+    alias LABEL_OFFS, 318   ; "offs: "
+    alias LABEL_ZERO, 324   ; "zero: "
+    alias NEWLINE, 330      ; "\r\n"
+    alias OK, 332           ; "  ok\r\n"
+    alias FAIL, 338         ; "  FAIL\r\n"
+
+    ; 1 if a check found a wrong cell
+    alias fail_full, c20
+    alias fail_part, c21
+    alias fail_offs, c22
+    alias fail_zero, c23
+
+    display fail_full
+    display fail_part
+    display fail_offs
+    display fail_zero
+
+_start:
+    spawn print::setup_tty_camera   | ordered:false delay:0
+    spawn init_source               | ordered:false delay:0
+    spawn init_destinations         | ordered:false delay:0
+    spawn init_strings              | ordered:false delay:0
+    spawn run_tests
+
+; @0tick
+init_source:
+    mov c100, font::char_a
+    mov c101, font::char_b
+    mov c102, font::char_c
+    mov c103, font::char_d
+    mov c104, font::char_e
+    mov c105, font::char_f
+    mov c106, font::char_g
+    mov c107, font::char_h
+
+; @0tick
+init_destinations:
+    mov c200, DOT
+    mov c201, DOT
+    mov c202, DOT
+    mov c203, DOT
+    mov c204, DOT
+    mov c205, DOT
+    mov c206, DOT
+    mov c207, DOT
+
+    mov c210, DOT
+    mov c211, DOT
+    mov c212, DOT
+    mov c213, DOT
+    mov c214, DOT
+    mov c215, DOT
+    mov c216, DOT
+    mov c217, DOT
+
+    mov c220, DOT
+    mov c221, DOT
+    mov c222, DOT
+    mov c223, DOT
+    mov c224, DOT
+    mov c225, DOT
+    mov c226, DOT
+    mov c227, DOT
+
+    mov c230, DOT
+    mov c231, DOT
+    mov c232, DOT
+    mov c233, DOT
+    mov c234, DOT
+    mov c235, DOT
+    mov c236, DOT
+    mov c237, DOT
+
+; @0tick
+init_strings:
+    mov c300, font::char_s      ; "src:  "
+    mov c301, font::char_r
+    mov c302, font::char_c
+    mov c303, font::char_:
+    mov c304, font::char_space
+    mov c305, font::char_space
+    mov c306, font::char_f      ; "full: "
+    mov c307, font::char_u
+    mov c308, font::char_l
+    mov c309, font::char_l
+    mov c310, font::char_:
+    mov c311, font::char_space
+    mov c312, font::char_p      ; "part: "
+    mov c313, font::char_a
+    mov c314, font::char_r
+    mov c315, font::char_t
+    mov c316, font::char_:
+    mov c317, font::char_space
+    mov c318, font::char_o      ; "offs: "
+    mov c319, font::char_f
+    mov c320, font::char_f
+    mov c321, font::char_s
+    mov c322, font::char_:
+    mov c323, font::char_space
+    mov c324, font::char_z      ; "zero: "
+    mov c325, font::char_e
+    mov c326, font::char_r
+    mov c327, font::char_o
+    mov c328, font::char_:
+    mov c329, font::char_space
+    mov c330, font::char_carriage_return            ; "\r\n"
+    mov c331, font::char_newline
+    mov c332, font::char_space  ; "  ok\r\n"
+    mov c333, font::char_space
+    mov c334, font::char_o
+    mov c335, font::char_k
+    mov c336, font::char_carriage_return
+    mov c337, font::char_newline
+    mov c338, font::char_space  ; "  FAIL\r\n"
+    mov c339, font::char_space
+    mov c340, font::char_F
+    mov c341, font::char_A
+    mov c342, font::char_I
+    mov c343, font::char_L
+    mov c344, font::char_carriage_return
+    mov c345, font::char_newline
+
+; Runs the copies one after the other, checks them, and prints the results. Spawned ordered, so
+; that its `wait`s work.
+run_tests:
+    mov c1, SRC
+    mov c2, FULL
+    mov c3, 8
+    spawn mem_13bit::memcpy         | ordered:false delay:0
+    wait COPY_TICKS
+
+    mov c1, SRC
+    mov c2, PART
+    mov c3, 3
+    spawn mem_13bit::memcpy         | ordered:false delay:0
+    wait COPY_TICKS
+
+    mov c1, SRC_E
+    mov c2, OFFS
+    mov c3, 4
+    spawn mem_13bit::memcpy         | ordered:false delay:0
+    wait COPY_TICKS
+
+    mov c1, SRC
+    mov c2, ZERO
+    mov c3, 0
+    spawn mem_13bit::memcpy         | ordered:false delay:0
+    wait COPY_TICKS
+
+    spawn check_full                | ordered:false delay:0
+    spawn check_part                | ordered:false delay:0
+    spawn check_offs                | ordered:false delay:0
+    spawn check_zero                | ordered:false delay:0
+
+    ; print_chars takes 4 ticks per character, plus 1: 6 characters need 25, 8 need 33
+    mov print::string_start, LABEL_SRC
+    mov print::string_len, 6
+    spawn print::print_chars        | ordered:false delay:0
+    wait 30
+    mov print::string_start, SRC
+    mov print::string_len, 8
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+    mov print::string_start, NEWLINE
+    mov print::string_len, 2
+    spawn print::print_chars        | ordered:false delay:0
+    wait 15
+
+    mov print::string_start, LABEL_FULL
+    mov print::string_len, 6
+    spawn print::print_chars        | ordered:false delay:0
+    wait 30
+    mov print::string_start, FULL
+    mov print::string_len, 8
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+    mov print::string_start, OK
+    mov print::string_len, 6
+    ise use_fail, fail_full, 1
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+
+    mov print::string_start, LABEL_PART
+    mov print::string_len, 6
+    spawn print::print_chars        | ordered:false delay:0
+    wait 30
+    mov print::string_start, PART
+    mov print::string_len, 8
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+    mov print::string_start, OK
+    mov print::string_len, 6
+    ise use_fail, fail_part, 1
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+
+    mov print::string_start, LABEL_OFFS
+    mov print::string_len, 6
+    spawn print::print_chars        | ordered:false delay:0
+    wait 30
+    mov print::string_start, OFFS
+    mov print::string_len, 8
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+    mov print::string_start, OK
+    mov print::string_len, 6
+    ise use_fail, fail_offs, 1
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+
+    mov print::string_start, LABEL_ZERO
+    mov print::string_len, 6
+    spawn print::print_chars        | ordered:false delay:0
+    wait 30
+    mov print::string_start, ZERO
+    mov print::string_len, 8
+    spawn print::print_chars        | ordered:false delay:0
+    wait 40
+    mov print::string_start, OK
+    mov print::string_len, 6
+    ise use_fail, fail_zero, 1
+    spawn print::print_chars        | ordered:false delay:0
+
+; Prints "  FAIL\r\n" instead of "  ok\r\n".
+; @0tick
+use_fail:
+    mov print::string_start, FAIL
+    mov print::string_len, 8
+
+; Each wrong cell sets its test's flag. A flag is only ever set to 1, so it doesn't matter how
+; many of the spawns GD runs when several cells are wrong.
+; @0tick
+mark_full:
+    mov fail_full, 1
+; @0tick
+mark_part:
+    mov fail_part, 1
+; @0tick
+mark_offs:
+    mov fail_offs, 1
+; @0tick
+mark_zero:
+    mov fail_zero, 1
+
+; "abcdefgh"
+; @0tick
+check_full:
+    isne mark_full, c200, c100
+    isne mark_full, c201, c101
+    isne mark_full, c202, c102
+    isne mark_full, c203, c103
+    isne mark_full, c204, c104
+    isne mark_full, c205, c105
+    isne mark_full, c206, c106
+    isne mark_full, c207, c107
+
+; "abc....."
+; @0tick
+check_part:
+    isne mark_part, c210, c100
+    isne mark_part, c211, c101
+    isne mark_part, c212, c102
+    isne mark_part, c213, DOT
+    isne mark_part, c214, DOT
+    isne mark_part, c215, DOT
+    isne mark_part, c216, DOT
+    isne mark_part, c217, DOT
+
+; "efgh...."
+; @0tick
+check_offs:
+    isne mark_offs, c220, c104
+    isne mark_offs, c221, c105
+    isne mark_offs, c222, c106
+    isne mark_offs, c223, c107
+    isne mark_offs, c224, DOT
+    isne mark_offs, c225, DOT
+    isne mark_offs, c226, DOT
+    isne mark_offs, c227, DOT
+
+; "........"
+; @0tick
+check_zero:
+    isne mark_zero, c230, DOT
+    isne mark_zero, c231, DOT
+    isne mark_zero, c232, DOT
+    isne mark_zero, c233, DOT
+    isne mark_zero, c234, DOT
+    isne mark_zero, c235, DOT
+    isne mark_zero, c236, DOT
+    isne mark_zero, c237, DOT

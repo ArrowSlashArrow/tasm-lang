@@ -25,6 +25,9 @@ _init:
     alias cmemreg, C8194
     ; Temporary timer for storing the result of reading from memory (if we are reading from a timer)
     alias tmemreg, T8194
+
+    alias __memcpy_idx, c8196
+
     ; Placeholder ID for the address, used by the memory functions.
     alias addr_id, 8200
     alias caddr, C8200
@@ -137,3 +140,21 @@ twrite: ; write memreg to timer at address
     mov taddr, tmemreg
 tread:  ; write timer at address to memreg
     mov tmemreg, taddr
+
+; Copies region of memory from one slice to the other.
+; This routine takes `2 * length + 1` ticks to execute.
+; @0tick
+; @param c1 source
+; @param c2 destination
+; @param c3 length
+memcpy:
+    mov __memcpy_idx, 0
+    isl __memcpy_loop, __memcpy_idx, c3
+
+__memcpy_loop:
+    add ptrpos, c1, __memcpy_idx    ; read source[i]
+    spawn mem                           | ordered:false delay:0 remap: { mem_end = cread }
+    add ptrpos, c2, __memcpy_idx    ; write dest[i]
+    spawn mem                           | ordered:false delay:0 remap: { mem_end = cwrite } 
+    add __memcpy_idx, 1
+    sl __memcpy_loop, __memcpy_idx, c3   | ordered:false

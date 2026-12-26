@@ -37,6 +37,8 @@ _init:
     include 1,1816,2,485,3,955,57,9909,155,2,128,0.25,129,0.25,36,1,80,0;
     include 1,1816,2,485,3,955,57,9908,155,2,128,0.25,129,0.25,36,1,80,0;
 
+    alias char_carriage_return, 0x0d
+    alias char_newline, 0x0a
     alias char_space, 0x20
     alias char_!, 0x21
     alias char_", 0x22
