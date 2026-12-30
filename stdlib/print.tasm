@@ -193,6 +193,7 @@ __print_bell:
 ; @param print::string_start Address of the first character in memory
 ; @param print::string_len Length of the string
 ; This routine takes `4x + 1` ticks to execute, where `x` is the length of the string in bytes.
+; @mustwait `4 * print::string_len + 1`
 ; @0tick
 print_chars:
     ; get char -> print it -> wait -> repeat

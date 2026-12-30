@@ -7,7 +7,7 @@
 ;     spawn math::sqrt  | ordered:false delay:0
 ;     mov t5, t2        ; t2 = 1.4142135
 ;
-; They are branchless: no compares, so they use no extra groups. They use t9500-t9609 and c9500-c9569
+; They are branchless: no compares, so they use no extra groups. They use t9500-t9609 and c9500-c9571
 ; internally; don't use those items for anything else.
 ; Many routines spawn internal `__*` routines. When passing arguments with a remap, make sure
 ; that no remapped ID is the group of one of these routines (check with `tasmc -l`), since remaps

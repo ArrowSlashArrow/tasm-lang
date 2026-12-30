@@ -205,7 +205,7 @@ Reading `bigint.tasm` is a good way to see the techniques from chapters 5 and 6 
 
 ## 7.5. Writing a good module
 [CONTRIBUTING.md](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/CONTRIBUTING.md) sets these rules for the standard library. They work well for any module:
-- **Document every routine**: what it reads (`@param`), what it writes (`@returns`), and whether it can be 0-ticked (`@0tick`).
+- **Document every routine**: what it reads (`@param`), what it writes (`@returns`), whether it can be 0-ticked (`@0tick`), and how long the caller must wait for the result if it isn't ready immediately (`@mustwait`).
 - **No magic IDs**: give every item and group the module uses a name with `alias`.
 - **Use high IDs for parameters**, so that remapping them can't hit the caller's groups.
 - **Mark internal routines and items** with a `__` prefix, so that users know not to call them.

@@ -112,6 +112,7 @@ tread:  ; write timer at address to memreg
 ; @param c1 source
 ; @param c2 destination
 ; @param c3 length
+; @mustwait `2 * length + 1`
 memcpy:
     mov __memcpy_idx, 0
     isl __memcpy_loop, __memcpy_idx, c3

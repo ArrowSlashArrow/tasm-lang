@@ -700,7 +700,8 @@ def gen_lists():
             "It uses mem_13bit, which GD runs once per tick, to read each element and write each character: it",
             "takes a tick per element and per character, plus 2. `strfmt::list_busy` is 1 until it's done. Don't",
             "use mem_13bit or another strfmt formatter until then.",
-            "@param c1 address of the first element", "@param c2 number of elements"])
+            "@param c1 address of the first element", "@param c2 number of elements",
+            "@mustwait `c2 + strfmt::output_buf_len + 2`"])
         e.mov("lmode", mode)
         e.mov("lbase", "c1")
         e.mov("lleft", "c2")

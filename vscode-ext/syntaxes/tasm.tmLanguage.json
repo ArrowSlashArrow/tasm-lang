@@ -36,7 +36,7 @@
 					}
 				},
 				{
-					"match": "@(?:0tick|no0tick|returns|param)\\b",
+					"match": "@(?:0tick|no0tick|mustwait|returns|param)\\b",
 					"name": "storage.type.class.doc.tasm"
 				}
 			]

@@ -90,7 +90,11 @@ The comment lines directly above a routine (and the comment on its label line) a
 add_two:
     add c3, c1, c2
 ```
-Tags: `@param <name> <description>`, `@returns <name> <description>`, `@0tick` (safe to 0-tick) and `@no0tick <reason>`. A blank `;` line starts a new paragraph.
+Tags: `@param <name> <description>`, `@returns <name> <description>`, `@0tick` (safe to 0-tick), `@no0tick <reason>` and `@mustwait <ticks>`. A blank `;` line starts a new paragraph.
+
+Use `@mustwait <ticks>` for a routine whose result isn't ready as soon as the spawn returns. `<ticks>` is free text: a number, a name or an expression. Put expressions in backticks, so that a `*` isn't read as Markdown. It can be combined with `@0tick`, for a routine that is safe to 0-tick but finishes on a later tick. For example, ``; @mustwait `2 * length + 1` `` is shown as:
+
+> This routine does not immediately return a result! The caller must wait for `2 * length + 1` ticks before resuming execution
 
 The example yields the below docs:
 ### Example routine docs
