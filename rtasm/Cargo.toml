@@ -1,11 +1,12 @@
 [package]
 name = "tasmc"
 rust-version = "1.91.1"
-version = "0.3.3"
+version = "0.3.3-nightly"
 edition = "2024"
 
 [dependencies]
 anyhow = "1.0.100"
+chrono = "0.4.46"
 clap = { version = "4.5.54", features = ["derive"] }
 cli-clipboard = "0.4.0"
 gdlib = { version = "0.4.4", features = ["parallel"] }

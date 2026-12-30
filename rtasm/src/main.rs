@@ -5,6 +5,7 @@ extern crate alloc;
 use std::path::PathBuf;
 
 use anyhow::{Error, Result, anyhow};
+use chrono::Local;
 use clap::Parser;
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
 
@@ -32,8 +33,24 @@ use tasmc::{core, instr, lexer, log};
 #[cfg(test)]
 mod tests;
 
+const VERSION: &str = if env!("CARGO_PKG_VERSION_PRE").is_empty() {
+    concat!("v", env!("CARGO_PKG_VERSION"))
+} else {
+    concat!(
+        "v",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        ".",
+        env!("CARGO_PKG_VERSION_MINOR"),
+        ".",
+        env!("CARGO_PKG_VERSION_PATCH"),
+        " [",
+        env!("CARGO_PKG_VERSION_PRE"),
+        "]"
+    )
+};
+
 #[derive(Parser, Default)]
-#[command(about, version, author)]
+#[command(about, version = VERSION, author)]
 pub struct Args {
     /// Path to input file.
     #[arg(required_unless_present = "error_help")]
@@ -359,6 +376,12 @@ fn main() -> Result<()> {
             GDLevelHeaderValue::Bool(true),
         );
     }
+
+    level.identity.description = Some(format!(
+        "Compiled with tasmc {VERSION} on {}{}",
+        Local::now().format("%Y/%m/%d %H:%M:%S").to_string(),
+        if args.release { " (release)" } else { "" }
+    ));
 
     if args.clipboard {
         let mut ctx = match ClipboardContext::new() {
