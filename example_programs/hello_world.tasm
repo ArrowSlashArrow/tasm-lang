@@ -28,4 +28,4 @@ _start:
     mov c8, 100
     mov c9, 13
 
-    spawn print::print_chars | delay: 0 ordered: false remap : {print::string_start = c8, print::string_end = c9}
+    spawn print::print_chars | delay: 0 ordered: false remap : {print::string_start = c8, print::string_len = c9}
