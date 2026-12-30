@@ -107,6 +107,7 @@ tasm_test!("proc_control", example);
 tasm_test!("project_euler_1", example);
 tasm_test!("project_euler_2", example);
 tasm_test!("project_euler_6", example);
+tasm_test!("print_fibonacci", example);
 tasm_test!("rng", example);
 tasm_test!("stdlib_modulo", example);
 tasm_test!("stopwatch", example);
