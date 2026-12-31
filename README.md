@@ -41,7 +41,7 @@ Installation scripts are available for Windows and Linux:
     ```
   * Bash script [here](https://tasm.mntpoint.org/linux.sh)
   * ```sh
-    curl -fsSL https://tasm.mntpoint.org/linux.sh
+    curl -fsSL https://tasm.mntpoint.org/linux.sh | bash
     ```
 
 The scripts ask which build to install. Pass `-Toolchain msvc|gnu` (Windows) or `--toolchain gnu|musl` (Linux) to skip that question, and `-Force` / `--yes` to replace an installed version without asking. `remove` instead of `install <version>` uninstalls TASM.
