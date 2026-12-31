@@ -1,3 +1,5 @@
+; AI disclosure: `raw_shift_left`, `raw_shift_right`, `fast_shift_left`, `fast_shift_right`, `raw_shift_right_signed`, `__and` routines were generated with AI.
+
 ; Bit operations. The bitwise_* routines use c9850-c9877 internally.
 
 _init:

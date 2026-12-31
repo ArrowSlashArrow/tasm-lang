@@ -1,0 +1,15 @@
+_init:
+    import ../stdlib/print
+    import ../stdlib/strfmt
+    import ../stdlib/math
+
+_start:
+    spawn print::setup_tty_camera           | delay:0 ordered:false
+    mov t1, 2
+    spawn math::sqrt                        | delay:0 ordered:false
+
+    mov t1, t2
+    spawn strfmt::format_float              | delay:0 ordered:false
+
+    mov print::string_start, strfmt::output_buf_ptr
+    spawn print::print_chars                | delay:0 ordered:false remap: { print::string_len = strfmt::output_buf_len }

@@ -1,5 +1,7 @@
-# Generates strfmt's formatters (format_int, format_hex, format_float, format_vec, format_byteslice) into
-# stdlib/strfmt.tasm, between the `>>> gen_strfmt.py` markers:
+# AI disclosure: this file was generated almost entirely by AI
+
+# Generates strfmt's formatters (format_int, format_hex, format_float, format_vec, format_byteslice,
+# format_f64_shortest, format_f64) into stdlib/strfmt.tasm, between the `>>> gen_strfmt.py` markers:
 #
 #     python scripts/gen_strfmt.py
 #
@@ -18,7 +20,7 @@
 # and a choice between two values is b + ind * (a - b).
 #
 # format_float works like zmij (Schubfach with one multiplication by a power of 10 per binary exponent), but exactly:
-# - |x| = m * 2^-idx with m < 2^24 and idx = 0..149 (a timer holds at most 9,999,999 < 2^24). |x| is normalized
+# - |x| is rounded to a float32 first. |x| = m * 2^-idx with m < 2^24 and idx = 0..149 (a timer holds at most 9,999,999 < 2^24). |x| is normalized
 #   with exact multiplications by powers of 2 (a * 65536 while a < 128, and so on).
 # - K = -floor(-idx * 315653 / 2^20) (zmij's formula for -floor(log10(2^-idx))), plus 1 for a power of 2 whose
 #   lopsided interval needs it. Then v = |x| * 10^K = 4 m 5^K / 2^sigma with sigma = 2 + idx - K (1 to 106).
@@ -29,13 +31,22 @@
 # - The result is the multiple of 10 in [L, R] if there is one, else s = floor(v) or s + 1 (the closer, ties to
 #   even), like Schubfach; then trailing zeros are dropped and the digits are laid out by shifting them.
 #
+# format_f64_shortest is the same for all 53 bits of a timer: |x| = M * 2^-(idx + 29) with 2^52 <= M < 2^53 and
+# idx = 0..172. (GD stores timers as float64, but rounds the write that creates one to a float32.) What's different:
+# - M is in limbs of 15 bits, and so is 4M = a0..a3. sigma = 31 + idx - K (22 to 142).
+# - X = 4 M G takes two passes of `col`, since a counter can only hold the sum of two products of limbs.
+# - v's whole part has up to 57 bits (4 limbs), but the interval is less than 10 wide. So everything is worked out as a
+#   distance from v's whole part, from the lowest limbs and v mod 10, and only then added to it.
+# - The 17 digits come from dividing the 4 limbs by 10^4 three times.
+#
 # format_vec and format_byteslice write their output with mem_13bit, one memory call per tick: a state machine that
 # reads an element, then writes its characters one per tick.
 from pathlib import Path
 
 STRFMT = Path(__file__).resolve().parent.parent / "stdlib" / "strfmt.tasm"
 B = 1 << 15                             # limb base
-OUT = 20                                # output cells of the formatters with a known size (__obuf0..__obuf19)
+OUT = 20                                # output cells of format_int, format_hex, format_float (__obuf0..__obuf19)
+OUT64 = 29                              # format_f64_shortest's and format_f64's (__obuf0..__obuf28)
 BUF = 8002                              # strfmt::output_buf_ptr
 MEM_END = 8192                          # mem_13bit's last address: a list's output stops there
 CHAR = {ch: ord(ch) for ch in "0.e-x[], "}
@@ -87,6 +98,12 @@ class Routine:
     def sub(self, d, a, b=None, note=""): self.op("sub", d, a, b, note=note)    # d -= a, or d = a - b
     def mul(self, d, a, b=None, acc=False, note=""): self.op("mul", d, a, b, acc, note=note)  # d *= a, d = a*b, d += a*b
     def fldiv(self, d, a, b, note=""): self.op("fldiv", d, a, b, note=note)    # d = floor(a / b), items
+    def mulround(self, d, a, b, note=""): self.op("mulround", d, a, b, note=note)    # d = round(a * b)
+    def divround(self, d, a, b, note=""): self.op("divround", d, a, b, note=note)    # d = round(a / b)
+
+    # Creates a timer if it doesn't exist yet (then it's 0), and keeps its value if it does. GD rounds the write that
+    # creates a timer to a float32; every later write stores a float64.
+    def touch(self, t): self.op("mul", t, 1, None, False, note="create the timer, so that the next write isn't rounded")
     def div(self, d, a, b, note=""): self.op("div", d, a, b, note=note)        # d = a / b, items
 
     # runs a helper now, with its parameters remapped to args
@@ -167,6 +184,8 @@ class Routine:
             elif kind == "mul":
                 d, a, b, acc = args
                 line = f"mul {I(d)}, {I(a)}" + (f", {I(b)}" if b is not None else "") + ("    | iter:+" if acc else "")
+            elif kind in ("mulround", "divround"):
+                line = f"{kind[:3]} {I(args[0])}, {I(args[1])}, {I(args[2])}    | resmode:round"
             elif kind in ("fldiv", "div"):
                 line = f"{kind} {I(args[0])}, {I(args[1])}, {I(args[2])}"
             elif kind == "call":
@@ -418,24 +437,12 @@ def gen_hex():
     return g
 
 
-def gen_float():
-    g = Routine("format_float", doc=[
-        "Returns the given float as the shortest decimal that reads back as the same float32, rounded correctly",
-        "(what zmij computes), written like the Rust port of zmij: \"1.0\", \"0.1\", \"12.5\", \"0.000001\", \"1e-7\",",
-        "\"-1.5e-45\". Fixed notation when the first digit's exponent is -6 or more, else exponent notation.",
-        "0 and -0 are both \"0.0\" (GD can't tell them apart). Works for any timer value (at most 9,999,999).",
-        "Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 17).",
-        "How it works: scripts/gen_strfmt.py.",
-        "@param t1 input float", "@0tick"])
-    g.call(H["consts"])
-    col, bp, up = H["col"], H["pow_bit"], H["up"]
-    # ---- |x|, and 1 instead of 0 (0 is written at the end)
+# T_a = |t1| * 2^e with 2^22 <= T_a < 2^23, exactly. If |t1| < 2^-149 (the smallest float32), it counts as 0: zero is 1
+# (nz = 1 - zero), and T_a is 2^22 so that everything after this stays in range.
+def normalize(g):
+    up = H["up"]
+    g.touch("T_a")
     g.abs("T_a", "t1")
-    g.mul("T_neg", "T_a", -1)
-    g.fldiv("tmp", "T_neg", "k1")
-    g.ge0("zero", "tmp", note="x == 0")
-    g.add("T_a", "T_a", "zero")
-    # ---- normalize: a = |x| * 2^e in [2^22, 2^23)
     g.fldiv("hv", "T_a", "k23", note="a >= 2^23")
     g.add("f", "hv", "k1")
     g.div("T_a", "T_a", "f")
@@ -444,7 +451,109 @@ def gen_float():
         g.call(up, uth="k128", ufm="k65535", us="k16", note="a * 2^16 while a < 2^7")
     for th, fm, s in (("kb", "k255", "k8"), ("k19", "k15", "k4"), ("k21", "k3", "k2"), ("k22", "k1", "k1")):
         g.call(up, uth=th, ufm=fm, us=s)
-    g.mul("m", "T_a", 2, note="|x| = m * 2^-(e + 1)")
+    g.fldiv("nz", "T_a", "k22")
+    g.mov("tmp", 171)
+    g.sub("tmp", "e")
+    g.ge0("ok", "tmp")
+    g.mul("nz", "nz", "ok")
+    g.sub("zero", "k1", "nz", note="too small: 0")
+    g.mul("T_a", "T_a", "nz")
+    g.mul("T_a", "zero", "k22", acc=True)
+    g.mul("e", "e", "nz")
+
+
+# writes the digits in wc0.. (n of them, then '0's; the first one's exponent is p) to the output, up to __obuf<last>.
+# An exponent suffix ends at __obuf<suffix_last> or earlier; keep is a length above that, that lenm can't have.
+def layout(g, last, suffix_last, keep, kind):
+    # ---- fixed (p >= -6) or exponent notation
+    g.mov("tmp", "p")
+    g.add("tmp", 6)
+    g.ge0("fixed", "tmp")
+    g.ge0("pos", "p")
+    g.sub("tmp", "k1", "pos")
+    g.mul("tmp", "tmp", "fixed")
+    g.mul("zsr", "p", -1)
+    g.mul("zsr", "zsr", "tmp", note="zeros in front: -p if p < 0 (fixed)")
+    g.mov("zs", "zsr")
+    g.mul("kp", "p", "pos")
+    g.mul("kp", "kp", "fixed")
+    g.add("kp", 1, note="where the point goes: max(p, 0) + 1 (fixed), 1 (exponent)")
+    for k in (4, 2, 1):
+        g.branch(H[f"shr{k}{kind}"], "ge", "zsr", k)
+    # the point: out[c] = w[c] before kp, '.' at kp, w[c - 1] after
+    g.therm("tk", "kp", 2, 8)                                    # tk<i> = [kp >= i], kp >= 1
+    TK = lambda i: "k1" if i <= 1 else (f"tk{i}" if i <= 8 else "k0")
+    g.mov("OB0", "wc0")
+    for c in range(1, 9):
+        g.call(H["point"], po=f"OB{c}", pw=f"wc{c}", pp=f"wc{c - 1}", pl=TK(c + 1), pa=TK(c))
+    for c in range(9, last + 1):
+        g.mov(f"OB{c}", f"wc{c - 1}")
+    # length, fixed: max(n + zs, kp + 1) + 1
+    g.add("lenf", "n", "zs")
+    g.add("tmp", "kp", "k1")
+    g.sub("tmp2", "lenf", "tmp")
+    g.ge0("ind", "tmp2")
+    g.select("lenf", "ind", "lenf", "tmp")
+    g.add("lenf", 1)
+    # exponent notation: the mantissa is n characters, + 1 for the point if n > 1, then e-, then 1 or 2 digits
+    g.mul("absp", "p", -1)
+    g.fldiv("et", "absp", "k10")
+    g.mul("tmp", "et", "k10")
+    g.sub("eo", "absp", "tmp")
+    g.add("et", CHAR["0"])
+    g.add("eo", CHAR["0"])
+    g.mov("tmp", "absp")
+    g.sub("tmp", 10)
+    g.ge0("two", "tmp", note="2 exponent digits")
+    g.mov("se", CHAR["e"])
+    g.mov("sm", CHAR["-"])
+    g.select("sx", "two", "et", "eo")
+    g.mul("sy", "eo", "two")
+    g.mov("tmp", "n")
+    g.sub("tmp", 2)
+    g.ge0("ind", "tmp")
+    g.add("lenm", "n", "ind")
+    g.sub("expn", "k1", "fixed")
+    g.mov("tmp", keep)
+    g.select("lenm", "expn", "lenm", "tmp", note=f"{keep} when fixed: keeps everything and adds nothing")
+    g.therm("tm", "lenm", 2, suffix_last + 2)                                 # tm<i> = [lenm >= i]
+    TM = lambda i: "k1" if i <= 1 else (f"tm{i}" if i <= suffix_last + 2 else "k0")
+    for c in range(suffix_last, 0, -1):
+        g.call(H["suffix"], xo=f"OB{c}", xk=TM(c + 1), x0=TM(c), x1=TM(c - 1), x2=TM(c - 2), x3=TM(c - 3))
+    g.add("lene", "lenm", "two")
+    g.add("lene", 3)
+    g.select("output_buf_len", "fixed", "lenf", "lene")
+    # ---- 0, and the '-'
+    g.branch(H["float_zero"], "e", "zero", 1)
+    g.fldiv("tmp", "t1", "k1")
+    g.mul("tmp", "nz")
+    g.branch(H[f"float_minus{kind}"], "l", "tmp", 0)
+
+
+def gen_float():
+    g = Routine("format_float", doc=[
+        "Returns the given float as the shortest decimal that reads back as the same float32, rounded correctly.",
+        "",
+        "Written like the Rust port of zmij: \"1.0\", \"0.1\", \"12.5\", \"0.000001\", \"1e-7\",",
+        "\"-1.5e-45\". Fixed notation when the first digit's exponent is -6 or more, else exponent notation.",
+        "0 and -0 are both \"0.0\" (GD can't tell them apart). Works for any timer value (at most 9,999,999).",
+        "A timer is a float64, unless its value comes from the write that created it: this rounds it to a float32 first.",
+        "(A float64 below 1.2e-38 is rounded twice, so its last digit can be off.)",
+        "Use `format_f64_shortest` for all of its digits.",
+        "Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 17).",
+        "",
+        "Generated by scripts/gen_strfmt.py.",
+        "@param t1 input float", "@0tick"])
+    g.call(H["consts"])
+    col, bp = H["col"], H["pow_bit"]
+    normalize(g)
+    # ---- |x| = m * 2^-(e + 1), rounded to the 24 bits of a float32 (which can make it 2^24)
+    g.mulround("m", "T_a", 2)
+    g.fldiv("tmp", "m", "k23")
+    g.sub("tmp", 1)
+    g.sub("e", "tmp")
+    g.mul("tmp", "tmp", "k23")
+    g.sub("m", "tmp")
     # ---- below 2^-126: m = |x| * 2^149, e = 148
     g.mov("tmp", "e")
     g.sub("tmp", 149)
@@ -456,7 +565,7 @@ def gen_float():
     g.mov("psub", 1)
     for k, fm in ((16, "k65535"), (8, "k255"), (4, "k15"), (2, "k3"), (1, "k1")):
         g.call(bp, bk=f"k{k}", bf=fm, bo="psub")
-    g.div("m", "m", "psub")
+    g.divround("m", "m", "psub")
     g.add("idx", "e", "k1", note="|x| = m * 2^-idx")
     # ---- K, and the lopsided interval of a power of 2
     g.mul("tmp", "idx", "klog")
@@ -609,68 +718,345 @@ def gen_float():
     g.mov("sh", 9)
     g.sub("sh", "len")
     shift_left(g)
-    # ---- fixed (p >= -6) or exponent notation
-    g.mov("tmp", "p")
-    g.add("tmp", 6)
-    g.ge0("fixed", "tmp")
-    g.ge0("pos", "p")
-    g.sub("tmp", "k1", "pos")
-    g.mul("tmp", "tmp", "fixed")
-    g.mul("zsr", "p", -1)
-    g.mul("zsr", "zsr", "tmp", note="zeros in front: -p if p < 0 (fixed)")
-    g.mov("zs", "zsr")
-    g.mul("kp", "p", "pos")
-    g.mul("kp", "kp", "fixed")
-    g.add("kp", 1, note="where the point goes: max(p, 0) + 1 (fixed), 1 (exponent)")
+    layout(g, 15, 15, 16, "")
+    return g
+
+
+# ---------------------------------------------------------------- format_f64_shortest
+
+DIGITS64, CELLS64 = 17, 27              # digits, and the cells that can be moved (format_f64 needs 27)
+IDX64 = range(173)                      # |x| = m * 2^-idx for a float32 m * 2^-idx <= 9,999,999 with m >= 2^23
+
+
+# the range of powers of 10 that format_f64_shortest needs
+def f64_powers():
+    ks = [(i + 29) * 315653 // 2 ** 20 for i in IDX64]              # K is this rounded up, or 1 more
+    return min(ks), max(ks) + 2
+
+
+def build_f64_helpers():
+    c = helper("consts_f64", [], ["Sets the constants that only format_f64_shortest uses.", "@0tick"])
+    c.mov("k7", 7)
+    c.mov("k10000", 10000)
+
+    pk = helper("pick", [f"pq{k}" for k in range(2, 11)] + ["pko"], [
+        "pko = limb u of a number, out of pq2..pq10 (2 <= u <= 10). eu<k> = [u == k].", "@0tick"])
+    for k in range(2, 11):
+        pk.mul("pko", f"eu{k}", f"pq{k}", acc=k > 2)
+
+    bl = helper("below", [f"bq{i}" for i in range(10)] + ["bz"], [
+        "bz = [the limbs of a number below limb u are all 0], out of bq0..bq9 (2 <= u <= 10). tu<i> = [u >= i].",
+        "@0tick"])
+    bl.add("tmp", "bq0", "bq1")
+    for i in range(2, 10):
+        bl.mul("tmp", f"bq{i}", f"tu{i + 1}", acc=True)
+    bl.eq0("bz", "tmp", nonneg=True)
+
+    dv = helper("div_limb", ["dl"], [
+        "One step of dividing limbs of 15 bits by 10^4, from the highest down: dl = floor((rem 2^15 + dl) / 10^4),",
+        "rem = what's left.", "@0tick"])
+    dv.mul("tmp", "rem", "kb")
+    dv.add("tmp", "dl")
+    dv.fldiv("dl", "tmp", "k10000")
+    dv.mul("rem", "dl", "k10000")
+    dv.sub("rem", "tmp", "rem")
+
+    dg = helper("chunk_digit", ["cw", "cd"], [
+        "One decimal digit of cw >= 0, from the lowest up: cd = cw mod 10 as a character, cw = floor(cw / 10).",
+        "Counts the zeros at the end in tz (while z is 1).", "@0tick"])
+    dg.fldiv("q", "cw", "k10")
+    dg.mul("tmp", "q", "k10")
+    dg.sub("cd", "cw", "tmp")
+    dg.mov("cw", "q")
+    dg.eq0("ind", "cd", nonneg=True)
+    dg.mul("z", "z", "ind")
+    dg.add("tz", "z")
+    dg.add("cd", "k_char0")
+
+    r = helper("drop0_f64", [], ["Drops the first of format_f64_shortest's 17 digits (a 0).", "@0tick"])
+    for c in range(DIGITS64):
+        r.mov(f"wc{c}", f"wc{c + 1}")
     for k in (4, 2, 1):
-        g.branch(H[f"shr{k}"], "ge", "zsr", k)
-    # the point: out[c] = w[c] before kp, '.' at kp, w[c - 1] after
-    g.therm("tk", "kp", 2, 8)                                    # tk<i> = [kp >= i], kp >= 1
-    TK = lambda i: "k1" if i <= 1 else (f"tk{i}" if i <= 8 else "k0")
-    g.mov("OB0", "wc0")
-    for c in range(1, 9):
-        g.call(H["point"], po=f"OB{c}", pw=f"wc{c}", pp=f"wc{c - 1}", pl=TK(c + 1), pa=TK(c))
-    for c in range(9, 16):
+        r = helper(f"shr{k}_f64", [], [f"Moves wc0..wc{CELLS64 - 1} {k} to the right (filling with '0'), zsr -= {k}.",
+                                       "@0tick"])
+        for c in range(CELLS64 - 1, -1, -1):
+            r.mov(f"wc{c}", f"wc{c - k}" if c >= k else "k_char0")
+        r.sub("zsr", k)
+    m = helper("float_minus_f64", [], ["Puts a '-' in front of format_f64_shortest's output.", "@0tick"])
+    for c in range(OUT64 - 1, 0, -1):
+        m.mov(f"OB{c}", f"OB{c - 1}")
+    m.mov("OB0", CHAR["-"])
+    m.add("output_buf_len", 1)
+
+
+def gen_f64():
+    g = Routine("format_f64_shortest", doc=[
+        "Experimental. Like `format_float`, but for a float64: returns the shortest decimal that reads back as the same",
+        "float64, rounded correctly. sqrt(2) is \"1.4142135623730951\".",
+        "",
+        "GD stores timers as float64, but rounds the write that creates a timer to a float32. If t1 was created by",
+        "the write that set its value, this shows that rounding: 0.1 is \"0.10000000149011612\". To avoid it, write a 0 to",
+        "the timer first.",
+        "Can only be called once per tick: GD drops the spawns inside a second call, and the output is wrong.",
+        "Same notation as `format_float`: fixed when the first digit's exponent is -6 or more, else exponent notation.",
+        "0 and -0 are both \"0.0\" (GD can't tell them apart), and so is everything closer to 0 than 1.4e-45.",
+        "Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 25).",
+        "",
+        "Generated by scripts/gen_strfmt.py.",
+        "@param t1 input float", "@0tick"])
+    g.call(H["consts"])
+    g.call(H["consts_f64"])
+    col, bp, pick, below = H["col"], H["pow_bit"], H["pick"], H["below"]
+    normalize(g)
+    g.add("idx", "e", "k1", note="|x| = M * 2^-(idx + 29), with M = 2^30 T_a")
+    # ---- M = 2^30 mhi + 2^15 m1 + m0
+    g.touch("T_fr")
+    g.fldiv("mhi", "T_a", "k1")
+    g.sub("T_fr", "T_a", "mhi")
+    for limb in ("m1", "m0"):
+        g.mul("T_fr", 32768)
+        g.fldiv(limb, "T_fr", "k1")
+        g.sub("T_fr", limb)
+    g.fldiv("tmp", "m0", "k2")
+    g.mul("tmp", "tmp", "k2")
+    g.sub("odd", "m0", "tmp")
+    g.sub("even", "k1", "odd")
+    # ---- K, and the lopsided interval of a power of 2
+    g.mov("tmp", "idx")
+    g.add("tmp", 29)
+    g.mul("tmp", "tmp", "klog")
+    g.mul("tmp", -1)
+    g.fldiv("kk", "tmp", "k20", note="floor(log10(2^-(idx + 29)))")
+    g.sub("tmp", 131072)
+    g.fldiv("kk3", "tmp", "k20", note="floor(log10(3/4 * 2^-(idx + 29)))")
+    g.sub("raise", "kk", "kk3")
+    g.sub("tmp", "mhi", "k22")
+    g.add("tmp", "m1")
+    g.add("tmp", "m0")
+    g.eq0("irr", "tmp", nonneg=True, note="M == 2^52")
+    g.mov("delta", 2)
+    g.sub("delta", "irr")
+    g.mul("kdec", "kk", -1)
+    g.mul("tmp", "irr", "raise")
+    g.add("kdec", "tmp", note="K")
+    # ---- G = 5^K 2^r: 5^(8a) from the table, times 5^b 2^r in one counter
+    g.mov("sigma", "idx")
+    g.add("sigma", 31)
+    g.sub("sigma", "kdec")
+    g.mov("tmp", "sigma")
+    g.add("tmp", 14)
+    g.fldiv("u", "tmp", "k15", note="v's whole part starts at limb u")
+    g.mul("r", "u", "k15")
+    g.sub("r", "sigma")
+    g.fldiv("a", "kdec", "k8")
+    g.mul("tmp", "a", "k8")
+    g.sub("bprest", "kdec", "tmp")
+    g.mov("small", 1)
+    for k, fm in ((4, "k624"), (2, "k24"), (1, "k4")):
+        g.call(bp, bk=f"k{k}", bf=fm, bo="small", note="5^b")
+    g.mov("bprest", "r")
+    for k, fm in ((8, "k255"), (4, "k15"), (2, "k3"), (1, "k1")):
+        g.call(bp, bk=f"k{k}", bf=fm, bo="small", note="2^r")
+    one = dict(cp1="k0", cq1="k0", cp2="k0", cq2="k0")
+    g.fldiv("s2", "small", "kh")
+    g.mul("tmp", "s2", "kh")
+    g.sub("small", "tmp")
+    g.mov("carry", 0)
+    g.call(col, cp0="k1", cq0="small", **one, co="s0")
+    g.mov("s1", "carry")
+    kmin, kmax = f64_powers()
+    amin, amax = kmin // 8, kmax // 8
+    g.therm("ta", "a", amin + 1, amax)
+    for i in range(amin, amax + 1):                             # one-hot: ea<i> = [a == i]
+        if i == amin:
+            g.sub(f"ea{i}", "k1", f"ta{i + 1}")
+        elif i == amax:
+            g.mov(f"ea{i}", f"ta{i}")
+        else:
+            g.sub(f"ea{i}", f"ta{i}", f"ta{i + 1}")
+    big_limbs = ((5 ** (8 * amax)).bit_length() + 14) // 15
+    for j in range(big_limbs):
+        first = True
+        for i in range(amin, amax + 1):
+            v = limbs(5 ** (8 * i), big_limbs)[j]
+            if v:
+                g.mul(f"big{j}", f"ea{i}", v, acc=not first)
+                first = False
+    big = lambda i: f"big{i}" if 0 <= i < big_limbs else "k0"
+    n_g = big_limbs + 2
+    Gk = lambda j: f"g{j}" if 0 <= j < n_g else "k0"
+    g.mov("carry", 0)
+    for j in range(n_g):
+        g.call(col, cp0=big(j), cq0="s0", cp1=big(j - 1), cq1="s1", cp2=big(j - 2), cq2="s2", co=f"g{j}")
+    # ---- X = 4 M G, R = X + 2G, L = X - delta G
+    g.mov("carry", 0)
+    for j, limb in enumerate(("m0", "m1", "mhi")):
+        g.call(col, cp0="k4", cq0=limb, **one, co=f"a{j}")
+    g.mov("a3", "carry")
+    n_x = 14                                                    # u + 3 is at most 13
+    X = [f"x{j}" for j in range(n_x)]
+    g.mov("carry", 0)
+    for j in range(n_x):
+        g.call(col, cp0="a0", cq0=Gk(j), cp1="a1", cq1=Gk(j - 1), cp2="k0", cq2="k0", co=X[j])
+    g.mov("carry", 0)
+    for j in range(2, n_x):
+        g.call(col, cp0="k1", cq0=X[j], cp1="a2", cq1=Gk(j - 2), cp2="a3", cq2=Gk(j - 3), co=X[j])
+    # only the limbs up to u are needed
+    R, L = [f"r{j}" for j in range(11)], [f"l{j}" for j in range(11)]
+    g.mul("mdelta", "delta", -1)
+    for Q, mult in ((R, "k2"), (L, "mdelta")):
+        g.mov("carry", 0)
+        for j in range(11):
+            g.call(col, cp0="k1", cq0=X[j], cp1=mult, cq1=Gk(j), cp2="k0", cq2="k0", co=Q[j])
+    # ---- v's whole part (limbs u to u + 3), the lowest limb of the bounds' whole parts, and the fractions
+    g.therm("tu", "u", 2, 11)                                   # tu<i> = [u >= i]
+    for i in range(2, 11):
+        g.sub(f"eu{i}", f"tu{i}", f"tu{i + 1}")                 # eu<i> = [u == i]
+    for i in range(4):
+        g.call(pick, **{f"pq{k}": X[k + i] for k in range(2, 11)}, pko=f"v{i}", note=f"v's whole part, limb {i}")
+    g.call(pick, **{f"pq{k}": R[k] for k in range(2, 11)}, pko="rlo")
+    g.call(pick, **{f"pq{k}": L[k] for k in range(2, 11)}, pko="llo")
+    g.call(pick, **{f"pq{k}": X[k - 1] for k in range(2, 11)}, pko="vf", note="the top limb of v's fraction")
+    g.call(below, **{f"bq{i}": L[i] for i in range(10)}, bz="lzero", note="L's fraction is 0")
+    g.call(below, **{f"bq{i}": R[i] for i in range(10)}, bz="rzero", note="R's fraction is 0")
+    g.call(below, **{f"bq{i}": X[i - 1] if i else "k0" for i in range(10)}, bz="lowzero",
+           note="the rest of v's fraction is 0")
+    # ---- the integers in the interval, as distances from s = floor(v): dmin..dmax (the bounds count if M is even)
+    for d, a, b in (("dmax", "rlo", "v0"), ("dmin", "v0", "llo")):
+        g.sub("tsel", a, b)                                     # mod 2^15
+        g.fldiv("tmp", "tsel", "kb")
+        g.mul("tmp", "tmp", "kb")
+        g.sub(d, "tsel", "tmp")
+    g.mul("dmin", -1)
+    g.add("dmin", 1)
+    g.mul("tmp", "lzero", "even")
+    g.sub("dmin", "tmp")
+    g.mul("tmp", "rzero", "odd")
+    g.sub("dmax", "tmp")
+    # ---- the multiple of 10 in it, else s or s + 1
+    g.add("tsel", "v0", "dmax")                                 # 2^15, 2^30, 2^45 mod 10 are 8, 4, 2
+    g.mul("tsel", "v1", 8, acc=True)
+    g.mul("tsel", "v2", 4, acc=True)
+    g.mul("tsel", "v3", 2, acc=True)
+    g.fldiv("tmp", "tsel", "k10")
+    g.mul("tmp", "tmp", "k10")
+    g.sub("tsel", "tmp", note="the last digit of the highest integer")
+    g.sub("dten", "dmax", "tsel")
+    g.sub("tmp", "dten", "dmin")
+    g.ge0("short", "tmp", note="the multiple of 10 below it is in the interval")
+    g.mov("tmp", "vf")
+    g.sub("tmp", 16385)
+    g.ge0("above", "tmp", note="v's fraction > 1/2 (by its top limb)")
+    g.mov("tmp", "vf")
+    g.sub("tmp", 16384)
+    g.eq0("tophalf", "tmp")
+    g.fldiv("tmp", "v0", "k2")
+    g.mul("tmp", "tmp", "k2")
+    g.sub("sodd", "v0", "tmp")
+    g.sub("tie", "k1", "lowzero")                               # at exactly 1/2: up if s is odd
+    g.mul("tmp", "lowzero", "sodd")
+    g.add("tie", "tmp")
+    g.mul("tie", "tie", "tophalf")
+    g.add("up", "above", "tie", note="the closer one")
+    g.mul("tmp", "dmin", -1)
+    g.ge0("sin", "tmp", note="s is in the interval")
+    g.sub("tmp", "dmax", "k1")
+    g.ge0("s1in", "tmp", note="s + 1 is")
+    g.mul("up", "up", "s1in")
+    g.sub("tmp", "k1", "sin")
+    g.select("up", "tmp", "k1", "up", note="s isn't: s + 1")
+    g.select("up", "short", "dten", "up")
+    g.add("v0", "up", note="the digits D = v0..v3, times 10^-K")
+    # ---- D in chunks: 5, 4, 4 and 4 digits
+    for i, top in ((0, 3), (1, 2), (2, 1)):
+        g.mov("rem", 0)
+        for j in range(top, -1, -1):
+            g.call(H["div_limb"], dl=f"v{j}")
+        g.mov(f"ch{i}", "rem")
+    g.mul("ch3", "v1", "kb")
+    g.add("ch3", "v0")
+    # ---- its digits in wc0..wc16; D has 16 or 17 (it's at least 2^52)
+    g.mov("z", 1)
+    g.mov("tz", 0)
+    for j in range(DIGITS64):
+        g.call(H["chunk_digit"], cw=f"ch{min(j // 4, 3)}", cd=f"wc{DIGITS64 - 1 - j}")
+    for c in range(DIGITS64, CELLS64):
+        g.mov(f"wc{c}", "k_char0")
+    g.sub("tmp", "wc0", "k_char0")
+    g.eq0("drop", "tmp", nonneg=True)
+    g.mov("len", DIGITS64)
+    g.sub("len", "drop")
+    g.branch(H["drop0_f64"], "e", "drop", 1)
+    g.sub("n", "len", "tz", note="digits without the trailing zeros")
+    g.sub("p", "len", "kdec")
+    g.sub("p", 1, note="exponent of the first digit")
+    layout(g, 23, 21, 24, "_f64")
+    return g
+
+
+# ---------------------------------------------------------------- format_f64
+
+FRAC_DIGITS = 20
+
+
+def build_fixed_helpers():
+    d = helper("frac_digit", ["cd"], [
+        "The next decimal digit of the fraction T_a (0 <= T_a < 1) as a character: T_a *= 10, cd = floor(T_a),",
+        "T_a -= cd. The digit comes from the stored (rounded) T_a, so it's always 0 to 9 and fits what's left.",
+        "fi counts the digits, flen is how many there are up to the last one that isn't 0.", "@0tick"])
+    d.mul("T_a", 10)
+    d.fldiv("cd", "T_a", "k1")
+    d.sub("T_a", "cd")
+    d.add("fi", 1)
+    d.eq0("ind", "cd", nonneg=True)
+    d.sub("ind", "k1", "ind")
+    d.select("flen", "ind", "fi", "flen")
+    d.add("cd", "k_char0")
+
+
+def gen_fixed():
+    g = Routine("format_f64", doc=[
+        "Experimental. Returns the given float in fixed notation, with up to 20 digits after the point: \"0.5\",",
+        "\"-12.75\", \"1.41421356237309492343\". Zeros at the end are left out, except the one in \"1.0\".",
+        "",
+        "The simple way: the integer part is written like `format_int` does, then each digit of the fraction is",
+        "floor(x * 10), 20 times. The digits are cut off, not rounded. The digits after the first 16 or so only show",
+        "which float64 is in the timer. Below 4, rounding can add an error of about 1e-16. Unlike",
+        "`format_f64_shortest`, it isn't the shortest decimal, and very small numbers are \"0.0\" (or \"-0.0\").",
+        "Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 29).",
+        "",
+        "Generated by scripts/gen_strfmt.py.",
+        "@param t1 input float", "@0tick"])
+    g.call(H["consts"])
+    g.touch("T_a")
+    g.abs("T_a", "t1")
+    # ---- the integer part, at most 7 digits
+    g.fldiv("x", "T_a", "k1")
+    g.sub("T_a", "x", note="the fraction")
+    g.call(H["int_core"])
+    for c in range(7):
+        g.mov(f"ic{c}", f"wc{c}")
+    # ---- the point and the fraction, moved to the right to make room for the integer part
+    g.mov("fi", 0)
+    g.mov("flen", 1, note="at least one digit")
+    g.mov("wc0", "kdot")
+    for i in range(1, FRAC_DIGITS + 1):
+        g.call(H["frac_digit"], cd=f"wc{i}")
+    for c in range(FRAC_DIGITS + 1, CELLS64):
+        g.mov(f"wc{c}", "k_char0")
+    g.sub("zsr", "ilen", "k1")
+    for k in (4, 2, 1):
+        g.branch(H[f"shr{k}_f64"], "ge", "zsr", k)
+    g.therm("ti", "ilen", 2, 7)                                 # ti<i> = [ilen >= i]
+    g.mov("OB0", "ic0")
+    for c in range(1, 7):
+        g.select(f"OB{c}", f"ti{c + 1}", f"ic{c}", f"wc{c - 1}")
+    for c in range(7, CELLS64 + 1):
         g.mov(f"OB{c}", f"wc{c - 1}")
-    # length, fixed: max(n + zs, kp + 1) + 1
-    g.add("lenf", "n", "zs")
-    g.add("tmp", "kp", "k1")
-    g.sub("tmp2", "lenf", "tmp")
-    g.ge0("ind", "tmp2")
-    g.select("lenf", "ind", "lenf", "tmp")
-    g.add("lenf", 1)
-    # exponent notation: the mantissa is n characters, + 1 for the point if n > 1, then e-, then 1 or 2 digits
-    g.mul("absp", "p", -1)
-    g.fldiv("et", "absp", "k10")
-    g.mul("tmp", "et", "k10")
-    g.sub("eo", "absp", "tmp")
-    g.add("et", CHAR["0"])
-    g.add("eo", CHAR["0"])
-    g.mov("tmp", "absp")
-    g.sub("tmp", 10)
-    g.ge0("two", "tmp", note="2 exponent digits")
-    g.mov("se", CHAR["e"])
-    g.mov("sm", CHAR["-"])
-    g.select("sx", "two", "et", "eo")
-    g.mul("sy", "eo", "two")
-    g.mov("tmp", "n")
-    g.sub("tmp", 2)
-    g.ge0("ind", "tmp")
-    g.add("lenm", "n", "ind")
-    g.sub("expn", "k1", "fixed")
-    g.mov("tmp", 16)
-    g.select("lenm", "expn", "lenm", "tmp", note="16 when fixed: keeps everything and adds nothing")
-    g.therm("tm", "lenm", 2, 17)                                 # tm<i> = [lenm >= i]
-    TM = lambda i: "k1" if i <= 1 else (f"tm{i}" if i <= 17 else "k0")
-    for c in range(15, 0, -1):
-        g.call(H["suffix"], xo=f"OB{c}", xk=TM(c + 1), x0=TM(c), x1=TM(c - 1), x2=TM(c - 2), x3=TM(c - 3))
-    g.add("lene", "lenm", "two")
-    g.add("lene", 3)
-    g.select("output_buf_len", "fixed", "lenf", "lene")
-    # ---- 0, and the '-'
-    g.branch(H["float_zero"], "e", "zero", 1)
+    g.add("output_buf_len", "ilen", "flen")
+    g.add("output_buf_len", 1)
     g.fldiv("tmp", "t1", "k1")
-    g.branch(H["float_minus"], "l", "tmp", 0)
+    g.branch(H["float_minus_f64"], "l", "tmp", 0)
     return g
 
 
@@ -775,7 +1161,13 @@ def gen_lists():
 # every routine, in the order they're written
 def build():
     build_helpers()
-    return [gen_int(), gen_hex(), gen_float()] + gen_lists() + list(H.values())
+    routines = [gen_int(), gen_hex(), gen_float()] + gen_lists() + list(H.values())
+    # last, so that the other formatters keep their IDs
+    shared = len(H)
+    build_f64_helpers()
+    routines += [gen_f64()] + list(H.values())[shared:]
+    build_fixed_helpers()
+    return routines + [gen_fixed(), H["frac_digit"]]
 
 
 # ---------------------------------------------------------------- writing strfmt.tasm

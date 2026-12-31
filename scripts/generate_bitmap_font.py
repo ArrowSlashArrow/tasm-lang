@@ -1,4 +1,6 @@
-# generates font.tasm from font sheet `large.png``
+# AI disclosure: the creation of file was assisted by AI
+
+# Generates font.tasm from font sheet `large.png`
 
 import itertools
 from pathlib import Path

@@ -3,7 +3,7 @@ from deserialiser import *
 from serialiser import *
 from parser import *
 from rich import traceback as tb, console as cns
-import sys, time, tasm_parser, pygetwindow, gdobj, json, subprocess, signal, win32gui
+import sys, time, tasm_parser, pygetwindow, gdobj, json, subprocess, signal
 
 console = cns.Console()
 argv = sys.argv
@@ -144,6 +144,7 @@ def main():
             if not any(result):
                 break
             # show the title of the window (because sometimes it isn't GD)
+            import win32gui
             windows_str = ", ".join([win32gui.GetWindowText(r._hWnd) for r in result])
             print(f"\x1b[KPlease close {windows_str}." + "." * (count % 3), end="\r")
             time.sleep(1 / 3)
@@ -213,7 +214,7 @@ def main():
         print("Running interpreter...")
         json.dump({"routines": namespace}, open("namespace.json", "w"), indent=4)
         try:
-            executable = "..\interpreter\\target\\debug\\interpreter.exe" if "--runner" in argv else "interpreter.exe"
+            executable = "..\\interpreter\\target\\debug\\interpreter.exe" if "--runner" in argv else "interpreter.exe"
             process = subprocess.Popen([executable, "namespace.json", "--fast" if superfast else ""])  # compiled rust program
             process.wait()
         except KeyboardInterrupt:
@@ -272,3 +273,5 @@ except KeyboardInterrupt:
     exit()
 except:
     console.print(tb.Traceback())
+
+# Appendix on 12/31/26 - No AI was used in the making of the pytasm compiler.

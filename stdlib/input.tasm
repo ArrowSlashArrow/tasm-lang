@@ -256,4 +256,4 @@ __update_keystate_display_0x00:
     mov __display_keystate, 0
 
 sample_key_event_handler:
-    spawn debug::__ok           | delay:0 ordered:false
+    spawn debug::ok           | delay:0 ordered:false

@@ -5,24 +5,31 @@
 ; 0-ticked, e.g.:
 ;     mov t1, 2
 ;     spawn math::sqrt  | ordered:false delay:0
-;     mov t5, t2        ; t2 = 1.4142135
+;     mov t5, t2        ; t2 = 1.414213562373095
 ;
-; They are branchless: no compares, so they use no extra groups. They use t9500-t9609 and c9500-c9571
+; They are branchless: no compares, so they use no extra groups. They use t9500-t9610 and c9500-c9571
 ; internally; don't use those items for anything else.
 ; Many routines spawn internal `__*` routines. When passing arguments with a remap, make sure
 ; that no remapped ID is the group of one of these routines (check with `tasmc -l`), since remaps
 ; apply to groups too.
 ;
-; Timers are 32-bit floats (about 7 significant digits) and can't hold values above 9,999,999.
-; Every timer that is written gets rounded, so results are accurate to 1e-7 relative to their size
-; at best. GD only rounds the value that is stored, not what an instruction computes along the way.
-; The limits of each routine are listed with it.
+; Timers are 64-bit floats (about 16 significant digits), with one exception: the write that *creates* a
+; timer is rounded to a 32-bit float (about 7 digits). So every routine that calculates with timers starts by
+; creating the ones it writes, with `mul t, 1`: a new timer becomes 0, and one that exists keeps its value.
+; The results have about 15 correct digits, but only if the arguments do. A timer that you create with the
+; argument itself is rounded before the routine sees it, so write to it once before that:
+;     mov t1, 0         ; creates t1
+;     div t1, c1, c2    ; not rounded to 32 bits
+; Whole numbers and other values that fit in a 32-bit float don't need this.
 ;
-; Modifiers (the constants in item edits) have at most 3 decimals and 6 digits, so more precise
-; constants are loaded into a counter as a whole number, and divided when they're used: 1 / ln(2) is
-; 1442695041 / 10^9. The number is loaded in two parts of at most 5 digits (14426 * 100000 + 95041).
+; Item edits can't store values above 9,999,999 in a timer. The limits of each routine are listed with it.
+;
+; Modifiers (the constants in item edits) have at most 3 decimals and 6 digits, so more precise constants are
+; built from whole numbers below 2^17, 17 bits at a time: ((a / 2^17 + b) / 2^17 + c) / 2^17 ...
+; Constants that only have to be about right are loaded into a counter as a whole number instead: 2 / pi is
+; 636619772 / 10^9, loaded in two parts of at most 5 digits (6366 * 100000 + 19772).
 
-; using IDs: 9500-9608
+; using IDs: 9500-9610
 
 _init:
     import compare
@@ -35,6 +42,7 @@ _init:
     alias __ts4,            t9503           ; scratch
     alias __ts5,            t9504           ; scratch
     alias __kt,             t9505           ; constant that isn't a whole number
+    alias __kt2,            t9610           ; the rest of a constant that __kt can't hold completely
     alias __cs1,            c9502           ; scratch
     alias __cs2,            c9503           ; scratch
     alias __cs3,            c9504           ; scratch
@@ -264,11 +272,14 @@ sign:
     sub c2, c4, c3  ; c2 = (0 < val) - (val < 0)
 
 ; Returns e raised to the power of `t1`.
-; `t1` is clamped to [-87, 16.118], since larger results don't fit in a timer (9,999,999). Relative error about 1e-7.
+; `t1` is clamped to [-87, 16.118], since larger results don't fit in a timer (9,999,999).
 ; @param t1 the exponent
 ; @returns t2 e^t1
 ; @0tick
 exp:
+    ; create the timers (see the top of this file)
+    mul __exp_x, 1
+    mul t2, 1
     mov __exp_x, t1
     spawn __exp                 | ordered:false delay:0
     mov t2, __exp_y
@@ -278,6 +289,9 @@ exp:
 ; @returns t2 e^t1 - 1
 ; @0tick
 expm1:
+    ; create the timers (see the top of this file)
+    mul __expm1_x, 1
+    mul t2, 1
     mov __expm1_x, t1
     spawn __expm1               | ordered:false delay:0
     mov t2, __expm1_y
@@ -287,6 +301,9 @@ expm1:
 ; @returns t2 ln(t1)
 ; @0tick
 ln:
+    ; create the timers (see the top of this file)
+    mul __ln_x, 1
+    mul t2, 1
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
     mov t2, __ln_y
@@ -296,13 +313,21 @@ ln:
 ; @returns t2 log2(t1)
 ; @0tick
 log2:
+    ; create the timers (see the top of this file)
+    mul __ln_x, 1
+    mul t2, 1
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
     ; x = m * 2^k, so log2(x) = k + ln(m) / ln(2). this is exact for powers of 2
-    mov __k, 14426                          ; 1 / ln(2)
-    mul __k, 100000
-    add __k, 95041
-    mul t2, __ln_p, __k         | itemmod:1000000000 divmod:true
+    mov __kt, 68539                         ; 1 / ln(2)
+    div __kt, 131072
+    add __kt, 57535
+    div __kt, 131072
+    add __kt, 60581
+    div __kt, 131072
+    add __kt, 94548
+    div __kt, 65536
+    mul t2, __ln_p, __kt
     add t2, __ln_k
 
 ; Returns the base-10 logarithm of `t1`. `t1` must be positive.
@@ -310,33 +335,54 @@ log2:
 ; @returns t2 log10(t1)
 ; @0tick
 log10:
+    ; create the timers (see the top of this file)
+    mul __ln_x, 1
+    mul t2, 1
     mov __ln_x, t1
     spawn __ln                  | ordered:false delay:0
     ; x = m * 2^k, so log10(x) = ln(m) / ln(10) + k * log10(2)
-    mov __k, 4342                           ; 1 / ln(10)
-    mul __k, 100000
-    add __k, 94482
-    mul t2, __ln_p, __k         | itemmod:1000000000 divmod:true
-    mov __k, 3010                           ; log10(2)
-    mul __k, 100000
-    add __k, 29996
-    mul t2, __ln_k, __k         | iter:+ itemmod:1000000000 divmod:true
+    mov __kt, 72019                         ; 1 / ln(10)
+    div __kt, 131072
+    add __kt, 112963
+    div __kt, 131072
+    add __kt, 90788
+    div __kt, 131072
+    add __kt, 113847
+    div __kt, 65536
+    div __kt, 4
+    mul t2, __ln_p, __kt
+    mov __kt, 96648                         ; log10(2)
+    div __kt, 131072
+    add __kt, 122495
+    div __kt, 131072
+    add __kt, 27155
+    div __kt, 131072
+    add __kt, 78913
+    div __kt, 65536
+    div __kt, 4
+    mul t2, __ln_k, __kt        | iter:+
 
 ; Returns ln(1 + `t1`). More accurate than `ln` when `t1` is close to 0. `t1` must be greater than -1.
 ; @param t1 the number
 ; @returns t2 ln(1 + t1)
 ; @0tick
 log1p:
+    ; create the timers (see the top of this file)
+    mul __log1p_x, 1
+    mul t2, 1
     mov __log1p_x, t1
     spawn __log1p               | ordered:false delay:0
     mov t2, __log1p_y
 
 ; Returns the square root of `t1`. Negative values are treated as their absolute value.
-; Accurate to the last digit for 1e-12 <= `t1` <= 9,999,999.
+; Accurate to the last digit or two for 1e-12 <= `t1` <= 9,999,999.
 ; @param t1 the number
 ; @returns t2 sqrt(t1)
 ; @0tick
 sqrt:
+    ; create the timers (see the top of this file)
+    mul __sqrt_x, 1
+    mul t2, 1
     mov __sqrt_x, t1
     spawn __sqrt                | ordered:false delay:0
     mov t2, __sqrt_y
@@ -346,21 +392,35 @@ sqrt:
 ; @returns t2 the cube root of t1
 ; @0tick
 cbrt:
+    ; create the timers (see the top of this file)
+    mul __cbrt_x, 1
+    mul t2, 1
     mov __cbrt_x, t1
     spawn __cbrt                | ordered:false delay:0
     mov t2, __cbrt_y
 
 ; Returns `t1` raised to the power of `t2`, computed as e^(t2 * ln|t1|).
 ; For negative `t1`, `t2` is rounded down for the sign (real powers of negative numbers aren't real).
-; 0^0 is 1, 0^t2 is 0 otherwise. Results are limited like `exp` (at most 9,999,999). Relative error about 3e-7, or up
-; to 1e-5 when `t2` is in the hundreds.
-; Whole results can be off in the last digit (2^16 gives 65535.996), so round them (`resmode:round`) when moving them
-; into a counter, or use `ipow`.
+; 0^0 is 1, 0^t2 is 0 otherwise. Results are limited like `exp` (at most 9,999,999). Relative error
+; about 5e-15.
+; Whole results can be off in the last digit (10^6 gives 999999.9999999999), so round them (`resmode:round`) when moving
+; them into a counter, or use `ipow`.
 ; @param t1 the base
 ; @param t2 the exponent
 ; @returns t3 t1^t2
 ; @0tick
 pow:
+    ; create the timers (see the top of this file)
+    mul __ln_x, 1
+    mul __pow_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __pow_g, 1
+    mul __pow_exponent, 1
+    mul __exp_x, 1
+    mul __pow_res, 1
+    mul t3, 1
     mov __ln_x, t1              | resmode:+
     spawn __ln                  | ordered:false delay:0
     ; clamp t2 to [-200000, 200000] so that t2 * ln|t1| can be stored; the result saturates long before
@@ -386,10 +446,8 @@ pow:
     mul __pow_d, __pow_exponent, __ln_k | iter:+
     mov __pow_g, __exp_r        | itemmod:-1
     mul __pow_g, __pow_exponent, __ln_p | iter:+
-    mov __k, 6931                           ; ln(2)
-    mul __k, 100000
-    add __k, 47181
-    mul __pow_g, __pow_d, __k   | iter:+ itemmod:1000000000 divmod:true
+    mul __pow_g, __pow_d, __kt  | iter:+    ; ln(2) = kt + kt2 (from __exp)
+    mul __pow_g, __pow_d, __kt2 | iter:+
     sub __ts1, __exp_x, __exp_t | resmode:+                 ; __pow_f = __exp limited exp_x (then don't correct it)
     mov __ts2, __ts1
     add __ts2, 1
@@ -431,21 +489,27 @@ pow:
     add t3, __pow_res, __pow_zb
 
 ; Returns the sine of `t1` (in radians).
-; Accurate to about 1e-7 for |`t1`| up to a million, and 7e-7 up to 9,999,999.
+; The error is about 1e-16, for every angle up to 9,999,999.
 ; @param t1 the angle in radians
 ; @returns t2 sin(t1)
 ; @0tick
 sin:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     mov t2, __sincos_s
 
 ; Returns the cosine of `t1` (in radians).
-; Accurate to about 1e-7 for |`t1`| up to a million, and 7e-7 up to 9,999,999.
+; The error is about 1e-16, for every angle up to 9,999,999.
 ; @param t1 the angle in radians
 ; @returns t2 cos(t1)
 ; @0tick
 cos:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     mov t2, __sincos_c
@@ -455,6 +519,9 @@ cos:
 ; @returns t2 tan(t1)
 ; @0tick
 tan:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     div t2, __sincos_s, __sincos_c
@@ -464,6 +531,9 @@ tan:
 ; @returns t2 cot(t1)
 ; @0tick
 cot:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     div t2, __sincos_c, __sincos_s
@@ -473,6 +543,9 @@ cot:
 ; @returns t2 sec(t1)
 ; @0tick
 sec:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     mov __one, 1
@@ -483,6 +556,9 @@ sec:
 ; @returns t2 csc(t1)
 ; @0tick
 csc:
+    ; create the timers (see the top of this file)
+    mul __sincos_x, 1
+    mul t2, 1
     mov __sincos_x, t1
     spawn __sincos              | ordered:false delay:0
     mov __one, 1
@@ -493,6 +569,9 @@ csc:
 ; @returns t2 atan(t1)
 ; @0tick
 atan:
+    ; create the timers (see the top of this file)
+    mul __atan_x, 1
+    mul t2, 1
     mov __atan_x, t1
     spawn __atan                | ordered:false delay:0
     mov t2, __atan_y
@@ -504,6 +583,10 @@ atan:
 ; @returns t3 atan2(t1, t2)
 ; @0tick
 atan2:
+    ; create the timers (see the top of this file)
+    mul __atan2_y, 1
+    mul __atan2_x, 1
+    mul t3, 1
     mov __atan2_y, t1
     mov __atan2_x, t2
     spawn __atan2               | ordered:false delay:0
@@ -514,6 +597,9 @@ atan2:
 ; @returns t2 asin(t1)
 ; @0tick
 asin:
+    ; create the timers (see the top of this file)
+    mul __asincos_x, 1
+    mul t2, 1
     mov __asincos_x, t1
     spawn __asincos             | ordered:false delay:0
     mov t2, __asincos_s
@@ -523,6 +609,9 @@ asin:
 ; @returns t2 acos(t1)
 ; @0tick
 acos:
+    ; create the timers (see the top of this file)
+    mul __asincos_x, 1
+    mul t2, 1
     mov __asincos_x, t1
     spawn __asincos             | ordered:false delay:0
     mov t2, __asincos_c
@@ -532,6 +621,9 @@ acos:
 ; @returns t2 acsc(t1)
 ; @0tick
 acsc:
+    ; create the timers (see the top of this file)
+    mul __asincos_x, 1
+    mul t2, 1
     mov __one, 1
     div __asincos_x, __one, t1
     spawn __asincos             | ordered:false delay:0
@@ -542,6 +634,9 @@ acsc:
 ; @returns t2 asec(t1)
 ; @0tick
 asec:
+    ; create the timers (see the top of this file)
+    mul __asincos_x, 1
+    mul t2, 1
     mov __one, 1
     div __asincos_x, __one, t1
     spawn __asincos             | ordered:false delay:0
@@ -552,6 +647,9 @@ asec:
 ; @returns t2 acot(t1)
 ; @0tick
 acot:
+    ; create the timers (see the top of this file)
+    mul __atan2_x, 1
+    mul t2, 1
     ; atan2(1, x) instead of pi/2 - atan(x), which loses all its digits for large x
     mov __atan2_y, 1
     mov __atan2_x, t1
@@ -563,6 +661,13 @@ acot:
 ; @returns t2 sinh(t1)
 ; @0tick
 sinh:
+    ; create the timers (see the top of this file)
+    mul __hyp_a, 1
+    mul __hyp_sign, 1
+    mul __expm1_x, 1
+    mul __hyp_u, 1
+    mul __hyp_v, 1
+    mul t2, 1
     mov __hyp_a, t1             | resmode:+
     div __hyp_sign, t1, __hyp_a             ; sign of t1
     mov __expm1_x, __hyp_a
@@ -581,6 +686,10 @@ sinh:
 ; @returns t2 cosh(t1)
 ; @0tick
 cosh:
+    ; create the timers (see the top of this file)
+    mul __exp_x, 1
+    mul __hyp_v, 1
+    mul t2, 1
     mov __exp_x, t1             | resmode:+
     spawn __exp                 | ordered:false delay:0
     mov __one, 1
@@ -594,6 +703,16 @@ cosh:
 ; @returns t2 tanh(t1)
 ; @0tick
 tanh:
+    ; create the timers (see the top of this file)
+    mul __hyp_a, 1
+    mul __hyp_sign, 1
+    mul __hyp_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __hyp_v, 1
+    mul __expm1_x, 1
+    mul t2, 1
     mov __hyp_a, t1             | resmode:+
     div __hyp_sign, t1, __hyp_a             ; sign of t1
     mov __hyp_d, __hyp_a
@@ -614,11 +733,18 @@ tanh:
     mul t2, __hyp_v, __hyp_sign
     mul t2, -1
 
-; Returns the inverse hyperbolic sine of `t1`.
+; Returns the inverse hyperbolic sine of `t1`, for |`t1`| up to about 5,000,000.
 ; @param t1 the number
 ; @returns t2 asinh(t1)
 ; @0tick
 asinh:
+    ; create the timers (see the top of this file)
+    mul __hyp_a, 1
+    mul __hyp_sign, 1
+    mul __hypot_a, 1
+    mul __hyp_v, 1
+    mul __log1p_x, 1
+    mul t2, 1
     mov __hyp_a, t1             | resmode:+
     div __hyp_sign, t1, __hyp_a             ; sign of t1
     mov __hypot_a, __hyp_a
@@ -633,11 +759,20 @@ asinh:
     spawn __log1p               | ordered:false delay:0
     mul t2, __log1p_y, __hyp_sign
 
-; Returns the inverse hyperbolic cosine of `t1`. `t1` is clamped to at least 1.
+; Returns the inverse hyperbolic cosine of `t1`, for `t1` up to about 5,000,000. `t1` is clamped to at least 1.
 ; @param t1 the number
 ; @returns t2 acosh(t1)
 ; @0tick
 acosh:
+    ; create the timers (see the top of this file)
+    mul __hyp_a, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __sqrt_x, 1
+    mul __hyp_u, 1
+    mul __log1p_x, 1
+    mul t2, 1
     mov __hyp_a, t1
     sub __hyp_a, 1
     mov __ts1, __hyp_a          | resmode:+                 ; __hyp_f = __hyp_a > 0
@@ -663,14 +798,21 @@ acosh:
 ; @returns t2 atanh(t1)
 ; @0tick
 atanh:
+    ; create the timers (see the top of this file)
+    mul __hyp_a, 1
+    mul __hyp_sign, 1
+    mul __log1p_x, 1
+    mul __hyp_u, 1
+    mul t2, 1
     mov __hyp_a, t1             | resmode:+
     div __hyp_sign, t1, __hyp_a             ; sign of t1
     ; atanh|x| = (ln(1 + |x|) - ln(1 - |x|)) / 2
+    ; the remaps do nothing (unused IDs), but without them GD skips the second `spawn __ln` in the same tick
     mov __log1p_x, __hyp_a
-    spawn __log1p               | ordered:false delay:0
+    spawn __log1p               | ordered:false delay:0 noremap:true remap:{ 9000 = 9001 }
     mov __hyp_u, __log1p_y
     mov __log1p_x, __hyp_a      | itemmod:-1
-    spawn __log1p               | ordered:false delay:0
+    spawn __log1p               | ordered:false delay:0 noremap:true remap:{ 9000 = 9002 }
     sub __hyp_u, __log1p_y
     div __hyp_u, 2
     mul t2, __hyp_u, __hyp_sign
@@ -680,20 +822,34 @@ atanh:
 ; @returns t2 the angle in radians
 ; @0tick
 deg_to_rad:
-    mov __k, 5729                           ; 180 / pi
-    mul __k, 100000
-    add __k, 57795
-    div t2, t1, __k             | itemmod:10000000
+    ; create the timers (see the top of this file)
+    mul t2, 1
+    mov __kt, 121904                        ; 180 / pi
+    div __kt, 131072
+    add __kt, 61565
+    div __kt, 131072
+    add __kt, 99148
+    div __kt, 131072
+    add __kt, 117341
+    div __kt, 2048
+    div t2, t1, __kt
 
 ; Converts `t1` from radians to degrees.
 ; @param t1 the angle in radians
 ; @returns t2 the angle in degrees
 ; @0tick
 rad_to_deg:
-    mov __k, 5729                           ; 180 / pi
-    mul __k, 100000
-    add __k, 57795
-    mul t2, t1, __k             | itemmod:10000000 divmod:true
+    ; create the timers (see the top of this file)
+    mul t2, 1
+    mov __kt, 121904                        ; 180 / pi
+    div __kt, 131072
+    add __kt, 61565
+    div __kt, 131072
+    add __kt, 99148
+    div __kt, 131072
+    add __kt, 117341
+    div __kt, 2048
+    mul t2, t1, __kt
 
 ; Returns the fractional part of `t1`, `t1` - floor(`t1`). Always in [0, 1), also for negative numbers.
 ; @param t1 the number
@@ -709,6 +865,10 @@ fract:
 ; @returns t3 sqrt(t1^2 + t2^2)
 ; @0tick
 hypot:
+    ; create the timers (see the top of this file)
+    mul __hypot_a, 1
+    mul __hypot_b, 1
+    mul t3, 1
     mov __hypot_a, t1
     mov __hypot_b, t2
     spawn __hypot               | ordered:false delay:0
@@ -788,6 +948,8 @@ lerp_int:
 ; @returns t2 the sign of t1
 ; @0tick
 sign_float:
+    ; create the timers (see the top of this file)
+    mul t2, 1
     mov t2, t1                  | resmode:+
     div t2, t1, t2                          ; x / |x| (GD gives 0 for 0 / 0)
 
@@ -797,6 +959,13 @@ sign_float:
 ; @returns t3 min(t1, t2)
 ; @0tick
 min_float:
+    ; create the timers (see the top of this file)
+    mul t3, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ts4, 1
+    mul __ts5, 1
     sub t3, t1, t2
     mov __ts1, t3               | resmode:+                 ; t1 > t2
     add __ts2, t3, __ts1        | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -814,6 +983,13 @@ min_float:
 ; @returns t3 max(t1, t2)
 ; @0tick
 max_float:
+    ; create the timers (see the top of this file)
+    mul t3, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ts4, 1
+    mul __ts5, 1
     sub t3, t1, t2
     mov __ts1, t3               | resmode:+                 ; t1 > t2
     add __ts2, t3, __ts1        | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -832,6 +1008,14 @@ max_float:
 ; @returns t4 min(max(t1, t2), t3)
 ; @0tick
 clamp_float:
+    ; create the timers (see the top of this file)
+    mul t4, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __clamp_float_t, 1
     sub t4, t2, t1
     mov __ts1, t4               | resmode:+                 ; t1 < t2
     add __ts2, t4, __ts1        | itemmod:4 divmod:true     ; max(d, 0) / 2
@@ -860,6 +1044,8 @@ clamp_float:
 ; @returns t4 t1 + (t2 - t1) * t3
 ; @0tick
 lerp_float:
+    ; create the timers (see the top of this file)
+    mul t4, 1
     ; t1 * (1 - t3) + t2 * t3. unlike t1 + (t2 - t1) * t3, this is exact for t3 = 0 and t3 = 1
     mov __ts1, 1
     sub __ts1, t3
@@ -2020,6 +2206,17 @@ isqrt:
 ; @returns __exp_y
 ; @0tick
 __exp:
+    ; create the timers (see the top of this file)
+    mul __exp_t, 1
+    mul __exp_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __exp_g, 1
+    mul __exp_r, 1
+    mul __exp_p, 1
+    mul __exp_fac, 1
+    mul __exp_y, 1
     ; clamp x to [-87, 16.118]
     mov __exp_t, __exp_x
     mov __exp_d, __exp_t
@@ -2045,16 +2242,34 @@ __exp:
     mul __k, 100000
     add __k, 95041
     mul __exp_k, __exp_t, __k   | itemmod:1000000000 divmod:true resmode:round
-    ; r = x - k * ln 2. the product is never stored, so only the (small) result is rounded
-    mov __k, 6931                           ; ln(2) = 0.693147181 - 0.44e-9
-    mul __k, 100000
-    add __k, 47181
+    ; r = x - k * ln 2, in two steps, so that only the (small) result is rounded
+    mov __kt, 24543                         ; ln(2) = kt + kt2, where k * kt is exact
+    div __kt, 131072
+    add __kt, 90852
+    div __kt, 65536
+    div __kt, 2
+    mov __kt2, 79225                        ; the rest of ln(2)
+    div __kt2, 131072
+    add __kt2, 72951
+    div __kt2, 65536
+    div __kt2, 65536
+    div __kt2, 65536
+    div __kt2, 16
     mov __exp_r, __exp_t
-    mul __exp_r, __exp_k, __k   | iter:- itemmod:1000000000 divmod:true
-    mov __kt, 0.44
-    mul __exp_r, __exp_k, __kt  | iter:+ itemmod:1000000000 divmod:true
-    ; e^r = 1 + r(1 + r/2(1 + r/3(... (1 + r/8)))), error below 2e-10
-    mov __exp_p, __exp_r        | itemmod:8 divmod:true
+    mul __exp_r, __exp_k, __kt  | iter:-
+    mul __exp_r, __exp_k, __kt2 | iter:-
+    ; e^r = 1 + r(1 + r/2(1 + r/3(... (1 + r/13)))), error below 1e-17
+    mov __exp_p, __exp_r        | itemmod:13 divmod:true
+    add __exp_p, 1
+    mul __exp_p, __exp_r        | itemmod:12 divmod:true
+    add __exp_p, 1
+    mul __exp_p, __exp_r        | itemmod:11 divmod:true
+    add __exp_p, 1
+    mul __exp_p, __exp_r        | itemmod:10 divmod:true
+    add __exp_p, 1
+    mul __exp_p, __exp_r        | itemmod:9 divmod:true
+    add __exp_p, 1
+    mul __exp_p, __exp_r        | itemmod:8 divmod:true
     add __exp_p, 1
     mul __exp_p, __exp_r        | itemmod:7 divmod:true
     add __exp_p, 1
@@ -2173,6 +2388,18 @@ __exp:
 ; @returns __ln_y, and its parts: __ln_p = ln(m), __ln_k = k
 ; @0tick
 __ln:
+    ; create the timers (see the top of this file)
+    mul __ln_m, 1
+    mul __ln_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ln_g, 1
+    mul __ln_c, 1
+    mul __ln_s, 1
+    mul __ln_s2, 1
+    mul __ln_p, 1
+    mul __ln_y, 1
     mov __ln_m, __ln_x
     mov __ln_k, 0
     ; divide m by 2^v while m > 2^v, so that m <= 2
@@ -2337,9 +2564,19 @@ __ln:
     add __ln_g, 1
     div __ln_s, __ln_d, __ln_g
     mul __ln_s2, __ln_s, __ln_s
-    ; ln(m) = 2s(1 + s^2/3 + s^4/5 + ... + s^10/11), error below 1e-9
+    ; ln(m) = 2s(1 + s^2/3 + s^4/5 + ... + s^20/21), error below 1e-17
     mov __one, 1
-    mov __ln_p, __one           | itemmod:11 divmod:true
+    mov __ln_p, __one           | itemmod:21 divmod:true
+    mul __ln_p, __ln_s2
+    add __ln_p, __one           | itemmod:19 divmod:true
+    mul __ln_p, __ln_s2
+    add __ln_p, __one           | itemmod:17 divmod:true
+    mul __ln_p, __ln_s2
+    add __ln_p, __one           | itemmod:15 divmod:true
+    mul __ln_p, __ln_s2
+    add __ln_p, __one           | itemmod:13 divmod:true
+    mul __ln_p, __ln_s2
+    add __ln_p, __one           | itemmod:11 divmod:true
     mul __ln_p, __ln_s2
     add __ln_p, __one           | itemmod:9 divmod:true
     mul __ln_p, __ln_s2
@@ -2353,11 +2590,21 @@ __ln:
     mul __ln_p, __ln_s
     mul __ln_p, 2
     ; ln(x) = ln(m) + k * ln 2
-    mov __k, 6931                           ; ln(2)
-    mul __k, 100000
-    add __k, 47181
-    mov __ln_y, __ln_p
-    mul __ln_y, __ln_k, __k     | iter:+ itemmod:1000000000 divmod:true
+    mov __kt, 24543                         ; ln(2) = kt + kt2, where k * kt is exact
+    div __kt, 131072
+    add __kt, 90852
+    div __kt, 65536
+    div __kt, 2
+    mov __kt2, 79225                        ; the rest of ln(2)
+    div __kt2, 131072
+    add __kt2, 72951
+    div __kt2, 65536
+    div __kt2, 65536
+    div __kt2, 65536
+    div __kt2, 16
+    mul __ln_y, __ln_k, __kt2               ; the small parts first
+    add __ln_y, __ln_p
+    mul __ln_y, __ln_k, __kt    | iter:+
 
 ; __sqrt_y = sqrt(|__sqrt_x|).
 ; Method: 30 steps of Newton's method g = (g + x/g) / 2, starting from (x + 1) / 2.
@@ -2366,6 +2613,13 @@ __ln:
 ; @returns __sqrt_y
 ; @0tick
 __sqrt:
+    ; create the timers (see the top of this file)
+    mul __sqrt_a, 1
+    mul __sqrt_g, 1
+    mul __sqrt_q, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __sqrt_y, 1
     mov __sqrt_a, __sqrt_x      | resmode:+
     mov __sqrt_g, __sqrt_a
     div __sqrt_g, 2
@@ -2468,29 +2722,53 @@ __sqrt:
 
 ; __sincos_s = sin(__sincos_x), __sincos_c = cos(__sincos_x).
 ; Method: x = j * pi/2 + r with |r| <= pi/4, sin(r) and cos(r) from their Taylor series, then rotated by j quarter turns.
-; Accurate to about 1e-7 for |x| up to a million, and 7e-7 up to 9,999,999.
+; The error is about 1e-16, for every x up to 9,999,999.
 ; @param __sincos_x
 ; @returns __sincos_s, __sincos_c
 ; @0tick
 __sincos:
+    ; create the timers (see the top of this file)
+    mul __sincos_r, 1
+    mul __sincos_r2, 1
+    mul __sincos_sr, 1
+    mul __sincos_z, 1
+    mul __sincos_cr, 1
+    mul __sincos_t1, 1
+    mul __sincos_t2, 1
+    mul __sincos_s, 1
+    mul __sincos_c, 1
     ; j = round(x / (pi/2))
     mov __k, 6366                           ; 2 / pi
     mul __k, 100000
     add __k, 19772
     mul __sincos_j, __sincos_x, __k | itemmod:1000000000 divmod:true resmode:round
-    ; r = x - j * pi/2. the product is never stored, so only the (small) result is rounded
-    mov __k, 15707                          ; pi/2 = 1.570796327 - 0.205e-9
-    mul __k, 100000
-    add __k, 96327
+    ; r = x - j * pi/2, in two steps, so that only the (small) result is rounded
+    mov __kt, 5800                          ; pi/2 = kt + kt2, where j * kt is exact
+    div __kt, 8192
+    add __kt, 102943
+    div __kt, 65536
+    mov __kt2, 100748                       ; the rest of pi/2
+    div __kt2, 131072
+    add __kt2, 49716
+    div __kt2, 131072
+    add __kt2, 69812
+    div __kt2, 65536
+    div __kt2, 65536
+    div __kt2, 16384
     mov __sincos_r, __sincos_x
-    mul __sincos_r, __sincos_j, __k | iter:- itemmod:1000000000 divmod:true
-    mov __kt, 0.205
-    mul __sincos_r, __sincos_j, __kt | iter:+ itemmod:1000000000 divmod:true
+    mul __sincos_r, __sincos_j, __kt | iter:-
+    mul __sincos_r, __sincos_j, __kt2 | iter:-
     mul __sincos_r2, __sincos_r, __sincos_r
     mov __one, 1
-    ; sin(r) = r(1 - r^2/(2*3)(1 - r^2/(4*5)(... (1 - r^2/(10*11)))))
-    mov __sincos_sr, __sincos_r2 | itemmod:110 divmod:true
+    ; sin(r) = r(1 - r^2/(2*3)(1 - r^2/(4*5)(... (1 - r^2/(16*17)))))
+    mov __sincos_sr, __sincos_r2 | itemmod:272 divmod:true
     sub __sincos_sr, __one, __sincos_sr
+    mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:210 divmod:true
+    sub __sincos_sr, __one, __sincos_z
+    mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:156 divmod:true
+    sub __sincos_sr, __one, __sincos_z
+    mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:110 divmod:true
+    sub __sincos_sr, __one, __sincos_z
     mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:72 divmod:true
     sub __sincos_sr, __one, __sincos_z
     mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:42 divmod:true
@@ -2500,9 +2778,15 @@ __sincos:
     mul __sincos_z, __sincos_sr, __sincos_r2 | itemmod:6 divmod:true
     sub __sincos_sr, __one, __sincos_z
     mul __sincos_sr, __sincos_r
-    ; cos(r) = 1 - r^2/(1*2)(1 - r^2/(3*4)(... (1 - r^2/(11*12))))
-    mov __sincos_cr, __sincos_r2 | itemmod:132 divmod:true
+    ; cos(r) = 1 - r^2/(1*2)(1 - r^2/(3*4)(... (1 - r^2/(17*18))))
+    mov __sincos_cr, __sincos_r2 | itemmod:306 divmod:true
     sub __sincos_cr, __one, __sincos_cr
+    mul __sincos_z, __sincos_cr, __sincos_r2 | itemmod:240 divmod:true
+    sub __sincos_cr, __one, __sincos_z
+    mul __sincos_z, __sincos_cr, __sincos_r2 | itemmod:182 divmod:true
+    sub __sincos_cr, __one, __sincos_z
+    mul __sincos_z, __sincos_cr, __sincos_r2 | itemmod:132 divmod:true
+    sub __sincos_cr, __one, __sincos_z
     mul __sincos_z, __sincos_cr, __sincos_r2 | itemmod:90 divmod:true
     sub __sincos_cr, __one, __sincos_z
     mul __sincos_z, __sincos_cr, __sincos_r2 | itemmod:56 divmod:true
@@ -2541,6 +2825,23 @@ __sincos:
 ; @returns __atan_y
 ; @0tick
 __atan:
+    ; create the timers (see the top of this file)
+    mul __atan_a, 1
+    mul __atan_sign, 1
+    mul __atan_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __atan_rec, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __atan_b, 1
+    mul __atan_den, 1
+    mul __atan_c, 1
+    mul __atan_cc, 1
+    mul __atan_p, 1
+    mul __atan_z, 1
+    mul __atan_y, 1
     mov __atan_a, __atan_x      | resmode:+
     div __atan_sign, __atan_x, __atan_a     ; sign of x
     mov __atan_d, __atan_a
@@ -2551,8 +2852,8 @@ __atan:
     add __ts3, 1
     div __atan_inv, __ts2, __ts3 | resmode:ceil
     mul __atan_rec, __atan_inv, __atan_a
-    add __atan_rec, 1
-    sub __atan_rec, __atan_inv              ; |x| if |x| > 1, else 1, so that 1/rec is never huge
+    sub __atan_rec, __atan_inv              ; (first, so that it can't go over the timer limit)
+    add __atan_rec, 1                       ; |x| if |x| > 1, else 1, so that 1/rec is never huge
     mov __one, 1
     div __atan_rec, __one, __atan_rec
     mul __ts4, __atan_inv, __atan_rec       ; b = |x| <= 1 ? |x| : 1/|x|
@@ -2566,22 +2867,38 @@ __atan:
     mov __ts3, __ts2
     add __ts3, 1
     div __atan_red, __ts2, __ts3 | resmode:ceil
-    mov __k, 17320                          ; sqrt(3)
-    mul __k, 100000
-    add __k, 50808
+    mov __kt, 80345                         ; sqrt(3)
+    div __kt, 131072
+    add __kt, 4906
+    div __kt, 131072
+    add __kt, 89355
+    div __kt, 131072
+    add __kt, 113511
+    div __kt, 65536
     mov __atan_num, -1
-    mul __atan_num, __atan_b, __k | iter:+ itemmod:1000000000 divmod:true
-    mov __atan_den, __atan_b
-    add __atan_den, __k         | itemmod:1000000000 divmod:true
+    mul __atan_num, __atan_b, __kt | iter:+
+    add __atan_den, __atan_b, __kt
     div __atan_num, __atan_den
     mul __ts4, __atan_red, __atan_num       ; __atan_c = __atan_red ? __atan_num : __atan_b
     mul __ts5, __atan_red, __atan_b
     sub __ts5, __atan_b, __ts5
     add __atan_c, __ts4, __ts5
-    ; atan(c) = c(1 - c^2/3 + c^4/5 - ... - c^14/15), error below 2e-10
+    ; atan(c) = c(1 - c^2/3 + c^4/5 - ... - c^26/27), error below 1e-17
     mul __atan_cc, __atan_c, __atan_c
     mov __one, 1
-    mov __atan_p, __one         | itemmod:-15 divmod:true
+    mov __atan_p, __one         | itemmod:-27 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:25 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:-23 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:21 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:-19 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:17 divmod:true
+    mul __atan_p, __atan_cc
+    add __atan_p, __one         | itemmod:-15 divmod:true
     mul __atan_p, __atan_cc
     add __atan_p, __one         | itemmod:13 divmod:true
     mul __atan_p, __atan_cc
@@ -2597,15 +2914,16 @@ __atan:
     mul __atan_p, __atan_cc
     add __atan_p, __one
     mul __atan_p, __atan_c
-    mov __k, 5235                           ; pi/6
-    mul __k, 100000
-    add __k, 98776
-    mul __atan_p, __atan_red, __k | iter:+ itemmod:1000000000 divmod:true
-    mov __k, 15707                          ; pi/2
-    mul __k, 100000
-    add __k, 96327
-    mov __atan_z, __atan_p      | itemmod:-1
-    add __atan_z, __k           | itemmod:1000000000 divmod:true ; pi/2 - atan(c)
+    mov __kt, 9036                          ; pi/2
+    div __kt, 131072
+    add __kt, 68422
+    div __kt, 131072
+    add __kt, 92808
+    div __kt, 131072
+    add __kt, 102943
+    div __kt, 65536
+    mul __atan_p, __atan_red, __kt | iter:+ itemmod:3 divmod:true ; + pi/6
+    sub __atan_z, __kt, __atan_p            ; pi/2 - atan(c)
     mul __ts4, __atan_inv, __atan_z         ; __atan_p = __atan_inv ? __atan_z : __atan_p
     mul __ts5, __atan_inv, __atan_p
     sub __ts5, __atan_p, __ts5
@@ -2619,6 +2937,21 @@ __atan:
 ; @returns __atan2_out
 ; @0tick
 __atan2:
+    ; create the timers (see the top of this file)
+    mul __atan2_ax, 1
+    mul __atan2_ay, 1
+    mul __atan2_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __atan2_max, 1
+    mul __atan2_min, 1
+    mul __atan_x, 1
+    mul __atan2_z, 1
+    mul __atan2_base, 1
+    mul __atan2_out, 1
     mov __atan2_ax, __atan2_x   | resmode:+
     mov __atan2_ay, __atan2_y   | resmode:+
     sub __atan2_d, __atan2_ay, __atan2_ax
@@ -2637,11 +2970,8 @@ __atan2:
     add __atan2_min, __ts4, __ts5
     div __atan_x, __atan2_min, __atan2_max
     spawn __atan                | ordered:false delay:0
-    mov __k, 15707                          ; pi/2
-    mul __k, 100000
-    add __k, 96327
-    mov __atan2_z, __atan_y     | itemmod:-1
-    add __atan2_z, __k          | itemmod:1000000000 divmod:true
+    ; kt is still pi/2, from __atan
+    sub __atan2_z, __kt, __atan_y
     mul __ts4, __atan2_big, __atan2_z       ; atan(|y| / |x|)
     mul __ts5, __atan2_big, __atan_y
     sub __ts5, __atan_y, __ts5
@@ -2675,18 +3005,12 @@ __atan2:
     mov __atan2_ys, __atan2_yneg | itemmod:-2
     add __atan2_ys, 1                       ; 1 if y >= 0, -1 if y < 0
     ; x > 0: atan(y/x). x < 0: atan(y/x) + pi (y >= 0) or - pi (y < 0). x == 0: sign(y) * pi/2
-    mov __k, 3141                           ; pi (* 10^8, since 10^9 would not fit)
-    mul __k, 100000
-    add __k, 59265
     mov __atan2_z, __atan2_base
-    mul __atan2_z, __atan2_ys, __k | iter:+ itemmod:100000000 divmod:true
+    mul __atan2_z, __atan2_ys, __kt | iter:+ itemmod:2 ; + pi
     mul __atan2_z, __atan2_xneg
     mul __atan2_out, __atan2_xpos, __atan2_base
     add __atan2_out, __atan2_z
-    mov __k, 15707                          ; pi/2
-    mul __k, 100000
-    add __k, 96327
-    mul __atan2_z, __atan2_sy, __k | itemmod:1000000000 divmod:true
+    mul __atan2_z, __atan2_sy, __kt
     mul __atan2_z, __atan2_xzero
     add __atan2_out, __atan2_z
 
@@ -2696,6 +3020,19 @@ __atan2:
 ; @returns __expm1_y
 ; @0tick
 __expm1:
+    ; create the timers (see the top of this file)
+    mul __expm1_a, 1
+    mul __expm1_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __expm1_xs, 1
+    mul __expm1_series, 1
+    mul __exp_x, 1
+    mul __expm1_big, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __expm1_y, 1
     mov __expm1_a, __expm1_x    | resmode:+
     mov __expm1_d, __expm1_a    | itemmod:-1
     add __expm1_d, 0.5
@@ -2705,7 +3042,19 @@ __expm1:
     add __ts3, 1
     div __expm1_small, __ts2, __ts3 | resmode:ceil
     mul __expm1_xs, __expm1_small, __expm1_x ; 0 when the series isn't used, so that it can't overflow
-    mov __expm1_series, __expm1_xs | itemmod:10 divmod:true
+    mov __expm1_series, __expm1_xs | itemmod:16 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:15 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:14 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:13 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:12 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:11 divmod:true
+    add __expm1_series, 1
+    mul __expm1_series, __expm1_xs | itemmod:10 divmod:true
     add __expm1_series, 1
     mul __expm1_series, __expm1_xs | itemmod:9 divmod:true
     add __expm1_series, 1
@@ -2739,6 +3088,16 @@ __expm1:
 ; @returns __log1p_y
 ; @0tick
 __log1p:
+    ; create the timers (see the top of this file)
+    mul __log1p_u, 1
+    mul __ln_x, 1
+    mul __log1p_d, 1
+    mul __log1p_w, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __log1p_y, 1
     mov __log1p_u, __log1p_x
     add __log1p_u, 1
     mov __ln_x, __log1p_u
@@ -2763,6 +3122,19 @@ __log1p:
 ; @returns __hypot_y
 ; @0tick
 __hypot:
+    ; create the timers (see the top of this file)
+    mul __hypot_aa, 1
+    mul __hypot_ab, 1
+    mul __hypot_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __ts4, 1
+    mul __ts5, 1
+    mul __hypot_max, 1
+    mul __hypot_min, 1
+    mul __sqrt_x, 1
+    mul __hypot_y, 1
     mov __hypot_aa, __hypot_a   | resmode:+
     mov __hypot_ab, __hypot_b   | resmode:+
     sub __hypot_d, __hypot_aa, __hypot_ab
@@ -2791,6 +3163,12 @@ __hypot:
 ; @returns __cbrt_y
 ; @0tick
 __cbrt:
+    ; create the timers (see the top of this file)
+    mul __cbrt_a, 1
+    mul __cbrt_sign, 1
+    mul __cbrt_g, 1
+    mul __cbrt_q, 1
+    mul __cbrt_y, 1
     mov __cbrt_a, __cbrt_x      | resmode:+
     div __cbrt_sign, __cbrt_x, __cbrt_a     ; sign of x (0 for x = 0, which makes the result 0)
     mov __cbrt_g, __cbrt_a
@@ -3024,6 +3402,19 @@ __cbrt:
 ; @returns __asincos_s, __asincos_c
 ; @0tick
 __asincos:
+    ; create the timers (see the top of this file)
+    mul __asincos_t, 1
+    mul __asincos_d, 1
+    mul __ts1, 1
+    mul __ts2, 1
+    mul __ts3, 1
+    mul __asincos_g, 1
+    mul __sqrt_x, 1
+    mul __asincos_cos, 1
+    mul __atan2_y, 1
+    mul __atan2_x, 1
+    mul __asincos_s, 1
+    mul __asincos_c, 1
     mov __asincos_t, __asincos_x
     mov __asincos_d, __asincos_t
     sub __asincos_d, 1
