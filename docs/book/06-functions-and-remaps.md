@@ -232,7 +232,7 @@ nothing:
 In the remap, `fizz`, `buzz` and `nothing` are routine names, which stand for their groups.
 
 > [!NOTE]
-> GD only lets a routine run once at a time *with the same remaps*. A spawn with different remaps counts as a different configuration (see [style guide, 2.3](../style-guide.md#23-a-routine-cant-0-tick-itself)).
+> If a function spawns other routines, calling it several times in one tick can fail, because GD ignores some repeated spawns. Remaps decide which ones. [Edge case 1](edge_cases/01-multiple-routine-spawns.md) explains the rule and the fix.
 
 ## 6.7. Nested remaps
 Remaps carry through nested spawns. If routine A is spawned with `remap: {c1 = c2}` and A spawns B with `remap: {c2 = c3}`, then B sees `c3` wherever it uses `c1`. This is easy to lose track of when one function calls another.
@@ -324,7 +324,7 @@ toggle:
     mul switch, -1
     add switch, 1
 ```
-The two calls use different remaps, so they don't block each other even if they happen on the same tick.
+`toggle` doesn't spawn anything, so the two calls don't block each other even if they happen on the same tick.
 
 
 The routines in this chapter live in the same file as the program that uses them. In the next chapter, you will move them into libraries that any program can import.

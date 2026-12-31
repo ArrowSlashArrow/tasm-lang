@@ -35,7 +35,7 @@ The standard library and the programs in `example_programs/` follow this guide. 
 # Part 1: Formatting
 
 ## 1. Indent instructions with 4 spaces
-```x86asm
+```nasm
 routine:
     instruction
     instruction
@@ -44,7 +44,7 @@ routine:
 ## 2. Write instructions and arguments in lowercase
 Instructions, item literals and group literals are case-insensitive, so lowercase is easier to type and read.
 
-```x86asm
+```nasm
     mov c1, c2
     add c3, c4
     spawn g5
@@ -55,7 +55,7 @@ Built-in names such as `POINTS` and `COLL_P1` must stay uppercase, because the c
 ## 3. Line flags up in a column
 Keep flags visibly separate from the instruction. Within a routine, put the `|` of every line in the same column where possible. When an instruction is very long, it's fine to push its flags further to the right.
 
-```x86asm
+```nasm
 routine:
     mov c1, c2                  | itemmod:0.5
     fldiv c1, c2, c3            | iter:+ resmode:floor
@@ -68,7 +68,7 @@ For the `*mode` flags (`resmode`, `finmode`, `lmode`, `rmode`), write the full n
 ## 5. Name magic values with aliases
 A "magic value" is a number or ID whose meaning isn't obvious from the code. Give each one a name in `_init` with `alias`:
 
-```x86asm
+```nasm
 _init:
     alias magic_number, 123.45
     alias magic_group,  g1337
@@ -117,7 +117,7 @@ A level can only have 9,999 groups, and a program shouldn't use all of them: the
 ### 1.1. Prefer instant branching where you can
 Instant branches use no extra groups, and their targets start running sooner:
 
-```x86asm
+```nasm
     ise target, c1, c2      ; instant: 0 extra groups
     se  target, c1, c2      ; regular: 1 extra group
 ```
@@ -127,7 +127,7 @@ The catch is that the target is *not* spawn ordered. Its instructions run in one
 ### 1.2. Prefer branchless logic
 Branches cost groups. Consider a `sign` function, which returns `-1` if `x` is negative, `1` if `x` is positive, and `0` if `x` is 0. A traditional approach would look like this:
 
-```x86asm
+```nasm
 ; x is in c1, the result goes in c2
 sign:
     ife sign_return_zero, sign_check_positive, c1, 0
@@ -149,7 +149,7 @@ This uses **five** groups, one per routine, for a single small function.
 
 The sign function can also be written as `(0 < x) - (x < 0)`: two comparisons and a subtraction. The standard library's `compare` module has branchless comparisons, which return `1` or `0` in `c3` instead of spawning a routine. Using them:
 
-```x86asm
+```nasm
 sign:
     mov c2, 0                   ; use the result item to hold 0 for the comparisons
     spawn compare::greater      | ordered:false delay:0     ; c3 = (c1 > c2), i.e. 0 < x
@@ -160,7 +160,7 @@ sign:
 
 This uses three groups: `sign`, `compare::greater` and `compare::less`. To get down to a single group, *inline* the comparisons, i.e. copy their instructions into `sign`:
 
-```x86asm
+```nasm
 sign:
     mov c2, 0                   ; use the result item to hold 0 for the comparisons
     ; c3 = (c1 > c2): d / (|d| * 2) + 0.5, where d = c1 - c2
@@ -189,13 +189,13 @@ To 0-tick a routine, spawn it with both `ordered:false` and `delay:0`:
 
 Instant branches (`ise`, `ife`, ...) also run their target this way.
 
-```x86asm
+```nasm
     spawn modulus               | ordered:false delay:0
 ```
 
 Whenever a routine *can* be 0-ticked, it should be. If a routine can't be (because it needs specific timing, or calls a routine that can't be 0-ticked), say so in a comment above it:
 
-```x86asm
+```nasm
 ; computes c3 = c1 mod c2 (from stdlib/math.tasm)
 modulus:
     div c3, c1, c2              | resmode:floor
@@ -213,12 +213,12 @@ increment_with_delay:
 A routine won't work correctly when 0-ticked if it:
 - **waits.** `nop`, `wait` and `waits` do nothing in a 0-ticked routine, since everything happens in one tick.
 - **calls a routine that can't be 0-ticked.**
-- **loops or recurses,** i.e. spawns a routine that is already running with the same remaps (see 2.3).
+- **loops or recurses,** i.e. spawns itself, directly or through another routine (see 2.3).
 
 ### 2.2. How a 0-ticked call runs
 When a routine spawns another routine with `ordered:false delay:0` (or an instant branch), the spawned routine runs **right away**, and the spawner continues once it has finished. The call behaves as if the routine's instructions were pasted in at that point:
 
-```x86asm
+```nasm
 runner:
     mov c1, 1
     mov c2, 2
@@ -230,7 +230,7 @@ helper:
     div c3, 2
 ```
 behaves like:
-```x86asm
+```nasm
 runner:
     mov c1, 1
     mov c2, 2
@@ -244,9 +244,9 @@ runner:
 This only applies to 0-ticked calls. A normal `spawn` starts the routine about one tick later, while the spawner carries on.
 
 ### 2.3. A routine can't 0-tick itself
-In a 0-ticked chain, spawn only routines that can be 0-ticked. Also, a routine can only be spawned if it isn't *already running* with the same remaps:
+In a 0-ticked chain, spawn only routines that can be 0-ticked. Also, GD ignores a spawn instruction that repeats within one tick:
 
-```x86asm
+```nasm
 helper:
     mov c1, 1
 
@@ -254,17 +254,16 @@ works:
     spawn helper                | ordered:false delay:0
     spawn helper                | ordered:false delay:0
     spawn helper                | ordered:false delay:0
-    ; fine: each call to `helper` finishes before the next one starts,
-    ; so there is never more than one copy of it running
+    ; fine: these are three different spawn instructions, and `helper` spawns nothing itself
 
 doesnt_work:
     spawn helper                | ordered:false delay:0
-    spawn doesnt_work           | ordered:false delay:0     ; ignored: `doesnt_work` is already running
+    spawn doesnt_work           | ordered:false delay:0     ; ignored when it repeats
 ```
 
-`doesnt_work` tries to recurse: it spawns itself while it's still running, and GD ignores that spawn.
+`doesnt_work` tries to recurse. Its last line is a single spawn instruction, which can only run once per tick, so the recursion stops after the second run. Adding a remap to that line allows one more run, but not a loop.
 
-Adding a remap counts as a different configuration, so it lets the routine be spawned once more, even with a remap that changes nothing in practice (such as `123 = 456`). Spawning it a third time with the same remap is ignored again, since that configuration is already running.
+The same rule affects routines that are called several times in one tick and spawn something themselves. Give those calls `noremap:true` and a remap. [Edge case 1](book/edge_cases/01-multiple-routine-spawns.md) has the exact rule and its limits.
 
 To loop, leave a tick between iterations. Spawn the next iteration with a normal `spawn` (which has a delay of about one tick), so that the current iteration has finished by the time the next one starts. `collatz.tasm` does this in its `next_iteration` routine.
 
@@ -274,7 +273,7 @@ The `start` IOBlock spawns `_start` with spawn ordered enabled. To turn that off
 ## 3. Pass arguments with remaps
 To give a routine its inputs, prefer remapping its items over copying values into temporary items:
 
-```x86asm
+```nasm
 ; uses `modulus` from section 2, which reads c1 and c2 and writes c3
 routine:
     ; assume that these aliases are defined in _init
@@ -289,7 +288,7 @@ Remaps can also save groups, since one routine can be reused for different items
 ### 3.1. Remaps carry through nested spawns
 Remaps can themselves be remapped:
 
-```x86asm
+```nasm
 _start:
     spawn helper1               | remap: {c1 = c2}
 
@@ -300,7 +299,7 @@ helper1:
 `helper1` sees `c2` wherever it uses `c1`. When it spawns `helper2`, `c2` is remapped again, so `helper2` ends up seeing `c3` wherever it uses `c1`.
 
 This remap chain collapses down to the following logically:
-```x86asm
+```nasm
 _start:
     spawn helper2               | remap: {c1 = c3}
 ```
