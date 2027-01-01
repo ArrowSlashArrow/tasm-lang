@@ -1,17 +1,25 @@
 ; Debug pulses
 
-; assertions flash background green if true
-
-; assert that c1 == c2
+; Pulses background green if `a == b`, otherwise pulses background red.
+; @param c1 a
+; @param c2 b
+; @0tick
 assert_eq_int:
-    ife __ok, __fail, c1, c2
+    ife ok, fail, c1, c2
 
-; assert that t1 == t2
+; Pulses background green if `a == b`, otherwise pulses background red.
+; @param t1 a
+; @param t2 b
+; @0tick
 assert_eq_float:
-    ife __ok, __fail, t1, t2
+    ife ok, fail, t1, t2
 
-__ok:   ; pulse green
+; Pulses background green.
+; @0tick
+ok:
     rawtrg 1,1006,2,105,3,255,36,1,51,1000,47,0.2,210,1,7,0,8,255,9,0
 
-__fail:  ; pulse red
+; Pulses background red.
+; @0tick
+fail:
     rawtrg 1,1006,2,105,3,255,36,1,51,1000,47,0.2,210,1,7,255,8,0,9,0

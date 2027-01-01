@@ -76,7 +76,9 @@ In release mode, `fast` takes about 2 ticks per step: `add` fires on the first t
 `ioblock stop_all, 1, stop` places a second block, labelled **stop**, next to the **start** block. Touching it spawns `stop_all`, which **kills** both loops. [Chapter 8](08-the-level.md) covers IOBlocks in detail. The comments above `fast` and `slow` follow the style guide's rule of marking routines that can't be 0-ticked; [chapter 5](05-fast-code.md) explains what that means.
 
 > [!NOTE]
-> A routine that is already running can't be started again: GD ignores the spawn. Spawning a routine from itself works as long as the spawn is the routine's last instruction. Thanks to the spawn delay, the current run has finished by the time the new one starts.
+> When a routine spawns itself, make the spawn its last instruction. Thanks to the spawn delay, the current run has finished by the time the new one starts. Otherwise the two runs can overlap.
+>
+> Spawning a routine several times within the *same* tick has its own rules, see [edge case 1](edge_cases/01-multiple-routine-spawns.md).
 
 ## 3.4. Waiting
 | Instruction | Waits |

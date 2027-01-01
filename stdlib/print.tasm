@@ -1,0 +1,228 @@
+; Support for printing messages with characters.
+;
+; This library uses the font in `font.tasm` to print its characters and it does so by looking at a slice of memory. See `print::print_chars`.
+; Since strings are generally of variable length, it is necessary to use memory. The payload's bytes must be loaded when `print_chars` gets to them.
+;
+; This API prints persistent characters that DO NOT GO AWAY! - their duration and lifetime are set to be longer than 24 hours.
+;
+; You can print all chars 0x20-0xaf, and \a, \n, \r.
+;
+; Note: to print a newline, you must use \r\n to go back to the start of the line and to a new line.
+
+_init:
+    import font
+    import mem_13bit
+
+    alias __print_char_0d, font::reset_cursor_x ; carriage return \r
+    alias __print_char_0a, font::cursor_down    ; newline \n
+
+    alias __cursor_mut, c9903
+    alias cursor_char, c9904
+    alias __string_end, c9905
+    alias string_start, c9906
+    alias string_len, c9907
+
+    ; camera guide for cursor [32x18]
+    include 1,2016,2,960,3,690,57,9800,155,1,36,1,371,0.59,506,1;
+
+
+; Prints the character at `print::cursor_char`.
+;
+; After calling this function, it is safe to immediately call `font::cursor_forward` in an ordered routine.
+;
+; **Note:** you must wait for at least 2 ticks after moving the cursor for this character to print in the correct location.
+; @param print::cursor_char Character to print
+; @0tick
+print_char:
+    ise __print_char_0d, cursor_char, 0x0d
+    ise __print_char_0a, cursor_char, 0x0a
+    ise __print_bell, cursor_char, 0x07
+    ise font::print_char_20, cursor_char, 0x20
+    ise font::print_char_21, cursor_char, 0x21
+    ise font::print_char_22, cursor_char, 0x22
+    ise font::print_char_23, cursor_char, 0x23
+    ise font::print_char_24, cursor_char, 0x24
+    ise font::print_char_25, cursor_char, 0x25
+    ise font::print_char_26, cursor_char, 0x26
+    ise font::print_char_27, cursor_char, 0x27
+    ise font::print_char_28, cursor_char, 0x28
+    ise font::print_char_29, cursor_char, 0x29
+    ise font::print_char_2a, cursor_char, 0x2a
+    ise font::print_char_2b, cursor_char, 0x2b
+    ise font::print_char_2c, cursor_char, 0x2c
+    ise font::print_char_2d, cursor_char, 0x2d
+    ise font::print_char_2e, cursor_char, 0x2e
+    ise font::print_char_2f, cursor_char, 0x2f
+    ise font::print_char_30, cursor_char, 0x30
+    ise font::print_char_31, cursor_char, 0x31
+    ise font::print_char_32, cursor_char, 0x32
+    ise font::print_char_33, cursor_char, 0x33
+    ise font::print_char_34, cursor_char, 0x34
+    ise font::print_char_35, cursor_char, 0x35
+    ise font::print_char_36, cursor_char, 0x36
+    ise font::print_char_37, cursor_char, 0x37
+    ise font::print_char_38, cursor_char, 0x38
+    ise font::print_char_39, cursor_char, 0x39
+    ise font::print_char_3a, cursor_char, 0x3a
+    ise font::print_char_3b, cursor_char, 0x3b
+    ise font::print_char_3c, cursor_char, 0x3c
+    ise font::print_char_3d, cursor_char, 0x3d
+    ise font::print_char_3e, cursor_char, 0x3e
+    ise font::print_char_3f, cursor_char, 0x3f
+    ise font::print_char_40, cursor_char, 0x40
+    ise font::print_char_41, cursor_char, 0x41
+    ise font::print_char_42, cursor_char, 0x42
+    ise font::print_char_43, cursor_char, 0x43
+    ise font::print_char_44, cursor_char, 0x44
+    ise font::print_char_45, cursor_char, 0x45
+    ise font::print_char_46, cursor_char, 0x46
+    ise font::print_char_47, cursor_char, 0x47
+    ise font::print_char_48, cursor_char, 0x48
+    ise font::print_char_49, cursor_char, 0x49
+    ise font::print_char_4a, cursor_char, 0x4a
+    ise font::print_char_4b, cursor_char, 0x4b
+    ise font::print_char_4c, cursor_char, 0x4c
+    ise font::print_char_4d, cursor_char, 0x4d
+    ise font::print_char_4e, cursor_char, 0x4e
+    ise font::print_char_4f, cursor_char, 0x4f
+    ise font::print_char_50, cursor_char, 0x50
+    ise font::print_char_51, cursor_char, 0x51
+    ise font::print_char_52, cursor_char, 0x52
+    ise font::print_char_53, cursor_char, 0x53
+    ise font::print_char_54, cursor_char, 0x54
+    ise font::print_char_55, cursor_char, 0x55
+    ise font::print_char_56, cursor_char, 0x56
+    ise font::print_char_57, cursor_char, 0x57
+    ise font::print_char_58, cursor_char, 0x58
+    ise font::print_char_59, cursor_char, 0x59
+    ise font::print_char_5a, cursor_char, 0x5a
+    ise font::print_char_5b, cursor_char, 0x5b
+    ise font::print_char_5c, cursor_char, 0x5c
+    ise font::print_char_5d, cursor_char, 0x5d
+    ise font::print_char_5e, cursor_char, 0x5e
+    ise font::print_char_5f, cursor_char, 0x5f
+    ise font::print_char_60, cursor_char, 0x60
+    ise font::print_char_61, cursor_char, 0x61
+    ise font::print_char_62, cursor_char, 0x62
+    ise font::print_char_63, cursor_char, 0x63
+    ise font::print_char_64, cursor_char, 0x64
+    ise font::print_char_65, cursor_char, 0x65
+    ise font::print_char_66, cursor_char, 0x66
+    ise font::print_char_67, cursor_char, 0x67
+    ise font::print_char_68, cursor_char, 0x68
+    ise font::print_char_69, cursor_char, 0x69
+    ise font::print_char_6a, cursor_char, 0x6a
+    ise font::print_char_6b, cursor_char, 0x6b
+    ise font::print_char_6c, cursor_char, 0x6c
+    ise font::print_char_6d, cursor_char, 0x6d
+    ise font::print_char_6e, cursor_char, 0x6e
+    ise font::print_char_6f, cursor_char, 0x6f
+    ise font::print_char_70, cursor_char, 0x70
+    ise font::print_char_71, cursor_char, 0x71
+    ise font::print_char_72, cursor_char, 0x72
+    ise font::print_char_73, cursor_char, 0x73
+    ise font::print_char_74, cursor_char, 0x74
+    ise font::print_char_75, cursor_char, 0x75
+    ise font::print_char_76, cursor_char, 0x76
+    ise font::print_char_77, cursor_char, 0x77
+    ise font::print_char_78, cursor_char, 0x78
+    ise font::print_char_79, cursor_char, 0x79
+    ise font::print_char_7a, cursor_char, 0x7a
+    ise font::print_char_7b, cursor_char, 0x7b
+    ise font::print_char_7c, cursor_char, 0x7c
+    ise font::print_char_7d, cursor_char, 0x7d
+    ise font::print_char_7e, cursor_char, 0x7e
+    ise font::print_char_7f, cursor_char, 0x7f
+    ise font::print_char_80, cursor_char, 0x80
+    ise font::print_char_81, cursor_char, 0x81
+    ise font::print_char_82, cursor_char, 0x82
+    ise font::print_char_83, cursor_char, 0x83
+    ise font::print_char_84, cursor_char, 0x84
+    ise font::print_char_85, cursor_char, 0x85
+    ise font::print_char_86, cursor_char, 0x86
+    ise font::print_char_87, cursor_char, 0x87
+    ise font::print_char_88, cursor_char, 0x88
+    ise font::print_char_89, cursor_char, 0x89
+    ise font::print_char_8a, cursor_char, 0x8a
+    ise font::print_char_8b, cursor_char, 0x8b
+    ise font::print_char_8c, cursor_char, 0x8c
+    ise font::print_char_8d, cursor_char, 0x8d
+    ise font::print_char_8e, cursor_char, 0x8e
+    ise font::print_char_8f, cursor_char, 0x8f
+    ise font::print_char_90, cursor_char, 0x90
+    ise font::print_char_91, cursor_char, 0x91
+    ise font::print_char_92, cursor_char, 0x92
+    ise font::print_char_93, cursor_char, 0x93
+    ise font::print_char_94, cursor_char, 0x94
+    ise font::print_char_95, cursor_char, 0x95
+    ise font::print_char_96, cursor_char, 0x96
+    ise font::print_char_97, cursor_char, 0x97
+    ise font::print_char_98, cursor_char, 0x98
+    ise font::print_char_99, cursor_char, 0x99
+    ise font::print_char_9a, cursor_char, 0x9a
+    ise font::print_char_9b, cursor_char, 0x9b
+    ise font::print_char_9c, cursor_char, 0x9c
+    ise font::print_char_9d, cursor_char, 0x9d
+    ise font::print_char_9e, cursor_char, 0x9e
+    ise font::print_char_9f, cursor_char, 0x9f
+    ise font::print_char_a0, cursor_char, 0xa0
+    ise font::print_char_a1, cursor_char, 0xa1
+    ise font::print_char_a2, cursor_char, 0xa2
+    ise font::print_char_a3, cursor_char, 0xa3
+    ise font::print_char_a4, cursor_char, 0xa4
+    ise font::print_char_a5, cursor_char, 0xa5
+    ise font::print_char_a6, cursor_char, 0xa6
+    ise font::print_char_a7, cursor_char, 0xa7
+    ise font::print_char_a8, cursor_char, 0xa8
+    ise font::print_char_a9, cursor_char, 0xa9
+    ise font::print_char_aa, cursor_char, 0xaa
+    ise font::print_char_ab, cursor_char, 0xab
+    ise font::print_char_ac, cursor_char, 0xac
+    ise font::print_char_ad, cursor_char, 0xad
+    ise font::print_char_ae, cursor_char, 0xae
+    ise font::print_char_af, cursor_char, 0xaf
+
+; Prints the bell character (`0x07`), which makes a sound
+; @0tick
+__print_bell:
+    rawtrg 1,3602,62,1,87,1,36,1,392,20613,404,-2,405,-6,406,1.11,421,1,422,0.5,10,0.5,490,5.145,502,3;
+
+; Prints a string directly from memory. The string does not have to be null-terminated
+; @param print::string_start Address of the first character in memory
+; @param print::string_len Length of the string
+; This routine takes `4x + 1` ticks to execute, where `x` is the length of the string in bytes.
+; @mustwait `4 * print::string_len + 1`
+; @0tick
+print_chars:
+    ; get char -> print it -> wait -> repeat
+    mov __cursor_mut, string_start
+    ~add __string_end, string_start, string_len
+    spawn __print_chars_postinit    | delay:0
+
+; char idx in __cursor_mut
+; not 0-tickable
+__print_chars_postinit:
+    spawn __print_char_fetch        | delay:0 ordered:false
+    spawn font::cursor_forward      | delay:0 ordered:false
+    
+    sl __print_chars_postinit, __cursor_mut, __string_end
+    
+;@0tick
+__print_char_fetch:     ; moved since this part is 0-tickable but the rest of __print_chars_postinit is not
+    mov mem_13bit::ptrpos, __cursor_mut
+    spawn mem_13bit::mem            | ordered:false remap:{ mem_13bit::mem_end = mem_13bit::cread } delay:0
+    mov cursor_char, mem_13bit::cmemreg
+    spawn print_char              | delay:0 ordered:false
+    add __cursor_mut, 1
+
+; Positions and zooms the camera to be positioned on the cursor.
+;@0tick
+setup_tty_camera:
+    rawtrg 1,1913,2,-75,3,15,36,1,371,0.59,10,0,30,0,85,2;
+    rawtrg 1,1914,2,-75,3,45,36,1,85,2,71,9800,213,1;
+
+; Removes the camera setup from the cursor view.
+; @0tick
+exit_tty_camera:
+    rawtrg 1,1913,1,155,1,62,1,87,1,36,1,371,1,10,0,30,0,85,2;
+    rawtrg 1,1914,57,1,155,1,62,1,87,1,36,1,85,2,71,9800,110,1,213,1;

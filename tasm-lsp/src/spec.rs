@@ -1,8 +1,9 @@
 //! Instruction and flag metadata used for completion and hover.
 //!
-//! Instruction argsets come straight from `tasmc::instr::INSTR_SPEC`. Which flags each
-//! instruction reads (and their defaults) is not recorded in the compiler, so it is listed here;
-//! keep it in sync with the `get_flag_value`/`flag_override` calls in `rtasm/src/instr/fns.rs`.
+//! Instruction argsets come straight from `tasmc::instr::INSTR_SPEC`. So do the
+//! flags each instruction reads. Their defaults and descriptions are not recorded in the compiler, so
+//! they are listed here; keep them in sync with the `get_flag_value`/`flag_override` calls in
+//! `rtasm/src/instr/fns.rs`.
 
 use core::slice;
 
@@ -51,6 +52,7 @@ macro_rules! register_flag {
     };
 }
 
+register_flag!(FLAG_GROUPS groups:      "[]",       "Extra groups for the instruction's main trigger, on top of its routine's group: `[group, ...]`.");
 register_flag!(FLAG_ITEMMOD itemmod:    "1, or the number argument", "Modifier applied to the operand. GD caps it at ±1e9 (E0048).");
 register_flag!(FLAG_DIVMOD divmod:      "false (true for `DIV`/`FLDIV` with `Item, Item, Number`)","Divide by the modifier instead of multiplying by it.");
 register_flag!(FLAG_OP op:              "the instruction's operation","Operation that combines the operands.");
@@ -63,6 +65,7 @@ register_flag!(FLAG_LMODE lmode:        "none",     "Rounding/sign mode of the l
 register_flag!(FLAG_RMOD rmod:          "1, or the number argument", "Modifier applied to the right operand. GD caps it at ±1e9 (E0048).");
 register_flag!(FLAG_RMODOP rmodop:      "*",        "Operation that applies `rmod` to the right operand.");
 register_flag!(FLAG_RMODE rmode:        "none",     "Rounding/sign mode of the right operand.");
+register_flag!(FLAG_TOL tol:            "0",        "Tolerance of the comparison.");
 register_flag!(FLAG_ORDERED ordered:    "true",     "Spawn the target group's triggers in order.");
 register_flag!(FLAG_NOREMAP noremap:    "false",    "Reset remaps when spawning the group.");
 register_flag!(FLAG_LNOREMAP lnoremap:  "false",    "Reset remaps when spawning the first group.");
@@ -85,6 +88,8 @@ register_flag!(FLAG_TPAUSED tpaused:    "false",    "Start the timer paused.");
 register_flag!(FLAG_NOVER nover:        "false",    "Don't override the timer's current value.");
 register_flag!(FLAG_EXTRA1 extra1:      "0",        "Extra ID of the event trigger.");
 register_flag!(FLAG_EXTRA2 extra2:      "0",        "Second extra ID of the event trigger.");
+register_flag!(FLAG_NOSPAWN nospawn:    "false",    "Turn off the collision trigger's \"Activate Group\" option.");
+register_flag!(FLAG_ONEXIT onexit:      "false",    "Trigger when the hitboxes stop touching instead of when they touch.");
 // sx: ord, nor, lmo, lmp, lmd, rmo, rmp, rmd
 // fx: tor, for, tnr, fnr, tde, fde, lmo, lmp, lmd, rmo, rmp, rmd
 // ix: lmo, lmp, lmd, rmo, rmp, rmd
@@ -99,6 +104,7 @@ register_flag!(FLAG_UNKNOWN unknown: "???", "Unknown flag");
 /// Returns the FlagInfo for this specific flag
 pub fn get_flag_info(flag: &str) -> &'static FlagInfo {
     match flag {
+        "groups" => &FLAG_GROUPS,
         "itemmod" => &FLAG_ITEMMOD,
         "divmod" => &FLAG_DIVMOD,
         "op" => &FLAG_OP,
@@ -111,6 +117,7 @@ pub fn get_flag_info(flag: &str) -> &'static FlagInfo {
         "rmod" => &FLAG_RMOD,
         "rmodop" => &FLAG_RMODOP,
         "rmode" => &FLAG_RMODE,
+        "tol" => &FLAG_TOL,
         "ordered" => &FLAG_ORDERED,
         "noremap" => &FLAG_NOREMAP,
         "lnoremap" => &FLAG_LNOREMAP,
@@ -133,6 +140,8 @@ pub fn get_flag_info(flag: &str) -> &'static FlagInfo {
         "nover" => &FLAG_NOVER,
         "extra1" => &FLAG_EXTRA1,
         "extra2" => &FLAG_EXTRA2,
+        "nospawn" => &FLAG_NOSPAWN,
+        "onexit" => &FLAG_ONEXIT,
         _ => &FLAG_UNKNOWN,
     }
 }
@@ -144,6 +153,7 @@ pub fn flag_type_name(t: &FlagValueType) -> &'static str {
         FlagValueType::Op => "operator",
         FlagValueType::Dict => "dict",
         FlagValueType::Bool => "bool",
+        FlagValueType::IntList => "list",
     }
 }
 
@@ -305,6 +315,11 @@ mod tests {
                     get_flag_type(flag).is_some(),
                     "flag {flag} is not registered in get_flag_type",
                 );
+                assert_eq!(
+                    get_flag_info(flag).name,
+                    *flag,
+                    "flag {flag} has no description in get_flag_info",
+                );
             }
         }
         for name in [
@@ -316,6 +331,53 @@ mod tests {
                 "{name} is not an instruction"
             );
         }
+    }
+
+    /// The VS Code grammar (../vscode-ext/syntaxes/tasm.tmLanguage.json) highlights a fixed list of
+    /// mnemonics, and marks every other one as unknown. It has to list exactly the compiler's.
+    #[test]
+    fn grammar_matches_compiler() {
+        use std::collections::BTreeSet;
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../vscode-ext/syntaxes/tasm.tmLanguage.json"
+        );
+        let grammar: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("grammar not found"))
+                .unwrap();
+
+        fn begins(v: &serde_json::Value, out: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::String(b)) = map.get("begin") {
+                        out.push(b.clone());
+                    }
+                    map.values().for_each(|v| begins(v, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|v| begins(v, out)),
+                _ => {}
+            }
+        }
+        let mut patterns = vec![];
+        begins(&grammar["repository"], &mut patterns);
+        // mnemonics are written as `(?i:(add|sub|...))` at the start of an instruction rule
+        let in_grammar: BTreeSet<String> = patterns
+            .iter()
+            .filter_map(|b| b.split_once("(?i:(").map(|(_, rest)| rest))
+            .filter_map(|rest| rest.split_once("))").map(|(list, _)| list))
+            .flat_map(|list| list.split('|').map(str::to_lowercase))
+            .collect();
+        let in_compiler: BTreeSet<String> = InstrIdent::ALL
+            .into_iter()
+            .map(|i| format!("{i:?}").to_lowercase())
+            .collect();
+
+        let missing: Vec<_> = in_compiler.difference(&in_grammar).collect();
+        let extra: Vec<_> = in_grammar.difference(&in_compiler).collect();
+        assert!(
+            missing.is_empty() && extra.is_empty(),
+            "update vscode-ext/syntaxes/tasm.tmLanguage.json: missing {missing:?}, not instructions {extra:?}"
+        );
     }
 
     #[test]

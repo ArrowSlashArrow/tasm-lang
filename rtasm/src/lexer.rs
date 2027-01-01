@@ -523,7 +523,8 @@ impl Tasm {
                         format!(
                             "Failed to parse instruction: {n}{} argument is invalid",
                             match n % 10 {
-                                1 if n == 11 => "st",
+                                1 => "st",
+                                _ if n == 11 => "st",
                                 _ if n == 12 || n == 13 => "th",
                                 2 => "nd",
                                 3 => "rd",

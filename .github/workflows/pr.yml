@@ -2,11 +2,9 @@ name: Automatic PR test
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
   pull_request:
-    branches:
-      - master
+    branches: [master]
 
 jobs:
   test:
@@ -24,3 +22,18 @@ jobs:
       - name: run tests
         working-directory: ./rtasm
         run: cargo test --verbose
+
+  no-prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject pre-release versions
+        working-directory: ./rtasm
+        shell: bash
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [[ "${version%%+*}" == *-* ]]; then
+            echo "::error file=Cargo.toml::Pre-release version $version is not allowed on main"
+            exit 1
+          fi
+          echo "OK: $version"

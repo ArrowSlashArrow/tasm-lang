@@ -6,18 +6,30 @@
         [
             "{",
             "}"
+        ],
+        [
+            "[",
+            "]"
         ]
     ],
     "autoClosingPairs": [
         {
             "open": "{",
             "close": "}"
+        },
+        {
+            "open": "[",
+            "close": "]"
         }
     ],
     "surroundingPairs": [
         [
             "{",
             "}"
+        ],
+        [
+            "[",
+            "]"
         ]
     ],
     "indentationRules": {

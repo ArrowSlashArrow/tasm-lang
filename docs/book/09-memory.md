@@ -19,7 +19,7 @@ The result: one routine that reads or writes the counter at any address from 1 t
 | `mem_8bit::ptrpos` | `c257` | the address to access (1 to 256) |
 | `mem_8bit::cmemreg` | `c258` | the counter register |
 | `mem_8bit::tmemreg` | `t258` | the timer register |
-| `mem_8bit::temp` | `c259` | used inside the controller |
+| `mem_8bit::__temp` | `c259` | used inside the controller |
 
 Each access is a spawn of `mem_8bit::mem`, with `mem_8bit::mem_end` remapped to the operation:
 
@@ -31,8 +31,7 @@ Each access is a spawn of `mem_8bit::mem`, with `mem_8bit::mem_end` remapped to 
 | `mem_8bit::twrite` | the timer at `ptrpos` = `tmemreg` |
 
 ## 9.2. Rules for using memory
-- **Compile with `--group-offset 128`**. The controller's remaps shift IDs 1 to 256, groups included. With the offset, every routine gets a group from 129 upwards, out of the way of the first, largest shift.
-- **Keep your own items above 259**, unless they are meant to be memory. Counters 1 to 256 *are* the memory, and 257 to 259 belong to the controller.
+- **Keep your own items above 260**, unless they are meant to be memory. Counters 1 to 256 *are* the memory, and 257 to 260 belong to the controller.
 - **Wait after each access.** The call is spawned with the normal spawn delay, so the result is ready about a tick later. The examples wait 2 slots after every access.
 - **Spawn `mem` exactly as shown:** `spawn mem_8bit::mem | ordered:false remap: {mem_8bit::mem_end = mem_8bit::cread}`, with the operation you want.
 
@@ -45,7 +44,6 @@ This is [`example_programs/memory_basics.tasm`](https://github.com/ArrowSlashArr
 
 ```nasm memory_basics.tasm
 ; Reads and writes counters by address, using the 8-bit memory controller.
-; Compile with: tasmc memory_basics.tasm --group-offset 128
 _init:
     importstd mem_8bit
 
@@ -87,13 +85,12 @@ The Fibonacci sequence starts with 0 and 1, and each number after that is the su
 
 ```nasm fib_in_memory.tasm
 ; Fills addresses 1 to 31 with the Fibonacci numbers 0, 1, 1, 2, 3, 5, ...
-; Compile with: tasmc fib_in_memory.tasm --group-offset 128
 _init:
     importstd mem_8bit
 
     alias ptr,          mem_8bit::ptrpos
     alias reg,          mem_8bit::cmemreg
-    alias older,        c260    ; the first of the two numbers being added
+    alias older,        c261    ; the first of the two numbers being added
     alias LAST_PAIR,    30      ; the last pair starts at this address
     alias ACCESS_TIME,  2       ; slots to wait after each memory access
 
@@ -137,14 +134,13 @@ A list is a run of consecutive addresses. This program looks for a value in a li
 
 ```nasm list_search.tasm
 ; Finds the first address in a list that holds `TARGET`.
-; Compile with: tasmc list_search.tasm --group-offset 128
 _init:
     importstd mem_8bit
 
     alias ptr,          mem_8bit::ptrpos
     alias reg,          mem_8bit::cmemreg
-    alias target,       c260
-    alias found_at,     c261    ; address of the first match, or 0 if there is none
+    alias target,       c261
+    alias found_at,     c262    ; address of the first match, or 0 if there is none
     alias LIST_START,   30
     alias LIST_END,     39
     alias TARGET,       9
@@ -191,7 +187,7 @@ next_item:
 The list is written straight into its counters in `_init`, since its addresses are known in advance. `mov` in `_init` runs once when the level starts.
 
 ## 9.6. Bigger memory
-[`stdlib/mem_14bit.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/stdlib/mem_14bit.tasm) works the same way, with addresses up to 9,999. It needs `--group-offset 8192`, and its routines and registers are documented at the top of the file.
+[`stdlib/mem_13bit.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/stdlib/mem_13bit.tasm) works the same way, with addresses up to 8,192. Its routines and registers are documented at the top of the file.
 
 ## 9.7. Exercises
 1. Add up the list in `list_search.tasm` (the sum is 86).
@@ -200,13 +196,12 @@ The list is written straight into its counters in `_init`, since its addresses a
 
 Solution 1
 ```nasm list_sum.tasm
-; Compile with: tasmc list_sum.tasm --group-offset 128
 _init:
     importstd mem_8bit
 
     alias ptr,          mem_8bit::ptrpos
     alias reg,          mem_8bit::cmemreg
-    alias total,        c260
+    alias total,        c261
     alias LIST_START,   30
     alias LIST_END,     39
     alias ACCESS_TIME,  2
@@ -240,7 +235,6 @@ add_item:
 
 Solution 2
 ```nasm squares.tasm
-; Compile with: tasmc squares.tasm --group-offset 128
 _init:
     import stdlib/mem_8bit
 
@@ -266,14 +260,13 @@ write_square:
 
 Solution 3
 ```nasm list_max.tasm
-; Compile with: tasmc list_max.tasm --group-offset 128
 _init:
     importstd mem_8bit
 
     alias ptr,          mem_8bit::ptrpos
     alias reg,          mem_8bit::cmemreg
-    alias largest,      c260
-    alias difference,   c261
+    alias largest,      c261
+    alias difference,   c262
     alias LIST_START,   30
     alias LIST_END,     39
     alias ACCESS_TIME,  2

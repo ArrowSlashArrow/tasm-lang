@@ -423,7 +423,7 @@ pub fn fits_arg_signature(args: &[TasmValue], sig: &[TasmPrimitive]) -> bool {
     true
 }
 
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Debug)]
 pub struct HandlerArgs<'a> {
     /// Arguments to this function. e.g. Counter(C1), Number(2.5)
     pub args: &'a [TasmValue],
@@ -432,7 +432,7 @@ pub struct HandlerArgs<'a> {
     /// Next available group to use for the objects
     pub curr_group: i16,
     pub displayed_items: usize,
-    pub flag_by_ident: HashMap<String, &'a Flag>,
+    pub flag_by_ident: &'a HashMap<String, &'a Flag>,
     pub unordered_start: bool,
     pub line: usize,
     pub is_release: bool,

@@ -8,7 +8,7 @@
   "icon": "./img/tasm_logo.png",
   "displayName": ".tasm",
   "description": "VSCode support for Trigger Assembly (TASM) -- not Borland Turbo Assembler.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "engines": {
     "vscode": "^1.140.0"
   },
@@ -71,6 +71,16 @@
         "category": "TASM"
       },
       {
+        "command": "tasm.compileGdlvl",
+        "title": "Compile to .gdlvl",
+        "category": "TASM"
+      },
+      {
+        "command": "tasm.compileGdlvlRelease",
+        "title": "Compile to .gdlvl (Release Mode)",
+        "category": "TASM"
+      },
+      {
         "command": "tasm.compileClipboard",
         "title": "Compile to Clipboard",
         "category": "TASM"
@@ -81,6 +91,11 @@
         "category": "TASM"
       }
     ],
+    "configurationDefaults": {
+      "[tasm]": {
+        "editor.inlayHints.maximumLength": 0
+      }
+    },
     "configuration": {
       "title": "TASM",
       "properties": {
@@ -94,15 +109,33 @@
           "default": "",
           "description": "Path to the tasmc executable used by the compile commands. If empty, a build in the repository's rtasm/target, the installer's location (%APPDATA%\\tasm or ~/.local/bin/tasm), or tasmc on PATH is used."
         },
+        "tasm.compiler.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra tasmc arguments for every compile command, e.g. [\"--level-name\", \"My Level\"]."
+        },
+        "tasm.compiler.twoPlayer": {
+          "type": "boolean",
+          "default": false,
+          "description": "Turn on 2-player mode in compiled .gmd and .gdlvl levels (`--two-player`, tasmc v0.3.4 and later). The stdlib's `input` module needs it."
+        },
         "tasm.stdlibPath": {
           "type": "string",
           "default": "",
-          "description": "Directory used for IMPORTSTD. If empty, the installer's location is used (%APPDATA%\\tasm\\stdlib or ~/.local/bin/tasm/stdlib)."
+          "description": "Directory used for IMPORTSTD, by the language server and (as `--stdlib`) by the compile commands. If empty, the installer's location is used (%APPDATA%\\tasm\\stdlib or ~/.local/share/tasm/stdlib)."
         },
         "tasm.diagnostics.requireEntryPoint": {
           "type": "boolean",
           "default": false,
           "description": "Report E0011 for files without a _start routine. Off by default because libraries don't have one."
+        },
+        "tasm.inlayHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show what arithmetic instructions compute and what compares check at the end of their line, e.g. `c3 = floor(c1 / c2)`. Also needs `editor.inlayHints.enabled`."
         },
         "tasm.trace.server": {
           "type": "string",
@@ -131,6 +164,14 @@
           "when": "editorLangId == tasm"
         },
         {
+          "command": "tasm.compileGdlvl",
+          "when": "editorLangId == tasm"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "editorLangId == tasm"
+        },
+        {
           "command": "tasm.compileClipboard",
           "when": "editorLangId == tasm"
         },
@@ -156,9 +197,19 @@
           "group": "tasm@3"
         },
         {
-          "command": "tasm.compileClipboard",
+          "command": "tasm.compileGdlvl",
           "when": "editorLangId == tasm",
           "group": "tasm@4"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "editorLangId == tasm",
+          "group": "tasm@5"
+        },
+        {
+          "command": "tasm.compileClipboard",
+          "when": "editorLangId == tasm",
+          "group": "tasm@6"
         }
       ],
       "explorer/context": [
@@ -178,9 +229,19 @@
           "group": "tasm@3"
         },
         {
-          "command": "tasm.compileClipboard",
+          "command": "tasm.compileGdlvl",
           "when": "resourceExtname == .tasm",
           "group": "tasm@4"
+        },
+        {
+          "command": "tasm.compileGdlvlRelease",
+          "when": "resourceExtname == .tasm",
+          "group": "tasm@5"
+        },
+        {
+          "command": "tasm.compileClipboard",
+          "when": "resourceExtname == .tasm",
+          "group": "tasm@6"
         }
       ]
     }

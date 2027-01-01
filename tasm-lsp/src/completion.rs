@@ -469,12 +469,12 @@ fn complete_flags(
 ) -> Vec<CompletionItem> {
     let typed = &line[flags_start..col];
 
-    // inside an unclosed `{`: dict entry
-    if let Some(open) = typed.rfind('{')
-        && typed.rfind('}').is_none_or(|close| close < open)
+    // inside an unclosed `{` or `[`: dict or list entry
+    if let Some(open) = typed.rfind(['{', '['])
+        && typed.rfind(['}', ']']).is_none_or(|close| close < open)
     {
         let entry = typed
-            .rfind(|c: char| c.is_whitespace() || matches!(c, '{' | ',' | '='))
+            .rfind(|c: char| c.is_whitespace() || matches!(c, '{' | '[' | ',' | '='))
             .map(|i| i + 1)
             .unwrap_or(0);
         let ctx = Ctx {
@@ -545,6 +545,7 @@ fn flag_item(ctx: &Ctx, f: &FlagInfo) -> CompletionItem {
             (s.clone(), s, false)
         }
         Some(FlagValueType::Dict) => (format!("{name}:{{ }}"), format!("{name}:{{ $1 }}"), true),
+        Some(FlagValueType::IntList) => (format!("{name}:[ ]"), format!("{name}:[$1]"), true),
         Some(FlagValueType::Op) => (
             format!("{name}:"),
             format!("{name}:${{1|{}|}}", OP_VALUES.join(",")),
@@ -878,7 +879,7 @@ mod tests {
             "_init:\n    alias pub_g, g5\n    alias __priv_g, g6\n\npublic:\n    nop\n__private:\n    nop\n",
         )
         .unwrap();
-        let main = "_init:\n    import lib\n    alias __mine, g7\n\n__local:\n    nop\nroutine:\n    spawn \n    spawn public | remap: {\n";
+        let main = "_init:\n    import lib\n    alias __mine, g7\n\n__local:\n    nop\nroutine:\n    spawn \n    spawn public | remap: {\n    add c1, 1 | groups:[5, \n";
         let path = dir.join("main.tasm");
         fs::write(&path, main).unwrap();
         let uri = Url::from_file_path(&path).unwrap();
@@ -887,7 +888,11 @@ mod tests {
             .docs
             .insert(uri.clone(), Document { text: main.into() });
 
-        for pos in [Position::new(7, 10), Position::new(8, 28)] {
+        for pos in [
+            Position::new(7, 10),
+            Position::new(8, 28),
+            Position::new(9, 27),
+        ] {
             let labels: Vec<String> = complete(&world, &uri, main, pos)
                 .into_iter()
                 .map(|i| i.label)

@@ -1,5 +1,5 @@
 ---
-label: Edge case 4. Counter overflow
+label: 4. Counter overflow
 order: 897
 ---
 

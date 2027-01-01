@@ -155,7 +155,7 @@ Branchless code can be much harder to read than a branch. Use it where it saves 
 A routine can't be 0-ticked if it:
 - **waits.** All its instructions run in the same tick, so `nop`, `wait` and `waits` do nothing.
 - **spawns a routine that can't be 0-ticked.**
-- **loops or recurses.** A routine can't be spawned while it is already running (with the same remaps, see [chapter 6](06-functions-and-remaps.md)). A 0-ticked routine that spawns itself is still running, so GD ignores the spawn.
+- **loops or recurses.** GD ignores a spawn that repeats within one tick (see [edge case 1](edge_cases/01-multiple-routine-spawns.md)), so a 0-ticked routine that spawns itself stops after a run or two.
 
 To loop quickly, run each iteration in one tick and leave a tick between iterations. A normal `spawn` or compare with `ordered:false` does exactly that: it keeps the delay of about one tick, but runs the whole routine at once.
 

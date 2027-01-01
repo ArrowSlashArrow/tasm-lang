@@ -1,0 +1,124 @@
+; Prints the first 15 Fibonacci numbers, one line each:
+;
+;     f(0) = 0
+;     f(1) = 1
+;     f(2) = 1
+;     ...
+;     f(14) = 377
+;
+; Each line is built in a line buffer (c120..), then printed with one `print::print_chars`. The
+; numbers are formatted with `strfmt::format_int`, and every piece after "f(" is appended with
+; `mem_13bit::memcpy`, since where it goes depends on the lengths of the numbers before it.
+;
+; `print_line` is spawned ordered, so its instructions run one after the other as the spawn moves
+; along them, and `waits` makes room for `memcpy` and `print_chars` to finish (they return at once,
+; and have no completion signal). The waits are fixed, for the longest pieces. A `waits` is rounded
+; to whole units of 0.77 ticks, plus 1 for the instruction after it: the comments give the result.
+;
+; Compile with `--release` (-r): in debug mode, every instruction of an ordered routine is 30 units
+; wide, about 23 ticks, so a line takes seconds.
+
+_init:
+    import ../stdlib/print
+    import ../stdlib/strfmt
+    import ../stdlib/mem_13bit
+    import ../stdlib/font
+
+    alias LINES, 15
+
+    alias x, c10            ; 0..14
+    alias fib_x, c11        ; f(x)
+    alias fib_next, c12     ; f(x + 1)
+    alias fib_tmp, c13
+
+    ; the constant pieces, as addresses for `memcpy`
+    alias EQUALS, 102       ; ") = " in c102..c105
+    alias NEWLINE, 106      ; "\r\n" in c106, c107
+
+    ; the line: at most "f(14) = 377\r\n", 13 characters
+    alias LINE, 120         ; c120..c132
+    alias line_len, c119
+
+    alias memcpy_source, c1
+    alias memcpy_dest, c2
+    alias memcpy_length, c3
+
+_start:
+    spawn print::setup_tty_camera | ordered:false delay:0
+
+    mov c102, 0x29          ; )
+    mov c103, font::char_space
+    mov c104, 0x3d          ; =
+    mov c105, font::char_space
+    mov c106, 0x0d          ; \r
+    mov c107, 0x0a          ; \n
+
+    mov x, 0
+    mov fib_x, 0
+    mov fib_next, 1
+    spawn print_line        ; ordered (the default), so that its `waits` work
+
+; Builds and prints the line for x, then starts over with x + 1.
+;
+; Every piece is copied with `memcpy(c1 = source, c2 = destination, c3 = length)`, to the end of the
+; line (`LINE + line_len`). `memcpy` takes 2 ticks per character, plus 1, and reads c1..c3 again on
+; every iteration, so the next piece only changes them after the wait.
+print_line:
+    ; "f(" always starts the line, so it's written directly
+    mov c120, font::char_f
+    mov c121, font::char_(
+    mov line_len, 2
+
+    ; x: format it (into strfmt's output buffer), then copy the digits
+    mov memcpy_source, x
+    spawn strfmt::format_int    | ordered:false delay:0
+    mov memcpy_source, strfmt::output_buf_ptr      ; the digits
+    mov memcpy_length, strfmt::output_buf_len      ; how many there are
+    mov memcpy_dest, LINE
+    add memcpy_dest, line_len                    ; after "f("
+    add line_len, memcpy_length
+    spawn mem_13bit::memcpy     | ordered:false delay:0
+    waits 0.03                          ; x has at most 2 digits: 5 ticks (this leaves 7.7)
+
+    ; ") = "
+    mov memcpy_source, EQUALS
+    mov memcpy_length, 4
+    mov memcpy_dest, LINE
+    add memcpy_dest, line_len                    ; after the digits of x
+    add line_len, 4
+    spawn mem_13bit::memcpy     | ordered:false delay:0
+    waits 0.04                          ; 4 characters: 9 ticks (this leaves 10)
+
+    ; f(x), like x
+    mov memcpy_source, fib_x
+    spawn strfmt::format_int    | ordered:false delay:0
+    mov memcpy_source, strfmt::output_buf_ptr
+    mov memcpy_length, strfmt::output_buf_len
+    mov memcpy_dest, LINE
+    add memcpy_dest, line_len                    ; after ") = "
+    add line_len, memcpy_length
+    spawn mem_13bit::memcpy     | ordered:false delay:0
+    waits 0.035                         ; f(x) has at most 3 digits: 7 ticks (this leaves 9.2)
+
+    ; "\r\n"
+    mov memcpy_source, NEWLINE
+    mov memcpy_length, 2
+    mov memcpy_dest, LINE
+    add memcpy_dest, line_len                    ; after the digits of f(x)
+    add line_len, 2
+    spawn mem_13bit::memcpy     | ordered:false delay:0
+    waits 0.025                         ; 2 characters: 5 ticks (this leaves 6.9)
+
+    ; the line is complete: print it. `print_chars` takes 4 ticks per character, plus 1
+    mov print::string_start, LINE
+    mov print::string_len, line_len
+    spawn print::print_chars    | ordered:false delay:0
+    waits 0.225                         ; at most 13 characters: 53 ticks (this leaves 54.7)
+
+    ; on to f(x + 1): f(x + 2) = f(x) + f(x + 1)
+    mov fib_tmp, fib_x
+    add fib_tmp, fib_next
+    mov fib_x, fib_next
+    mov fib_next, fib_tmp
+    add x, 1
+    sl print_line, x, LINES             ; again (ordered, a tick later), for the next x

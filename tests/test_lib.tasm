@@ -1,6 +1,7 @@
 ; Test library file. Not compiled by itself asa file to be tested.
 _init:
     alias utility, helper
+    alias thing, 39023
 
 helper:
     add c1, 1

@@ -1,0 +1,8 @@
+_init:
+    alias number, 4
+    alias number2, 5
+
+    import test_lib
+
+_start:
+    mov c1, c2  | groups : [1, 2, 3, number, number2, test_lib::thing]

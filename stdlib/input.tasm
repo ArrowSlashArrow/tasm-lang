@@ -1,0 +1,256 @@
+; Input driver via event triggers.
+
+; Note: this module only works in 2-player mode levels! This module also requires both players to be active at the same time (see `trap_player`)
+
+; Sample implementation:
+;
+;   _init:
+;       importstd input
+;
+;   _start:
+;       spawn input::trap_player   | delay:0 ordered:false
+;       spawn input::init_events   | delay:0 ordered:false remap: { input::key_event_handler = handle_key }
+;
+;   handle_key:
+;       ; todo: handle inputs
+
+; using ids 9890-9905, 9925, 9930-9938
+
+_init:
+    import math
+    import debug
+    import print
+    ; counter that is used to store the key state before sending to the handler
+    alias last_keystate, c9935
+    alias key_event_handler, g9933
+    alias keymode, c9932
+
+    ; internal
+    alias __raw_keystate, c9930         ; raw id of 5 keys (no keymode)
+    alias __keystate, c9931             ; deduced keystate from raw keystate and key mode (volatile)
+    alias __display_keystate, c9934     ; display counter for keystate
+    alias __keytime, t9931              ; timer that determined when to send a key event
+    
+    alias __min_keystate, 0x00
+    alias __max_keystate, 0x1f
+    alias __key_register_time, 0.5      ; how long to wait for
+    alias __keymodes, 4
+    alias __cs1, c9936      ; scratch
+    alias __cs2, c9937
+    alias __cs3, c9938
+    alias __dungeon, g9930  ; holding chamber for the player
+
+    ; dungeon (dual portal in the middle has __dungeon group)
+    include 1,1,2,255,3,15,155,1,21,1004;
+    include 1,1,2,285,3,45,155,1,21,1004;
+    include 1,1,2,315,3,15,155,1,21,1004;
+    include 1,1,2,285,3,-15,155,1,21,1004;
+    include 1,286,2,285,3,15,57,9930,155,2,128,0.145,129,0.145,36,1,111,1;
+
+    ; custom transient particles
+    ; like the ones in stdlib/font except they have duration=0.49 and lifetime=0.50
+    ; groups 9890-9904
+    include 1,2065,2,-100,3,100,57,9890,128,1,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-130,3,100,57,9891,128,2,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-160,3,100,57,9892,128,1,129,3,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-190,3,100,57,9893,128,3,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-220,3,100,57,9894,128,2,129,2,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-250,3,100,57,9895,128,4,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-280,3,100,57,9896,128,5,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-310,3,100,57,9897,128,2,129,3,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-340,3,100,57,9898,128,6,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-370,3,100,57,9899,128,7,129,1,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-400,3,100,57,9900,128,2,129,4,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-430,3,100,57,9901,128,2,129,5,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-460,3,100,57,9902,128,2,129,6,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-490,3,100,57,9903,128,2,129,7,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    include 1,2065,2,-520,3,100,57,9904,128,2,129,9,155,1,156,3,145,1a0.49a0.50a0a200a90a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a1a0a1a0a1a0a1a0a2a0a0a0a1a0a1a0a1a0a1a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+    ; background tile
+    include 1,2065,2,-570,3,100,57,9905,155,4,156,5,21,1010,22,1010,107,1,145,12a0.49a0.5a0a200a0a0a0a0a0a0a0a0a0a0a0a0a27a0a0a0a0a0a0a0a0a0a1a0a27a0a0a0a0a0a0a0a0a0a0.92a0a0a0a0a0a0a0a0a0a0a0a0a2a0a0a0a0a0a0a0a0a0.01a0a0a0a0a0a0a0a0a0a0;
+
+    ; display for accessibility
+    include 1,94,2,780,3,435,20,1,155,1,24,-5;
+    include 1,94,2,810,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,840,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,870,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,900,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,914,2,862,3,444,155,4,128,0.344,129,0.344,31,a2V5c3RhdGU=;
+    include 1,3812,2,835.085,3,427.578,57,9935,155,5,6,180,128,0.515,129,0.515;
+    include 1,914,2,835.672,3,434.768,57,9935,155,5,128,0.131,129,0.131,31,cDE=;
+    include 1,3812,2,848.293,3,427.578,57,9936,155,6,6,270,128,0.515,129,0.515;
+    include 1,914,2,848.879,3,434.768,57,9936,155,6,128,0.131,129,0.131,31,cDE=;
+    include 1,3812,2,861.5,3,427.578,57,9937,155,7,128,0.515,129,0.515;
+    include 1,914,2,862.087,3,434.768,57,9937,155,7,128,0.131,129,0.131,31,cDE=;
+    include 1,3812,2,874.707,3,427.578,57,9938,155,8,6,180,128,0.515,129,0.515;
+    include 1,914,2,875.295,3,434.768,57,9938,155,8,128,0.131,129,0.131,31,cDI=;
+    include 1,3812,2,887.915,3,427.578,57,9939,155,9,6,270,128,0.515,129,0.515;
+    include 1,914,2,888.502,3,434.768,57,9939,155,9,128,0.131,129,0.131,31,cDI=;
+    include 1,914,2,796,3,444,155,4,128,0.344,129,0.344,31,a2V5bW9kZQ==;
+    include 1,1615,2,796,3,431,155,4,128,0.454,129,0.454,80,9932;
+    include 1,94,2,930,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,914,2,910,3,435,155,4,128,0.757,129,0.757,31,PT4=;
+    include 1,1615,2,946,3,435,155,4,128,0.757,129,0.757,80,9931;
+    include 1,94,2,960,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,990,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,1816,2,982.5,3,444.5,57,9925,155,2,128,0.261,129,0.261,36,1,80,0;
+    include 1,94,2,1020,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,1050,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,1080,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,1110,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,94,2,1140,3,435,20,1,155,1,21,1004,24,-5;
+    include 1,914,2,1058.5,3,444,155,4,128,0.25,129,0.25,31,bnVtYmVyIGlzIGFzY2lpIGNoYXJjb2Rl;
+    include 1,914,2,1028.5,3,436,155,4,128,0.25,129,0.25,31,ZXhjZXB0IGZvcjo=;
+    include 1,914,2,1094,3,436,155,4,128,0.25,129,0.25,31,ODogc3BhY2U=;
+    include 1,914,2,1100.5,3,428,155,4,128,0.25,129,0.25,31,MjQ6IGJhY2t0aWNrIGA=;
+    include 1,914,2,1021,3,428,155,4,128,0.25,129,0.25,31,MTY6IGF0IEA=;
+
+    ; for the display (to dim it initially)
+    include 1,1007,2,-45,3,-45,36,1,51,9935,10,0,35,0.3;
+    include 1,1007,2,-45,3,-45,36,1,51,9936,10,0,35,0.3;
+    include 1,1007,2,-45,3,-45,36,1,51,9937,10,0,35,0.3;
+    include 1,1007,2,-45,3,-45,36,1,51,9938,10,0,35,0.3;
+    include 1,1007,2,-45,3,-45,36,1,51,9939,10,0,35,0.3;
+
+
+; ---- events ----
+; all 0-tickable
+
+; Initiailizes event triggers to listen for raw key presses. 
+;
+; Together, all event listeners in this routine are used to get a key state. 
+; When 0.5s passes with no change in the key state, `input::key_event_handler` is called, with the current key state in `input::last_keystate`. 
+; **Note:** `input::key_event_handler` must be **REMAPPED**. It is not defined in this module, and instead should be defined by the user.
+; @param input::key_event_handler Callback for key events (without delay or spawn-ordered). Called every time a new key event is detected.
+; @0tick
+init_events:
+    event __p1_left_on, 71  | extra2:1
+    event __p1_left_off, 72  | extra2:1
+    event __p1_up_on, 69  | extra2:1
+    event __p1_up_off, 70  | extra2:1
+    event __p1_right_on, 73  | extra2:1
+    event __p1_right_off, 74  | extra2:1
+    event __p2_left_on, 71  | extra2:2
+    event __p2_left_off, 72  | extra2:2
+    event __p2_up_on, 69  | extra2:2
+    event __p2_up_off, 70  | extra2:2
+    event __p2_right_on, 73  | extra2:2
+
+; Traps the player in a box so that inputs can be safely received.
+; **Note:** 2-player mode is **required!**
+; @0tick
+trap_player:
+    ; teleport to dungeon
+    rawtrg 1,3022,2,165,3,75,57,1,155,2,62,1,87,1,13,1,36,1,51,9930,350,1;
+
+; Stops the keylogger.
+; @0tick
+stop_events:
+    kill init_events
+
+__p1_left_on:
+    add __raw_keystate, 1
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9935,10,0,35,1.0;
+__p1_left_off:
+    sub __raw_keystate, 1
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9935,10,0,35,0.3;
+__p1_up_on:
+    add __raw_keystate, 2
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9936,10,0,35,1.0;
+__p1_up_off:
+    sub __raw_keystate, 2
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9936,10,0,35,0.3;
+__p1_right_on:
+    add __raw_keystate, 4
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9937,10,0,35,1.0;
+__p1_right_off:
+    sub __raw_keystate, 4
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9937,10,0,35,0.3;
+__p2_left_on:
+    add __raw_keystate, 8
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9938,10,0,35,1.0;
+__p2_left_off:
+    sub __raw_keystate, 8
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9938,10,0,35,0.3;
+__p2_up_on:
+    add __raw_keystate, 16
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9939,10,0,35,1.0;
+__p2_up_off:
+    sub __raw_keystate, 16
+    spawn __post_event          | delay:0 ordered:false
+    rawtrg 1,1007,2,-135,3,135,155,1,36,1,51,9939,10,0,35,0.3;
+
+__post_event:
+    spawn __normalize           | delay:0 ordered:false
+    ife __update_keystate_keymode0, __update_keystate, keymode, 0
+    isg __update_keystate_display, keymode, 0
+    tspawn __event_handler_check, __keytime, 0.0, __key_register_time      | tstop:true
+
+    ; also, update keystate display (9909 => 9925 to print at our cursor)
+    rawtrg 1,3608,2,1155,3,465,36,1,51,9905,71,9925,51,9905,71,9925,547,8,548,-9,554,1;
+    spawn print::print_char     | delay:0 ordered:false remap: { print::cursor_char = __display_keystate, 9909 = 9925, 9910 = 9890, 9911 = 9891, 9912 = 9892, 9913 = 9893, 9914 = 9894, 9915 = 9895, 9916 = 9896, 9917 = 9897, 9918 = 9898, 9919 = 9899, 9920 = 9900, 9921 = 9901, 9922 = 9902, 9923 = 9903, 9924 = 9904}
+
+; does some things before calling the event handler
+__event_handler_check:
+    ; check that __raw_keystate != 0    (user let go of everything, so don't send anything
+    mov last_keystate, __keystate
+    isne key_event_handler, __raw_keystate, 0
+
+; change key mode
+; @0tick
+__p2_right_on:
+    add keymode, 1
+    mov __cs1, __keymodes   ; ensure that keymode stays under the total amount of keymodes
+    spawn math::modulo          | delay:0 ordered:false remap:{ c1 = keymode, c2 = __cs1, c3 = __cs2 }
+    mov keymode, __cs2
+    ; prevent stale keystate from last keymode
+    ife __update_keystate_keymode0, __update_keystate, keymode, 0
+    isg __update_keystate_display, keymode, 0
+    tspawn __event_handler_check, __keytime, 0.0, 0.0                      | tmod:0.0
+
+    ; also, update keystate display
+    rawtrg 1,3608,2,1155,3,465,36,1,51,9905,71,9925,51,9905,71,9925,547,8,548,-9,554,1;
+    spawn print::print_char     | delay:0 ordered:false remap: { print::cursor_char = __display_keystate, 9909 = 9925, 9910 = 9890, 9911 = 9891, 9912 = 9892, 9913 = 9893, 9914 = 9894, 9915 = 9895, 9916 = 9896, 9917 = 9897, 9918 = 9898, 9919 = 9899, 9920 = 9900, 9921 = 9901, 9922 = 9902, 9923 = 9903, 9924 = 9904 }
+
+;@0tick
+__normalize:
+    ; this prevents weird values from stale states
+    mov __cs1, __min_keystate
+    mov __cs2, __max_keystate
+    spawn math::clamp_int       | delay:0 ordered:false remap:{ c1 = __raw_keystate, c2 = __cs1, c3 = __cs2, c4 = __cs3 }
+    mov __raw_keystate, __cs3
+
+__update_keystate:
+    mov __keystate, __raw_keystate
+    add __keystate, keymode       | itemmod:32    ; shift over by 5 bits
+    mov __display_keystate, __keystate
+
+; match against replacement values for certain charcodes
+__update_keystate_keymode0:
+    mov __keystate, __raw_keystate
+    ise __update_keystate_char_0x20, __raw_keystate, 0x08   ; space is 0x20, but activated by 0x08
+    ise __update_keystate_char_0x40, __raw_keystate, 0x10   ;     @ is 0x40, but activated by 0x10
+    ise __update_keystate_char_0x60, __raw_keystate, 0x18   ;     ` is 0x60, but activated by 0x18
+    mov __display_keystate, __keystate
+
+__update_keystate_char_0x20:
+    mov __keystate, 0x20
+
+__update_keystate_char_0x40:
+    mov __keystate, 0x40
+
+__update_keystate_char_0x60:
+    mov __keystate, 0x60
+
+__update_keystate_display:
+    ise __update_keystate_display_0x00, __raw_keystate, 0
+__update_keystate_display_0x00:
+    mov __display_keystate, 0

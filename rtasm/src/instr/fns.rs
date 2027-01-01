@@ -870,7 +870,6 @@ pub fn ioblock(args: HandlerArgs) -> HandlerReturn {
         .with_control_id(spawn_group as i32);
 
     Ok(HandlerData::from_objects(vec![
-        GDObject::new(BLACK_GRADIENT_SQUARE, &cfg, vec![]),
         spawn_trg(
             &spawn_cfg,
             spawn_group,
@@ -881,6 +880,7 @@ pub fn ioblock(args: HandlerArgs) -> HandlerReturn {
             )) & !args.unordered_start,
             false,
         ),
+        GDObject::new(BLACK_GRADIENT_SQUARE, &cfg, vec![]),
         GDObject::from_config(
             &text_cfg,
             TextObject {

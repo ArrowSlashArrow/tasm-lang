@@ -8,6 +8,7 @@ mod definition;
 mod diagnostics;
 mod hover;
 mod index;
+mod inlay;
 mod line;
 mod spec;
 mod text;
@@ -19,14 +20,14 @@ use lsp_server::{Connection, Message, Notification, Request, RequestId, Response
 use lsp_types::{
     CompletionOptions, CompletionParams, CompletionResponse, DidChangeTextDocumentParams,
     DidCloseTextDocumentParams, DidOpenTextDocumentParams, GotoDefinitionParams,
-    GotoDefinitionResponse, HoverParams, HoverProviderCapability, InitializeParams, OneOf,
-    PublishDiagnosticsParams, ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind,
-    Url,
+    GotoDefinitionResponse, HoverParams, HoverProviderCapability, InitializeParams,
+    InlayHintParams, OneOf, PublishDiagnosticsParams, ServerCapabilities,
+    TextDocumentSyncCapability, TextDocumentSyncKind, Url,
     notification::{
         DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
         PublishDiagnostics,
     },
-    request::{Completion, GotoDefinition, HoverRequest, Request as _},
+    request::{Completion, GotoDefinition, HoverRequest, InlayHintRequest, Request as _},
 };
 use serde::Deserialize;
 
@@ -40,6 +41,8 @@ struct Options {
     stdlib_path: Option<String>,
     /// Report E0011 for files without `_start`. Off by default since libraries have no entry point.
     require_entry_point: bool,
+    /// Show what arithmetic and compares do at the end of their line. On by default.
+    inlay_hints: Option<bool>,
 }
 
 type AnyError = Box<dyn Error + Sync + Send>;
@@ -66,6 +69,7 @@ fn main() -> Result<(), AnyError> {
         }),
         hover_provider: Some(HoverProviderCapability::Simple(true)),
         definition_provider: Some(OneOf::Left(true)),
+        inlay_hint_provider: Some(OneOf::Left(true)),
         ..Default::default()
     };
     let init = connection.initialize(serde_json::to_value(capabilities)?)?;
@@ -80,7 +84,8 @@ fn main() -> Result<(), AnyError> {
         None => default_stdlib(),
     };
     let mut world = World::new(stdlib, options.require_entry_point);
-    main_loop(&connection, &mut world)?;
+    let inlay_hints = options.inlay_hints.unwrap_or(true);
+    main_loop(&connection, &mut world, inlay_hints)?;
     // the IO threads only finish once the connection's channels are closed
     drop(connection);
     io_threads.join()?;
@@ -91,14 +96,18 @@ fn default_stdlib() -> PathBuf {
     tasmc::lexer::stdlib_dir()
 }
 
-fn main_loop(connection: &Connection, world: &mut World) -> Result<(), AnyError> {
+fn main_loop(
+    connection: &Connection,
+    world: &mut World,
+    inlay_hints: bool,
+) -> Result<(), AnyError> {
     for msg in &connection.receiver {
         match msg {
             Message::Request(req) => {
                 if connection.handle_shutdown(&req)? {
                     return Ok(());
                 }
-                let resp = handle_request(world, req);
+                let resp = handle_request(world, req, inlay_hints);
                 connection.sender.send(Message::Response(resp))?;
             }
             Message::Notification(not) => {
@@ -112,7 +121,7 @@ fn main_loop(connection: &Connection, world: &mut World) -> Result<(), AnyError>
     Ok(())
 }
 
-fn handle_request(world: &World, req: Request) -> Response {
+fn handle_request(world: &World, req: Request, inlay_hints: bool) -> Response {
     fn ok<T: serde::Serialize>(id: RequestId, v: T) -> Response {
         Response::new_ok(id, serde_json::to_value(v).unwrap_or_default())
     }
@@ -154,6 +163,17 @@ fn handle_request(world: &World, req: Request) -> Response {
                 Err(e) => bad_params(id, e),
             }
         }
+        InlayHintRequest::METHOD => match serde_json::from_value::<InlayHintParams>(req.params) {
+            Ok(p) => {
+                let uri = &p.text_document.uri;
+                let doc = world.docs.get(uri).filter(|_| inlay_hints);
+                let hints = doc
+                    .map(|d| inlay::hints(world, uri, &d.text, p.range))
+                    .unwrap_or_default();
+                ok(id, hints)
+            }
+            Err(e) => bad_params(id, e),
+        },
         _ => Response::new_err(
             id,
             lsp_server::ErrorCode::MethodNotFound as i32,

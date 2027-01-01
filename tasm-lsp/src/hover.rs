@@ -126,6 +126,8 @@ pub fn routine_markdown(name: &str, module: Option<&str>, doc: &[String]) -> Str
     let mut params: Vec<String> = vec![];
     let mut returns: Vec<String> = vec![];
     let mut tick: Option<String> = None;
+    // separate from `tick`: a routine can be safe to 0-tick and still finish on a later tick
+    let mut must_wait: Option<String> = None;
     for line in doc {
         let (tag, rest) = match line.strip_prefix('@') {
             Some(t) => t.split_once(char::is_whitespace).unwrap_or((t, "")),
@@ -141,6 +143,17 @@ pub fn routine_markdown(name: &str, module: Option<&str>, doc: &[String]) -> Str
             "0tick" => tick = Some("This routine is safe to 0-tick.".into()),
             "no0tick" if rest.is_empty() => tick = Some("This routine cannot be 0-ticked.".into()),
             "no0tick" => tick = Some(format!("This routine cannot be 0-ticked - {rest}")),
+            "mustwait" => {
+                let wait = if rest.is_empty() {
+                    String::new()
+                } else {
+                    format!(" for {rest} ticks")
+                };
+                must_wait = Some(format!(
+                    "This routine does not immediately return a result! \
+                     The caller must wait{wait} before resuming execution"
+                ));
+            }
             _ => text.push(line),
         }
     }
@@ -171,6 +184,9 @@ pub fn routine_markdown(name: &str, module: Option<&str>, doc: &[String]) -> Str
     }
     if let Some(t) = tick {
         sections.push(t);
+    }
+    if let Some(w) = must_wait {
+        sections.push(w);
     }
 
     if !sections.is_empty() {
@@ -325,6 +341,17 @@ mod tests {
         let doc = ["@no0tick waits".to_string()];
         assert!(
             routine_markdown("r", None, &doc).ends_with("This routine cannot be 0-ticked - waits")
+        );
+        let doc = ["@mustwait `2 * length + 1`", "@0tick"].map(String::from);
+        assert!(routine_markdown("r", None, &doc).ends_with(
+            "This routine is safe to 0-tick.\n\n\
+             This routine does not immediately return a result! \
+             The caller must wait for `2 * length + 1` ticks before resuming execution"
+        ));
+        let doc = ["@mustwait".to_string()];
+        assert!(
+            routine_markdown("r", None, &doc)
+                .ends_with("The caller must wait before resuming execution")
         );
         assert_eq!(routine_markdown("r", None, &[]), "`r`");
     }

@@ -1,5 +1,5 @@
 ---
-label: Edge case 2. Group literals in the routine range
+label: 2. Group literals in the routine range
 order: 899
 ---
 

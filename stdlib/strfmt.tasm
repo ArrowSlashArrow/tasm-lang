@@ -1,0 +1,2398 @@
+; AI disclosure: Apart from `format_bool`, this file was fully AI generated.
+
+; String formatting for different types.
+;
+; Formatted strings are returned as byte slices. The output string for each formatting function starts 
+; at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+
+_init:
+    import font
+    import mem_13bit
+    alias output_buf_ptr, 8002      ; address for start of return string
+    alias output_buf_len, c8001
+    
+    ; output buffer cells
+    alias __obuf0, c8002
+    alias __obuf1, c8003
+    alias __obuf2, c8004
+    alias __obuf3, c8005
+    alias __obuf4, c8006
+    alias __obuf5, c8007
+    alias __obuf6, c8008
+    alias __obuf7, c8009
+    alias __obuf8, c8010
+    alias __obuf9, c8011
+    alias __obuf10, c8012
+    alias __obuf11, c8013
+    alias __obuf12, c8014
+    alias __obuf13, c8015
+    alias __obuf14, c8016
+    alias __obuf15, c8017
+    alias __obuf16, c8018
+    alias __obuf17, c8019
+    alias __obuf18, c8020
+    alias __obuf19, c8021
+    ; only format_f64 uses this
+    alias __obuf20, c8022
+    alias __obuf21, c8023
+    alias __obuf22, c8024
+    alias __obuf23, c8025
+    alias __obuf24, c8026
+    alias __obuf25, c8027
+    alias __obuf26, c8028
+    alias __obuf27, c8029
+    alias __obuf28, c8030
+
+    ; >>> gen_strfmt.py: aliases (generated, don't edit)
+    alias list_busy, c8210    ; 1 while format_vec or format_byteslice runs
+    alias __fmt_x, c8211
+    alias __fmt_wc0, c8212
+    alias __fmt_wc1, c8213
+    alias __fmt_wc2, c8214
+    alias __fmt_wc3, c8215
+    alias __fmt_wc4, c8216
+    alias __fmt_wc5, c8217
+    alias __fmt_wc6, c8218
+    alias __fmt_wc7, c8219
+    alias __fmt_wc8, c8220
+    alias __fmt_wc9, c8221
+    alias __fmt_wc10, c8222
+    alias __fmt_ilen, c8223
+    alias __fmt_w, c8224
+    alias __fmt_len, c8225
+    alias __fmt_hd, c8226
+    alias __fmt_tmp, c8227
+    alias __fmt_kh, c8228
+    alias __fmt_neg, c8229
+    alias __fmt_k4, c8230
+    alias __fmt_sh, c8231
+    alias __fmt_T_a, t8990
+    alias __fmt_hv, c8232
+    alias __fmt_k23, c8233
+    alias __fmt_f, c8234
+    alias __fmt_k1, c8235
+    alias __fmt_e, c8236
+    alias __fmt_uth, c8237
+    alias __fmt_k128, c8238
+    alias __fmt_ufm, c8239
+    alias __fmt_k65535, c8240
+    alias __fmt_us, c8241
+    alias __fmt_k16, c8242
+    alias __fmt_kb, c8243
+    alias __fmt_k255, c8244
+    alias __fmt_k8, c8245
+    alias __fmt_k19, c8246
+    alias __fmt_k15, c8247
+    alias __fmt_k21, c8248
+    alias __fmt_k3, c8249
+    alias __fmt_k2, c8250
+    alias __fmt_k22, c8251
+    alias __fmt_nz, c8252
+    alias __fmt_teq, c8253
+    alias __fmt_ok, c8254
+    alias __fmt_zero, c8255
+    alias __fmt_m, c8256
+    alias __fmt_subn, c8257
+    alias __fmt_bprest, c8258
+    alias __fmt_psub, c8259
+    alias __fmt_bk, c8260
+    alias __fmt_bf, c8261
+    alias __fmt_bo, c8262
+    alias __fmt_idx, c8263
+    alias __fmt_klog, c8264
+    alias __fmt_kk, c8265
+    alias __fmt_k20, c8266
+    alias __fmt_kk3, c8267
+    alias __fmt_raise, c8268
+    alias __fmt_irr, c8269
+    alias __fmt_delta, c8270
+    alias __fmt_kdec, c8271
+    alias __fmt_sigma, c8272
+    alias __fmt_u, c8273
+    alias __fmt_r, c8274
+    alias __fmt_a, c8275
+    alias __fmt_small, c8276
+    alias __fmt_k624, c8277
+    alias __fmt_k24, c8278
+    alias __fmt_s2, c8279
+    alias __fmt_carry, c8280
+    alias __fmt_cp0, c8281
+    alias __fmt_cq0, c8282
+    alias __fmt_cp1, c8283
+    alias __fmt_k0, c8284
+    alias __fmt_cq1, c8285
+    alias __fmt_cp2, c8286
+    alias __fmt_cq2, c8287
+    alias __fmt_co, c8288
+    alias __fmt_s0, c8289
+    alias __fmt_s1, c8290
+    alias __fmt_ta5, c8291
+    alias __fmt_k32, c8292
+    alias __fmt_ta4, c8293
+    alias __fmt_ta3, c8294
+    alias __fmt_ta2, c8295
+    alias __fmt_ta1, c8296
+    alias __fmt_ea0, c8297
+    alias __fmt_ea1, c8298
+    alias __fmt_ea2, c8299
+    alias __fmt_ea3, c8300
+    alias __fmt_ea4, c8301
+    alias __fmt_ea5, c8302
+    alias __fmt_big0, c8303
+    alias __fmt_big1, c8304
+    alias __fmt_big2, c8305
+    alias __fmt_big3, c8306
+    alias __fmt_big4, c8307
+    alias __fmt_big5, c8308
+    alias __fmt_big6, c8309
+    alias __fmt_g0, c8310
+    alias __fmt_g1, c8311
+    alias __fmt_g2, c8312
+    alias __fmt_g3, c8313
+    alias __fmt_g4, c8314
+    alias __fmt_g5, c8315
+    alias __fmt_g6, c8316
+    alias __fmt_g7, c8317
+    alias __fmt_g8, c8318
+    alias __fmt_a4, c8319
+    alias __fmt_a0, c8320
+    alias __fmt_a1, c8321
+    alias __fmt_x0, c8322
+    alias __fmt_x1, c8323
+    alias __fmt_x2, c8324
+    alias __fmt_x3, c8325
+    alias __fmt_x4, c8326
+    alias __fmt_x5, c8327
+    alias __fmt_x6, c8328
+    alias __fmt_x7, c8329
+    alias __fmt_x8, c8330
+    alias __fmt_x9, c8331
+    alias __fmt_mdelta, c8332
+    alias __fmt_r0, c8333
+    alias __fmt_r1, c8334
+    alias __fmt_r2, c8335
+    alias __fmt_r3, c8336
+    alias __fmt_r4, c8337
+    alias __fmt_r5, c8338
+    alias __fmt_r6, c8339
+    alias __fmt_r7, c8340
+    alias __fmt_r8, c8341
+    alias __fmt_r9, c8342
+    alias __fmt_l0, c8343
+    alias __fmt_l1, c8344
+    alias __fmt_l2, c8345
+    alias __fmt_l3, c8346
+    alias __fmt_l4, c8347
+    alias __fmt_l5, c8348
+    alias __fmt_l6, c8349
+    alias __fmt_l7, c8350
+    alias __fmt_l8, c8351
+    alias __fmt_l9, c8352
+    alias __fmt_tu9, c8353
+    alias __fmt_tu8, c8354
+    alias __fmt_tu7, c8355
+    alias __fmt_tu6, c8356
+    alias __fmt_tu5, c8357
+    alias __fmt_tu4, c8358
+    alias __fmt_tu3, c8359
+    alias __fmt_tu2, c8360
+    alias __fmt_eu1, c8361
+    alias __fmt_eu2, c8362
+    alias __fmt_eu3, c8363
+    alias __fmt_eu4, c8364
+    alias __fmt_eu5, c8365
+    alias __fmt_eu6, c8366
+    alias __fmt_eu7, c8367
+    alias __fmt_eu8, c8368
+    alias __fmt_wq0, c8369
+    alias __fmt_wq1, c8370
+    alias __fmt_wq2, c8371
+    alias __fmt_wq3, c8372
+    alias __fmt_wq4, c8373
+    alias __fmt_wq5, c8374
+    alias __fmt_wq6, c8375
+    alias __fmt_wq7, c8376
+    alias __fmt_wq8, c8377
+    alias __fmt_wq9, c8378
+    alias __fmt_wlo, c8379
+    alias __fmt_vlo, c8380
+    alias __fmt_whi, c8381
+    alias __fmt_vhi, c8382
+    alias __fmt_wint, c8383
+    alias __fmt_vint, c8384
+    alias __fmt_wz, c8385
+    alias __fmt_vz, c8386
+    alias __fmt_rlo, c8387
+    alias __fmt_rhi, c8388
+    alias __fmt_rint, c8389
+    alias __fmt_rz, c8390
+    alias __fmt_llo, c8391
+    alias __fmt_lhi, c8392
+    alias __fmt_lint, c8393
+    alias __fmt_lz, c8394
+    alias __fmt_vf, c8395
+    alias __fmt_junk, c8396
+    alias __fmt_junk2, c8397
+    alias __fmt_vlow, c8398
+    alias __fmt_rzero, c8399
+    alias __fmt_lzero, c8400
+    alias __fmt_odd, c8401
+    alias __fmt_even, c8402
+    alias __fmt_lmin, c8403
+    alias __fmt_rmax, c8404
+    alias __fmt_sp, c8405
+    alias __fmt_k10, c8406
+    alias __fmt_short, c8407
+    alias __fmt_above, c8408
+    alias __fmt_tophalf, c8409
+    alias __fmt_lowzero, c8410
+    alias __fmt_sodd, c8411
+    alias __fmt_tie, c8412
+    alias __fmt_up, c8413
+    alias __fmt_sin, c8414
+    alias __fmt_s1in, c8415
+    alias __fmt_tsel, c8416
+    alias __fmt_dlong, c8417
+    alias __fmt_dig, c8418
+    alias __fmt_q10, c8419
+    alias __fmt_z, c8420
+    alias __fmt_tz, c8421
+    alias __fmt_dd, c8422
+    alias __fmt_n, c8423
+    alias __fmt_p, c8424
+    alias __fmt_k_char0, c8425
+    alias __fmt_wc11, c8426
+    alias __fmt_wc12, c8427
+    alias __fmt_wc13, c8428
+    alias __fmt_wc14, c8429
+    alias __fmt_wc15, c8430
+    alias __fmt_fixed, c8431
+    alias __fmt_pos, c8432
+    alias __fmt_zsr, c8433
+    alias __fmt_zs, c8434
+    alias __fmt_kp, c8435
+    alias __fmt_tk8, c8436
+    alias __fmt_tk7, c8437
+    alias __fmt_tk6, c8438
+    alias __fmt_tk5, c8439
+    alias __fmt_tk4, c8440
+    alias __fmt_tk3, c8441
+    alias __fmt_tk2, c8442
+    alias __fmt_po, c8443
+    alias __fmt_pw, c8444
+    alias __fmt_pp, c8445
+    alias __fmt_pl, c8446
+    alias __fmt_pa, c8447
+    alias __fmt_lenf, c8448
+    alias __fmt_tmp2, c8449
+    alias __fmt_ind, c8450
+    alias __fmt_absp, c8451
+    alias __fmt_et, c8452
+    alias __fmt_eo, c8453
+    alias __fmt_two, c8454
+    alias __fmt_se, c8455
+    alias __fmt_sm, c8456
+    alias __fmt_sx, c8457
+    alias __fmt_sy, c8458
+    alias __fmt_lenm, c8459
+    alias __fmt_expn, c8460
+    alias __fmt_tm17, c8461
+    alias __fmt_tm16, c8462
+    alias __fmt_tm15, c8463
+    alias __fmt_tm14, c8464
+    alias __fmt_tm13, c8465
+    alias __fmt_tm12, c8466
+    alias __fmt_tm11, c8467
+    alias __fmt_tm10, c8468
+    alias __fmt_tm9, c8469
+    alias __fmt_tm8, c8470
+    alias __fmt_tm7, c8471
+    alias __fmt_tm6, c8472
+    alias __fmt_tm5, c8473
+    alias __fmt_tm4, c8474
+    alias __fmt_tm3, c8475
+    alias __fmt_tm2, c8476
+    alias __fmt_xo, c8477
+    alias __fmt_xk, c8478
+    alias __fmt_lene, c8479
+    alias __fmt_lmode, c8480
+    alias __fmt_lbase, c8481
+    alias __fmt_lleft, c8482
+    alias __fmt_lfirst, c8483
+    alias __fmt_laddr, c8484
+    alias __fmt_q0, c8485
+    alias __fmt_qlen, c8486
+    alias __fmt_nx, c8487
+    alias __fmt_st, c8488
+    alias __fmt_q1, c8489
+    alias __fmt_q2, c8490
+    alias __fmt_q3, c8491
+    alias __fmt_q4, c8492
+    alias __fmt_q5, c8493
+    alias __fmt_q6, c8494
+    alias __fmt_q7, c8495
+    alias __fmt_q8, c8496
+    alias __fmt_q9, c8497
+    alias __fmt_q11, c8498
+    alias __fmt_q12, c8499
+    alias __fmt_q13, c8500
+    alias __fmt_val, c8501
+    alias __fmt_k256, c8502
+    alias __fmt_k9, c8503
+    alias __fmt_kdot, c8504
+    alias __fmt_q, c8505
+    alias __fmt_af, c8506
+    alias __fmt_bit, c8507
+    alias __fmt_col, c8508
+    alias __fmt_eqk, c8509
+    alias __fmt_T_fr, t8991
+    alias __fmt_mhi, c8510
+    alias __fmt_m1, c8511
+    alias __fmt_m0, c8512
+    alias __fmt_ta7, c8513
+    alias __fmt_ta6, c8514
+    alias __fmt_ea6, c8515
+    alias __fmt_ea7, c8516
+    alias __fmt_big7, c8517
+    alias __fmt_big8, c8518
+    alias __fmt_g9, c8519
+    alias __fmt_g10, c8520
+    alias __fmt_a2, c8521
+    alias __fmt_a3, c8522
+    alias __fmt_x10, c8523
+    alias __fmt_x11, c8524
+    alias __fmt_x12, c8525
+    alias __fmt_x13, c8526
+    alias __fmt_r10, c8527
+    alias __fmt_l10, c8528
+    alias __fmt_tu11, c8529
+    alias __fmt_tu10, c8530
+    alias __fmt_eu9, c8531
+    alias __fmt_eu10, c8532
+    alias __fmt_pq2, c8533
+    alias __fmt_pq3, c8534
+    alias __fmt_pq4, c8535
+    alias __fmt_pq5, c8536
+    alias __fmt_pq6, c8537
+    alias __fmt_pq7, c8538
+    alias __fmt_pq8, c8539
+    alias __fmt_pq9, c8540
+    alias __fmt_pq10, c8541
+    alias __fmt_pko, c8542
+    alias __fmt_v0, c8543
+    alias __fmt_v1, c8544
+    alias __fmt_v2, c8545
+    alias __fmt_v3, c8546
+    alias __fmt_bq0, c8547
+    alias __fmt_bq1, c8548
+    alias __fmt_bq2, c8549
+    alias __fmt_bq3, c8550
+    alias __fmt_bq4, c8551
+    alias __fmt_bq5, c8552
+    alias __fmt_bq6, c8553
+    alias __fmt_bq7, c8554
+    alias __fmt_bq8, c8555
+    alias __fmt_bq9, c8556
+    alias __fmt_bz, c8557
+    alias __fmt_dmax, c8558
+    alias __fmt_dmin, c8559
+    alias __fmt_dten, c8560
+    alias __fmt_rem, c8561
+    alias __fmt_dl, c8562
+    alias __fmt_ch0, c8563
+    alias __fmt_ch1, c8564
+    alias __fmt_ch2, c8565
+    alias __fmt_ch3, c8566
+    alias __fmt_cw, c8567
+    alias __fmt_cd, c8568
+    alias __fmt_wc16, c8569
+    alias __fmt_wc17, c8570
+    alias __fmt_wc18, c8571
+    alias __fmt_wc19, c8572
+    alias __fmt_wc20, c8573
+    alias __fmt_wc21, c8574
+    alias __fmt_wc22, c8575
+    alias __fmt_wc23, c8576
+    alias __fmt_wc24, c8577
+    alias __fmt_wc25, c8578
+    alias __fmt_wc26, c8579
+    alias __fmt_drop, c8580
+    alias __fmt_tm23, c8581
+    alias __fmt_tm22, c8582
+    alias __fmt_tm21, c8583
+    alias __fmt_tm20, c8584
+    alias __fmt_tm19, c8585
+    alias __fmt_tm18, c8586
+    alias __fmt_k7, c8587
+    alias __fmt_k10000, c8588
+    alias __fmt_ic0, c8589
+    alias __fmt_ic1, c8590
+    alias __fmt_ic2, c8591
+    alias __fmt_ic3, c8592
+    alias __fmt_ic4, c8593
+    alias __fmt_ic5, c8594
+    alias __fmt_ic6, c8595
+    alias __fmt_fi, c8596
+    alias __fmt_flen, c8597
+    alias __fmt_ti7, c8598
+    alias __fmt_ti6, c8599
+    alias __fmt_ti5, c8600
+    alias __fmt_ti4, c8601
+    alias __fmt_ti3, c8602
+    alias __fmt_ti2, c8603
+    ; <<< gen_strfmt.py: aliases
+
+; Returns "true" if c1 is 1 (boolean true), and "false" otherwise.
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+; @param c1 boolean value
+; @0tick
+format_bool:
+    ife __format_bool_true, __format_bool_false, c1, 1
+
+;@0tick
+__format_bool_true:
+    mov __obuf0, font::char_t
+    mov __obuf1, font::char_r
+    mov __obuf2, font::char_u
+    mov __obuf3, font::char_e
+    mov output_buf_len, 4
+
+;@0tick
+__format_bool_false:
+    mov __obuf0, font::char_f
+    mov __obuf1, font::char_a
+    mov __obuf2, font::char_l
+    mov __obuf3, font::char_s
+    mov __obuf4, font::char_e
+    mov output_buf_len, 5
+
+; >>> gen_strfmt.py: format_int, format_hex, format_float (generated by scripts/gen_strfmt.py, don't edit)
+; Returns the given integer in decimal, with a '-' if it's negative ("-2147483648" to "2147483647").
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+; @param c1 input integer
+; @0tick
+format_int:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    mov __fmt_x, c1
+    spawn __strfmt_int_core    | ordered:false delay:0 noremap:true
+    mov __obuf0, __fmt_wc0
+    mov __obuf1, __fmt_wc1
+    mov __obuf2, __fmt_wc2
+    mov __obuf3, __fmt_wc3
+    mov __obuf4, __fmt_wc4
+    mov __obuf5, __fmt_wc5
+    mov __obuf6, __fmt_wc6
+    mov __obuf7, __fmt_wc7
+    mov __obuf8, __fmt_wc8
+    mov __obuf9, __fmt_wc9
+    mov __obuf10, __fmt_wc10
+    mov output_buf_len, __fmt_ilen
+
+; Returns the given integer in hexadecimal (lowercase, without 0x and leading zeros). Negative numbers are
+; written in two's complement, like Rust's {:x}: -1 is "ffffffff".
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
+; @param c1 input integer
+; @0tick
+format_hex:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    mov __fmt_w, c1
+    mov __fmt_len, 1
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc10 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc9 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc8 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc7 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc6 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc5 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc4 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc3 }
+    fldiv __fmt_tmp, c1, __fmt_kh
+    fldiv __fmt_neg, __fmt_tmp, __fmt_k4
+    add __fmt_len, __fmt_neg    ; w stays -1 for a negative number, which counted one digit too many
+    mov __fmt_sh, 11
+    sub __fmt_sh, __fmt_len
+    isge __strfmt_shl8, __fmt_sh, 8
+    isge __strfmt_shl4, __fmt_sh, 4
+    isge __strfmt_shl2, __fmt_sh, 2
+    isge __strfmt_shl1, __fmt_sh, 1
+    mov __obuf0, __fmt_wc0
+    mov __obuf1, __fmt_wc1
+    mov __obuf2, __fmt_wc2
+    mov __obuf3, __fmt_wc3
+    mov __obuf4, __fmt_wc4
+    mov __obuf5, __fmt_wc5
+    mov __obuf6, __fmt_wc6
+    mov __obuf7, __fmt_wc7
+    mov output_buf_len, __fmt_len
+
+; Returns the given float as the shortest decimal that reads back as the same float32, rounded correctly.
+;
+; Written like the Rust port of zmij: "1.0", "0.1", "12.5", "0.000001", "1e-7",
+; "-1.5e-45". Fixed notation when the first digit's exponent is -6 or more, else exponent notation.
+; 0 and -0 are both "0.0" (GD can't tell them apart). Works for any timer value (at most 9,999,999).
+; A timer is a float64, unless its value comes from the write that created it: this rounds it to a float32 first.
+; (A float64 below 1.2e-38 is rounded twice, so its last digit can be off.)
+; Use `format_f64_shortest` for all of its digits.
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 17).
+;
+; Generated by scripts/gen_strfmt.py.
+; @param t1 input float
+; @0tick
+format_float:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    mul __fmt_T_a, 1    ; create the timer, so that the next write isn't rounded
+    mov __fmt_T_a, t1    | resmode:+
+    fldiv __fmt_hv, __fmt_T_a, __fmt_k23    ; a >= 2^23
+    add __fmt_f, __fmt_hv, __fmt_k1
+    div __fmt_T_a, __fmt_T_a, __fmt_f
+    mul __fmt_e, __fmt_hv, -1
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9001 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9002 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9003 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9004 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9005 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9006 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9007 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9008 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9009 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_kb, __fmt_ufm = __fmt_k255, __fmt_us = __fmt_k8 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k19, __fmt_ufm = __fmt_k15, __fmt_us = __fmt_k4 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k21, __fmt_ufm = __fmt_k3, __fmt_us = __fmt_k2 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k22, __fmt_ufm = __fmt_k1, __fmt_us = __fmt_k1 }
+    fldiv __fmt_nz, __fmt_T_a, __fmt_k22
+    mov __fmt_tmp, 171
+    sub __fmt_tmp, __fmt_e
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_ok, __fmt_teq, __fmt_kh
+    mul __fmt_nz, __fmt_nz, __fmt_ok
+    sub __fmt_zero, __fmt_k1, __fmt_nz    ; too small: 0
+    mul __fmt_T_a, __fmt_T_a, __fmt_nz
+    mul __fmt_T_a, __fmt_zero, __fmt_k22    | iter:+
+    mul __fmt_e, __fmt_e, __fmt_nz
+    mul __fmt_m, __fmt_T_a, 2    | resmode:round
+    fldiv __fmt_tmp, __fmt_m, __fmt_k23
+    sub __fmt_tmp, 1
+    sub __fmt_e, __fmt_tmp
+    mul __fmt_tmp, __fmt_tmp, __fmt_k23
+    sub __fmt_m, __fmt_tmp
+    mov __fmt_tmp, __fmt_e
+    sub __fmt_tmp, 149
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_subn, __fmt_teq, __fmt_kh
+    mov __fmt_bprest, __fmt_e
+    sub __fmt_bprest, 148
+    mul __fmt_bprest, __fmt_bprest, __fmt_subn
+    sub __fmt_e, __fmt_bprest
+    mov __fmt_psub, 1
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k16, __fmt_bf = __fmt_k65535, __fmt_bo = __fmt_psub }
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k8, __fmt_bf = __fmt_k255, __fmt_bo = __fmt_psub }
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k4, __fmt_bf = __fmt_k15, __fmt_bo = __fmt_psub }
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k2, __fmt_bf = __fmt_k3, __fmt_bo = __fmt_psub }
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k1, __fmt_bf = __fmt_k1, __fmt_bo = __fmt_psub }
+    div __fmt_m, __fmt_m, __fmt_psub    | resmode:round
+    add __fmt_idx, __fmt_e, __fmt_k1    ; |x| = m * 2^-idx
+    mul __fmt_tmp, __fmt_idx, __fmt_klog
+    mul __fmt_tmp, -1
+    fldiv __fmt_kk, __fmt_tmp, __fmt_k20    ; floor(log10(2^-idx))
+    sub __fmt_tmp, 131072
+    fldiv __fmt_kk3, __fmt_tmp, __fmt_k20    ; floor(log10(3/4 * 2^-idx))
+    sub __fmt_raise, __fmt_kk, __fmt_kk3
+    sub __fmt_tmp, __fmt_m, __fmt_k23
+    mov __fmt_teq, __fmt_tmp    | resmode:+
+    add __fmt_teq, 1
+    fldiv __fmt_irr, __fmt_k1, __fmt_teq    ; m == 2^23
+    mov __fmt_tmp, 148
+    sub __fmt_tmp, __fmt_idx
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_ok, __fmt_teq, __fmt_kh    ; not the smallest normal, whose gaps are equal
+    mul __fmt_irr, __fmt_irr, __fmt_ok
+    mov __fmt_delta, 2
+    sub __fmt_delta, __fmt_irr
+    mul __fmt_kdec, __fmt_kk, -1
+    mul __fmt_tmp, __fmt_irr, __fmt_raise
+    add __fmt_kdec, __fmt_tmp    ; K
+    mov __fmt_sigma, 2
+    add __fmt_sigma, __fmt_idx
+    sub __fmt_sigma, __fmt_kdec
+    mov __fmt_tmp, __fmt_sigma
+    add __fmt_tmp, 14
+    fldiv __fmt_u, __fmt_tmp, __fmt_k15    ; v's whole part starts at limb u
+    mul __fmt_r, __fmt_u, __fmt_k15
+    sub __fmt_r, __fmt_sigma
+    fldiv __fmt_a, __fmt_kdec, __fmt_k8
+    mul __fmt_tmp, __fmt_a, __fmt_k8
+    sub __fmt_bprest, __fmt_kdec, __fmt_tmp
+    mov __fmt_small, 1
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k4, __fmt_bf = __fmt_k624, __fmt_bo = __fmt_small }    ; 5^b
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k2, __fmt_bf = __fmt_k24, __fmt_bo = __fmt_small }    ; 5^b
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k1, __fmt_bf = __fmt_k4, __fmt_bo = __fmt_small }    ; 5^b
+    mov __fmt_bprest, __fmt_r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k8, __fmt_bf = __fmt_k255, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k4, __fmt_bf = __fmt_k15, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k2, __fmt_bf = __fmt_k3, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k1, __fmt_bf = __fmt_k1, __fmt_bo = __fmt_small }    ; 2^r
+    fldiv __fmt_s2, __fmt_small, __fmt_kh
+    mul __fmt_tmp, __fmt_s2, __fmt_kh
+    sub __fmt_small, __fmt_tmp
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_small, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_s0 }
+    mov __fmt_s1, __fmt_carry
+    mov __fmt_teq, __fmt_a
+    add __fmt_teq, 27
+    fldiv __fmt_ta5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta2, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta1, __fmt_teq, __fmt_k32
+    sub __fmt_ea0, __fmt_k1, __fmt_ta1
+    sub __fmt_ea1, __fmt_ta1, __fmt_ta2
+    sub __fmt_ea2, __fmt_ta2, __fmt_ta3
+    sub __fmt_ea3, __fmt_ta3, __fmt_ta4
+    sub __fmt_ea4, __fmt_ta4, __fmt_ta5
+    mov __fmt_ea5, __fmt_ta5
+    mul __fmt_big0, __fmt_ea0, 1
+    mul __fmt_big0, __fmt_ea1, 30177    | iter:+
+    mul __fmt_big0, __fmt_ea2, 28609    | iter:+
+    mul __fmt_big0, __fmt_ea3, 28065    | iter:+
+    mul __fmt_big0, __fmt_ea4, 28545    | iter:+
+    mul __fmt_big0, __fmt_ea5, 30049    | iter:+
+    mul __fmt_big1, __fmt_ea1, 11
+    mul __fmt_big1, __fmt_ea2, 3556    | iter:+
+    mul __fmt_big1, __fmt_ea3, 7577    | iter:+
+    mul __fmt_big1, __fmt_ea4, 2905    | iter:+
+    mul __fmt_big1, __fmt_ea5, 22387    | iter:+
+    mul __fmt_big2, __fmt_ea2, 142
+    mul __fmt_big2, __fmt_ea3, 2159    | iter:+
+    mul __fmt_big2, __fmt_ea4, 1390    | iter:+
+    mul __fmt_big2, __fmt_ea5, 4862    | iter:+
+    mul __fmt_big3, __fmt_ea3, 1694
+    mul __fmt_big3, __fmt_ea4, 27498    | iter:+
+    mul __fmt_big3, __fmt_ea5, 6885    | iter:+
+    mul __fmt_big4, __fmt_ea4, 20194
+    mul __fmt_big4, __fmt_ea5, 7964    | iter:+
+    mul __fmt_big5, __fmt_ea5, 11365
+    mul __fmt_big6, __fmt_ea5, 7
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big1, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big2, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big1, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big3, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big2, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big1, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big4, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big3, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big2, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big5, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big4, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big3, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big6, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big5, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big4, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big6, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big5, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big6, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g8 }
+    mul __fmt_a4, __fmt_m, 4
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_a4, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_a0 }
+    mov __fmt_a1, __fmt_carry
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g1, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g2, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g3, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g4, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g5, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g6, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g7, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g8, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_k0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x9 }
+    mul __fmt_mdelta, __fmt_delta, -1
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x0, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x1, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x2, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x3, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x4, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x5, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x6, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x7, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x8, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x9, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r9 }
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x0, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x1, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x2, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x3, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x4, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x5, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x6, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x7, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x8, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x9, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l9 }
+    mov __fmt_teq, __fmt_u
+    add __fmt_teq, 23
+    fldiv __fmt_tu9, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu2, __fmt_teq, __fmt_k32
+    sub __fmt_eu1, __fmt_k1, __fmt_tu2
+    sub __fmt_eu2, __fmt_tu2, __fmt_tu3
+    sub __fmt_eu3, __fmt_tu3, __fmt_tu4
+    sub __fmt_eu4, __fmt_tu4, __fmt_tu5
+    sub __fmt_eu5, __fmt_tu5, __fmt_tu6
+    sub __fmt_eu6, __fmt_tu6, __fmt_tu7
+    sub __fmt_eu7, __fmt_tu7, __fmt_tu8
+    sub __fmt_eu8, __fmt_tu8, __fmt_tu9
+    spawn __strfmt_whole    | ordered:false delay:0 noremap:true remap:{ __fmt_wq0 = __fmt_x0, __fmt_wq1 = __fmt_x1, __fmt_wq2 = __fmt_x2, __fmt_wq3 = __fmt_x3, __fmt_wq4 = __fmt_x4, __fmt_wq5 = __fmt_x5, __fmt_wq6 = __fmt_x6, __fmt_wq7 = __fmt_x7, __fmt_wq8 = __fmt_x8, __fmt_wq9 = __fmt_x9, __fmt_wlo = __fmt_vlo, __fmt_whi = __fmt_vhi, __fmt_wint = __fmt_vint, __fmt_wz = __fmt_vz }    ; v's whole part, and whether its fraction is 0
+    spawn __strfmt_whole    | ordered:false delay:0 noremap:true remap:{ __fmt_wq0 = __fmt_r0, __fmt_wq1 = __fmt_r1, __fmt_wq2 = __fmt_r2, __fmt_wq3 = __fmt_r3, __fmt_wq4 = __fmt_r4, __fmt_wq5 = __fmt_r5, __fmt_wq6 = __fmt_r6, __fmt_wq7 = __fmt_r7, __fmt_wq8 = __fmt_r8, __fmt_wq9 = __fmt_r9, __fmt_wlo = __fmt_rlo, __fmt_whi = __fmt_rhi, __fmt_wint = __fmt_rint, __fmt_wz = __fmt_rz }    ; r's whole part, and whether its fraction is 0
+    spawn __strfmt_whole    | ordered:false delay:0 noremap:true remap:{ __fmt_wq0 = __fmt_l0, __fmt_wq1 = __fmt_l1, __fmt_wq2 = __fmt_l2, __fmt_wq3 = __fmt_l3, __fmt_wq4 = __fmt_l4, __fmt_wq5 = __fmt_l5, __fmt_wq6 = __fmt_l6, __fmt_wq7 = __fmt_l7, __fmt_wq8 = __fmt_l8, __fmt_wq9 = __fmt_l9, __fmt_wlo = __fmt_llo, __fmt_whi = __fmt_lhi, __fmt_wint = __fmt_lint, __fmt_wz = __fmt_lz }    ; l's whole part, and whether its fraction is 0
+    spawn __strfmt_whole    | ordered:false delay:0 noremap:true remap:{ __fmt_wq0 = __fmt_k0, __fmt_wq1 = __fmt_x0, __fmt_wq2 = __fmt_x1, __fmt_wq3 = __fmt_x2, __fmt_wq4 = __fmt_x3, __fmt_wq5 = __fmt_x4, __fmt_wq6 = __fmt_x5, __fmt_wq7 = __fmt_x6, __fmt_wq8 = __fmt_x7, __fmt_wq9 = __fmt_x8, __fmt_wlo = __fmt_vf, __fmt_whi = __fmt_junk, __fmt_wint = __fmt_junk2, __fmt_wz = __fmt_vlow }
+    add __fmt_teq, __fmt_rz, __fmt_k1
+    fldiv __fmt_rzero, __fmt_k1, __fmt_teq    ; R's fraction is 0
+    add __fmt_teq, __fmt_lz, __fmt_k1
+    fldiv __fmt_lzero, __fmt_k1, __fmt_teq    ; L's fraction is 0
+    fldiv __fmt_tmp, __fmt_m, __fmt_k2
+    mul __fmt_tmp, __fmt_tmp, __fmt_k2
+    sub __fmt_odd, __fmt_m, __fmt_tmp
+    sub __fmt_even, __fmt_k1, __fmt_odd
+    add __fmt_lmin, __fmt_lint, __fmt_k1
+    mul __fmt_tmp, __fmt_lzero, __fmt_even
+    sub __fmt_lmin, __fmt_tmp
+    mul __fmt_tmp, __fmt_rzero, __fmt_odd
+    sub __fmt_rmax, __fmt_rint, __fmt_tmp
+    fldiv __fmt_sp, __fmt_rmax, __fmt_k10
+    mul __fmt_tmp, __fmt_sp, __fmt_k10
+    sub __fmt_tmp, __fmt_lmin
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_short, __fmt_teq, __fmt_kh    ; 10 sp is in the interval
+    mov __fmt_tmp, __fmt_vf
+    sub __fmt_tmp, 16385
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_above, __fmt_teq, __fmt_kh    ; v's fraction > 1/2 (by its top limb)
+    mov __fmt_tmp, __fmt_vf
+    sub __fmt_tmp, 16384
+    mov __fmt_teq, __fmt_tmp    | resmode:+
+    add __fmt_teq, 1
+    fldiv __fmt_tophalf, __fmt_k1, __fmt_teq
+    add __fmt_teq, __fmt_vlow, __fmt_k1
+    fldiv __fmt_lowzero, __fmt_k1, __fmt_teq
+    fldiv __fmt_tmp, __fmt_vint, __fmt_k2
+    mul __fmt_tmp, __fmt_tmp, __fmt_k2
+    sub __fmt_sodd, __fmt_vint, __fmt_tmp
+    sub __fmt_tie, __fmt_k1, __fmt_lowzero
+    mul __fmt_tmp, __fmt_lowzero, __fmt_sodd
+    add __fmt_tie, __fmt_tmp
+    mul __fmt_tie, __fmt_tie, __fmt_tophalf
+    add __fmt_up, __fmt_above, __fmt_tie    ; the closer one
+    sub __fmt_tmp, __fmt_vint, __fmt_lmin
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_sin, __fmt_teq, __fmt_kh    ; s is in the interval
+    sub __fmt_tmp, __fmt_rmax, __fmt_vint
+    sub __fmt_tmp, 1
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_s1in, __fmt_teq, __fmt_kh    ; s + 1 is
+    mul __fmt_up, __fmt_up, __fmt_s1in
+    sub __fmt_tmp, __fmt_k1, __fmt_sin
+    sub __fmt_tsel, __fmt_k1, __fmt_up
+    mul __fmt_up, __fmt_tsel, __fmt_tmp    | iter:+    ; s isn't: s + 1
+    add __fmt_dlong, __fmt_vint, __fmt_up
+    sub __fmt_tsel, __fmt_sp, __fmt_dlong
+    mul __fmt_tsel, __fmt_tsel, __fmt_short
+    add __fmt_dig, __fmt_dlong, __fmt_tsel    ; the digits D
+    sub __fmt_q10, __fmt_short, __fmt_kdec    ; D * 10^q10
+    mul __fmt_w, __fmt_dig, -1
+    mov __fmt_len, 1
+    mov __fmt_z, 1
+    mov __fmt_tz, 0
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc8 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc7 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc6 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc5 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc4 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc3 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc2 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc1 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc0 }
+    sub __fmt_n, __fmt_len, __fmt_tz    ; digits without the trailing zeros
+    add __fmt_p, __fmt_q10, __fmt_len
+    sub __fmt_p, 1    ; exponent of the first digit
+    mov __fmt_wc9, __fmt_k_char0
+    mov __fmt_wc10, __fmt_k_char0
+    mov __fmt_wc11, __fmt_k_char0
+    mov __fmt_wc12, __fmt_k_char0
+    mov __fmt_wc13, __fmt_k_char0
+    mov __fmt_wc14, __fmt_k_char0
+    mov __fmt_wc15, __fmt_k_char0
+    mov __fmt_sh, 9
+    sub __fmt_sh, __fmt_len
+    isge __strfmt_shl8, __fmt_sh, 8
+    isge __strfmt_shl4, __fmt_sh, 4
+    isge __strfmt_shl2, __fmt_sh, 2
+    isge __strfmt_shl1, __fmt_sh, 1
+    mov __fmt_tmp, __fmt_p
+    add __fmt_tmp, 6
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_fixed, __fmt_teq, __fmt_kh
+    add __fmt_teq, __fmt_p, __fmt_kh
+    fldiv __fmt_pos, __fmt_teq, __fmt_kh
+    sub __fmt_tmp, __fmt_k1, __fmt_pos
+    mul __fmt_tmp, __fmt_tmp, __fmt_fixed
+    mul __fmt_zsr, __fmt_p, -1
+    mul __fmt_zsr, __fmt_zsr, __fmt_tmp    ; zeros in front: -p if p < 0 (fixed)
+    mov __fmt_zs, __fmt_zsr
+    mul __fmt_kp, __fmt_p, __fmt_pos
+    mul __fmt_kp, __fmt_kp, __fmt_fixed
+    add __fmt_kp, 1    ; where the point goes: max(p, 0) + 1 (fixed), 1 (exponent)
+    isge __strfmt_shr4, __fmt_zsr, 4
+    isge __strfmt_shr2, __fmt_zsr, 2
+    isge __strfmt_shr1, __fmt_zsr, 1
+    mov __fmt_teq, __fmt_kp
+    add __fmt_teq, 24
+    fldiv __fmt_tk8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk2, __fmt_teq, __fmt_k32
+    mov __obuf0, __fmt_wc0
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf1, __fmt_pw = __fmt_wc1, __fmt_pp = __fmt_wc0, __fmt_pl = __fmt_tk2, __fmt_pa = __fmt_k1 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf2, __fmt_pw = __fmt_wc2, __fmt_pp = __fmt_wc1, __fmt_pl = __fmt_tk3, __fmt_pa = __fmt_tk2 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf3, __fmt_pw = __fmt_wc3, __fmt_pp = __fmt_wc2, __fmt_pl = __fmt_tk4, __fmt_pa = __fmt_tk3 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf4, __fmt_pw = __fmt_wc4, __fmt_pp = __fmt_wc3, __fmt_pl = __fmt_tk5, __fmt_pa = __fmt_tk4 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf5, __fmt_pw = __fmt_wc5, __fmt_pp = __fmt_wc4, __fmt_pl = __fmt_tk6, __fmt_pa = __fmt_tk5 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf6, __fmt_pw = __fmt_wc6, __fmt_pp = __fmt_wc5, __fmt_pl = __fmt_tk7, __fmt_pa = __fmt_tk6 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf7, __fmt_pw = __fmt_wc7, __fmt_pp = __fmt_wc6, __fmt_pl = __fmt_tk8, __fmt_pa = __fmt_tk7 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf8, __fmt_pw = __fmt_wc8, __fmt_pp = __fmt_wc7, __fmt_pl = __fmt_k0, __fmt_pa = __fmt_tk8 }
+    mov __obuf9, __fmt_wc8
+    mov __obuf10, __fmt_wc9
+    mov __obuf11, __fmt_wc10
+    mov __obuf12, __fmt_wc11
+    mov __obuf13, __fmt_wc12
+    mov __obuf14, __fmt_wc13
+    mov __obuf15, __fmt_wc14
+    add __fmt_lenf, __fmt_n, __fmt_zs
+    add __fmt_tmp, __fmt_kp, __fmt_k1
+    sub __fmt_tmp2, __fmt_lenf, __fmt_tmp
+    add __fmt_teq, __fmt_tmp2, __fmt_kh
+    fldiv __fmt_ind, __fmt_teq, __fmt_kh
+    sub __fmt_tsel, __fmt_lenf, __fmt_tmp
+    mul __fmt_tsel, __fmt_tsel, __fmt_ind
+    add __fmt_lenf, __fmt_tmp, __fmt_tsel
+    add __fmt_lenf, 1
+    mul __fmt_absp, __fmt_p, -1
+    fldiv __fmt_et, __fmt_absp, __fmt_k10
+    mul __fmt_tmp, __fmt_et, __fmt_k10
+    sub __fmt_eo, __fmt_absp, __fmt_tmp
+    add __fmt_et, 48
+    add __fmt_eo, 48
+    mov __fmt_tmp, __fmt_absp
+    sub __fmt_tmp, 10
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_two, __fmt_teq, __fmt_kh    ; 2 exponent digits
+    mov __fmt_se, 101
+    mov __fmt_sm, 45
+    sub __fmt_tsel, __fmt_et, __fmt_eo
+    mul __fmt_tsel, __fmt_tsel, __fmt_two
+    add __fmt_sx, __fmt_eo, __fmt_tsel
+    mul __fmt_sy, __fmt_eo, __fmt_two
+    mov __fmt_tmp, __fmt_n
+    sub __fmt_tmp, 2
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_ind, __fmt_teq, __fmt_kh
+    add __fmt_lenm, __fmt_n, __fmt_ind
+    sub __fmt_expn, __fmt_k1, __fmt_fixed
+    mov __fmt_tmp, 16
+    sub __fmt_tsel, __fmt_lenm, __fmt_tmp
+    mul __fmt_tsel, __fmt_tsel, __fmt_expn
+    add __fmt_lenm, __fmt_tmp, __fmt_tsel    ; 16 when fixed: keeps everything and adds nothing
+    mov __fmt_teq, __fmt_lenm
+    add __fmt_teq, 15
+    fldiv __fmt_tm17, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm16, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm15, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm14, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm13, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm12, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm11, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm10, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm9, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm2, __fmt_teq, __fmt_k32
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf15, __fmt_xk = __fmt_tm16, __fmt_x0 = __fmt_tm15, __fmt_x1 = __fmt_tm14, __fmt_x2 = __fmt_tm13, __fmt_x3 = __fmt_tm12 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf14, __fmt_xk = __fmt_tm15, __fmt_x0 = __fmt_tm14, __fmt_x1 = __fmt_tm13, __fmt_x2 = __fmt_tm12, __fmt_x3 = __fmt_tm11 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf13, __fmt_xk = __fmt_tm14, __fmt_x0 = __fmt_tm13, __fmt_x1 = __fmt_tm12, __fmt_x2 = __fmt_tm11, __fmt_x3 = __fmt_tm10 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf12, __fmt_xk = __fmt_tm13, __fmt_x0 = __fmt_tm12, __fmt_x1 = __fmt_tm11, __fmt_x2 = __fmt_tm10, __fmt_x3 = __fmt_tm9 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf11, __fmt_xk = __fmt_tm12, __fmt_x0 = __fmt_tm11, __fmt_x1 = __fmt_tm10, __fmt_x2 = __fmt_tm9, __fmt_x3 = __fmt_tm8 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf10, __fmt_xk = __fmt_tm11, __fmt_x0 = __fmt_tm10, __fmt_x1 = __fmt_tm9, __fmt_x2 = __fmt_tm8, __fmt_x3 = __fmt_tm7 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf9, __fmt_xk = __fmt_tm10, __fmt_x0 = __fmt_tm9, __fmt_x1 = __fmt_tm8, __fmt_x2 = __fmt_tm7, __fmt_x3 = __fmt_tm6 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf8, __fmt_xk = __fmt_tm9, __fmt_x0 = __fmt_tm8, __fmt_x1 = __fmt_tm7, __fmt_x2 = __fmt_tm6, __fmt_x3 = __fmt_tm5 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf7, __fmt_xk = __fmt_tm8, __fmt_x0 = __fmt_tm7, __fmt_x1 = __fmt_tm6, __fmt_x2 = __fmt_tm5, __fmt_x3 = __fmt_tm4 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf6, __fmt_xk = __fmt_tm7, __fmt_x0 = __fmt_tm6, __fmt_x1 = __fmt_tm5, __fmt_x2 = __fmt_tm4, __fmt_x3 = __fmt_tm3 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf5, __fmt_xk = __fmt_tm6, __fmt_x0 = __fmt_tm5, __fmt_x1 = __fmt_tm4, __fmt_x2 = __fmt_tm3, __fmt_x3 = __fmt_tm2 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf4, __fmt_xk = __fmt_tm5, __fmt_x0 = __fmt_tm4, __fmt_x1 = __fmt_tm3, __fmt_x2 = __fmt_tm2, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf3, __fmt_xk = __fmt_tm4, __fmt_x0 = __fmt_tm3, __fmt_x1 = __fmt_tm2, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf2, __fmt_xk = __fmt_tm3, __fmt_x0 = __fmt_tm2, __fmt_x1 = __fmt_k1, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf1, __fmt_xk = __fmt_tm2, __fmt_x0 = __fmt_k1, __fmt_x1 = __fmt_k1, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    add __fmt_lene, __fmt_lenm, __fmt_two
+    add __fmt_lene, 3
+    sub __fmt_tsel, __fmt_lenf, __fmt_lene
+    mul __fmt_tsel, __fmt_tsel, __fmt_fixed
+    add output_buf_len, __fmt_lene, __fmt_tsel
+    ise __strfmt_float_zero, __fmt_zero, 1
+    fldiv __fmt_tmp, t1, __fmt_k1
+    mul __fmt_tmp, __fmt_nz
+    isl __strfmt_float_minus, __fmt_tmp, 0
+
+; Returns the vector at c1 (address of the first element, c2 elements) as a list of ints, like format_int: "[1, -20, 300]".
+; Empty: "[]". Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes
+; long; it ends at the last memory address (8192), so a list longer than 191 characters is cut off there.
+; It uses mem_13bit, which GD runs once per tick, to read each element and write each character: it
+; takes a tick per element and per character, plus 2. `strfmt::list_busy` is 1 until it's done. Don't
+; use mem_13bit or another strfmt formatter until then.
+; @param c1 address of the first element
+; @param c2 number of elements
+; @mustwait `c2 + strfmt::output_buf_len + 2`
+format_vec:
+    mov __fmt_lmode, 0
+    mov __fmt_lbase, c1
+    mov __fmt_lleft, c2
+    spawn __strfmt_list_start    | ordered:false delay:0
+
+; Returns the byte slice at c1 (address of the first element, c2 elements) as a list of bytes in hex: "[0x0a, 0xff]" (only the low byte of each counter).
+; Empty: "[]". Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes
+; long; it ends at the last memory address (8192), so a list longer than 191 characters is cut off there.
+; It uses mem_13bit, which GD runs once per tick, to read each element and write each character: it
+; takes a tick per element and per character, plus 2. `strfmt::list_busy` is 1 until it's done. Don't
+; use mem_13bit or another strfmt formatter until then.
+; @param c1 address of the first element
+; @param c2 number of elements
+; @mustwait `c2 + strfmt::output_buf_len + 2`
+format_byteslice:
+    mov __fmt_lmode, 1
+    mov __fmt_lbase, c1
+    mov __fmt_lleft, c2
+    spawn __strfmt_list_start    | ordered:false delay:0
+
+; Starts a list: the output is "[" so far.
+; @0tick
+__strfmt_list_start:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    mov __fmt_lfirst, 1
+    mov __fmt_laddr, 8002
+    mov output_buf_len, 0
+    mov __fmt_q0, 91
+    mov __fmt_qlen, 1
+    mov list_busy, 1
+    spawn __strfmt_list_tick    | ordered:false delay:0
+
+; One tick of a list: writes the next character, or reads the next element, or writes the ']'.
+; Exactly one mem_13bit call.
+__strfmt_list_tick:
+    isg __strfmt_list_stop, __fmt_laddr, 8192
+    add __fmt_teq, __fmt_qlen, __fmt_k1
+    fldiv __fmt_nx, __fmt_k1, __fmt_teq    ; queue empty
+    add __fmt_st, __fmt_lleft, __fmt_k2
+    mul __fmt_st, __fmt_st, __fmt_nx    ; 0: write, 1: done, 2: no elements left, more: read one
+    isne __strfmt_list_write, __fmt_qlen, 0
+    ise __strfmt_list_close, __fmt_st, 2
+    isg __strfmt_list_read, __fmt_st, 2
+
+; Writes the first character in the queue q0..q13 to the output, and the next tick runs.
+; @0tick
+__strfmt_list_write:
+    mov mem_13bit::ptrpos, __fmt_laddr
+    mov mem_13bit::cmemreg, __fmt_q0
+    spawn mem_13bit::mem    | ordered:false noremap:true delay:0 remap:{ mem_13bit::mem_end = mem_13bit::cwrite }
+    mov __fmt_q0, __fmt_q1
+    mov __fmt_q1, __fmt_q2
+    mov __fmt_q2, __fmt_q3
+    mov __fmt_q3, __fmt_q4
+    mov __fmt_q4, __fmt_q5
+    mov __fmt_q5, __fmt_q6
+    mov __fmt_q6, __fmt_q7
+    mov __fmt_q7, __fmt_q8
+    mov __fmt_q8, __fmt_q9
+    mov __fmt_q9, __fmt_q10
+    mov __fmt_q10, __fmt_q11
+    mov __fmt_q11, __fmt_q12
+    mov __fmt_q12, __fmt_q13
+    sub __fmt_qlen, 1
+    add __fmt_laddr, 1
+    add output_buf_len, 1
+    spawn __strfmt_list_tick    | ordered:false
+
+; Reads the next element, and puts ", " and its text in the queue.
+; @0tick
+__strfmt_list_read:
+    mov mem_13bit::ptrpos, __fmt_lbase
+    spawn mem_13bit::mem    | ordered:false noremap:true delay:0 remap:{ mem_13bit::mem_end = mem_13bit::cread }
+    mov __fmt_val, mem_13bit::cmemreg
+    add __fmt_lbase, 1
+    sub __fmt_lleft, 1
+    fldiv __fmt_tmp, __fmt_val, __fmt_k256
+    mul __fmt_tmp, __fmt_tmp, __fmt_k256
+    sub __fmt_w, __fmt_val, __fmt_tmp    ; the low byte
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc3 }
+    spawn __strfmt_hex_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_hd = __fmt_wc2 }
+    mov __fmt_wc0, 48
+    mov __fmt_wc1, 120
+    mov __fmt_ilen, 4
+    mov __fmt_x, __fmt_val
+    ise __strfmt_int_core, __fmt_lmode, 0
+    mov __fmt_q0, 44
+    mov __fmt_q1, 32
+    mov __fmt_q2, __fmt_wc0
+    mov __fmt_q3, __fmt_wc1
+    mov __fmt_q4, __fmt_wc2
+    mov __fmt_q5, __fmt_wc3
+    mov __fmt_q6, __fmt_wc4
+    mov __fmt_q7, __fmt_wc5
+    mov __fmt_q8, __fmt_wc6
+    mov __fmt_q9, __fmt_wc7
+    mov __fmt_q10, __fmt_wc8
+    mov __fmt_q11, __fmt_wc9
+    mov __fmt_q12, __fmt_wc10
+    add __fmt_qlen, __fmt_ilen, __fmt_k2
+    ise __strfmt_list_first, __fmt_lfirst, 1
+    spawn __strfmt_list_tick    | ordered:false
+
+; The first element has no ", " in front.
+; @0tick
+__strfmt_list_first:
+    mov __fmt_q0, __fmt_q2
+    mov __fmt_q1, __fmt_q3
+    mov __fmt_q2, __fmt_q4
+    mov __fmt_q3, __fmt_q5
+    mov __fmt_q4, __fmt_q6
+    mov __fmt_q5, __fmt_q7
+    mov __fmt_q6, __fmt_q8
+    mov __fmt_q7, __fmt_q9
+    mov __fmt_q8, __fmt_q10
+    mov __fmt_q9, __fmt_q11
+    mov __fmt_q10, __fmt_q12
+    mov __fmt_q11, __fmt_q13
+    sub __fmt_qlen, 2
+    mov __fmt_lfirst, 0
+
+; Writes the ']': the list is done.
+; @0tick
+__strfmt_list_close:
+    mov __fmt_q0, 93
+    mov __fmt_qlen, 1
+    mov __fmt_lleft, -1
+    mov list_busy, 0
+    spawn __strfmt_list_write    | ordered:false delay:0
+
+; The output reached the end of memory: the list is cut off here.
+; @0tick
+__strfmt_list_stop:
+    mov __fmt_qlen, 0
+    mov __fmt_lleft, -1
+    mov list_busy, 0
+
+; Sets the constants the formatters use.
+; @0tick
+__strfmt_consts:
+    mov __fmt_k0, 0
+    mov __fmt_k1, 1
+    mov __fmt_k2, 2
+    mov __fmt_k3, 3
+    mov __fmt_k4, 4
+    mov __fmt_k8, 8
+    mov __fmt_k9, 9
+    mov __fmt_k10, 10
+    mov __fmt_k15, 15
+    mov __fmt_k16, 16
+    mov __fmt_k24, 24
+    mov __fmt_k32, 32
+    mov __fmt_k128, 128
+    mov __fmt_k255, 255
+    mov __fmt_k256, 256
+    mov __fmt_k624, 624
+    mov __fmt_kb, 32768    ; 2^15, the limb base
+    mov __fmt_k65535, 65535
+    mov __fmt_k_char0, 48
+    mov __fmt_kdot, 46
+    mov __fmt_kh, 32768
+    mul __fmt_kh, 32768    ; 2^30
+    mov __fmt_k19, 8
+    mul __fmt_k19, 65536    ; 2^19
+    mov __fmt_k20, 16
+    mul __fmt_k20, 65536    ; 2^20
+    mov __fmt_k21, 32
+    mul __fmt_k21, 65536    ; 2^21
+    mov __fmt_k22, 64
+    mul __fmt_k22, 65536    ; 2^22
+    mov __fmt_k23, 128
+    mul __fmt_k23, 65536    ; 2^23
+    mov __fmt_klog, 78913
+    mul __fmt_klog, 4
+    add __fmt_klog, 1    ; 315653 = log10(2) * 2^20, rounded up
+
+; One decimal digit of n = w <= 0, from the lowest up: q = ceil(n / 10) = floor((n + 9) / 10),
+; dd = 10q - n as a character, w = q. Counts digits in len (+1 while w isn't 0 yet) and, in tz, the
+; zeros at the end (while z is 1).
+; @param dd the cell for the digit
+; @0tick
+__strfmt_dec_digit:
+    add __fmt_tmp, __fmt_w, __fmt_k9
+    fldiv __fmt_q, __fmt_tmp, __fmt_k10
+    mul __fmt_dd, __fmt_q, __fmt_k10
+    sub __fmt_dd, __fmt_w
+    mov __fmt_w, __fmt_q
+    add __fmt_teq, __fmt_dd, __fmt_k1
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq
+    mul __fmt_z, __fmt_z, __fmt_ind
+    add __fmt_tz, __fmt_z
+    add __fmt_dd, __fmt_k_char0
+    sub __fmt_teq, __fmt_k1, __fmt_w
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq    ; [w == 0]
+    add __fmt_len, 1
+    sub __fmt_len, __fmt_ind
+
+; One hex digit of w, from the lowest up (w = floor(w / 16), so negative numbers come out in two's
+; complement), as a character. Counts digits in len (+1 while w isn't 0 yet).
+; @param hd the cell for the digit
+; @0tick
+__strfmt_hex_digit:
+    fldiv __fmt_q, __fmt_w, __fmt_k16
+    mul __fmt_tmp, __fmt_q, __fmt_k16
+    sub __fmt_hd, __fmt_w, __fmt_tmp
+    mov __fmt_w, __fmt_q
+    fldiv __fmt_af, __fmt_hd, __fmt_k10    ; 1 for a to f
+    mul __fmt_af, __fmt_af, 39
+    add __fmt_hd, __fmt_af
+    add __fmt_hd, __fmt_k_char0
+    mov __fmt_teq, __fmt_w    | resmode:+
+    add __fmt_teq, 1
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq
+    add __fmt_len, 1
+    sub __fmt_len, __fmt_ind
+
+; Doubles the float in T_a us times (* (ufm + 1) = 2^us) if it's below uth, and adds us to e.
+; @0tick
+__strfmt_up:
+    fldiv __fmt_tmp, __fmt_T_a, __fmt_uth
+    add __fmt_teq, __fmt_tmp, __fmt_k1
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq
+    mul __fmt_f, __fmt_ind, __fmt_ufm
+    add __fmt_f, 1
+    mul __fmt_T_a, __fmt_T_a, __fmt_f
+    mul __fmt_e, __fmt_ind, __fmt_us    | iter:+
+
+; One bit of a power: if bprest >= bk (a power of 2, taken off bprest), bo *= bf + 1.
+; @0tick
+__strfmt_pow_bit:
+    fldiv __fmt_bit, __fmt_bprest, __fmt_bk
+    mul __fmt_tmp, __fmt_bit, __fmt_bk
+    sub __fmt_bprest, __fmt_tmp
+    mul __fmt_f, __fmt_bit, __fmt_bf
+    add __fmt_f, 1
+    mul __fmt_bo, __fmt_bo, __fmt_f
+
+; One column of a product in limbs of 15 bits: col = carry + cp0 cq0 + cp1 cq1 + cp2 cq2,
+; co = col mod 2^15, carry = floor(col / 2^15).
+; @0tick
+__strfmt_col:
+    mov __fmt_col, __fmt_carry
+    mul __fmt_col, __fmt_cp0, __fmt_cq0    | iter:+
+    mul __fmt_col, __fmt_cp1, __fmt_cq1    | iter:+
+    mul __fmt_col, __fmt_cp2, __fmt_cq2    | iter:+
+    fldiv __fmt_carry, __fmt_col, __fmt_kb
+    mul __fmt_tmp, __fmt_carry, __fmt_kb
+    sub __fmt_co, __fmt_col, __fmt_tmp
+
+; Splits a number in limbs wq0..wq9 at limb u: wlo = limb u, whi = limb u + 1, wint = both,
+; wz = the sum of the limbs below u (0 if the fraction is 0). eu<u> = [u == ..], tu<i> = [u >= i].
+; @0tick
+__strfmt_whole:
+    mul __fmt_wlo, __fmt_eu1, __fmt_wq1
+    mul __fmt_wlo, __fmt_eu2, __fmt_wq2    | iter:+
+    mul __fmt_wlo, __fmt_eu3, __fmt_wq3    | iter:+
+    mul __fmt_wlo, __fmt_eu4, __fmt_wq4    | iter:+
+    mul __fmt_wlo, __fmt_eu5, __fmt_wq5    | iter:+
+    mul __fmt_wlo, __fmt_eu6, __fmt_wq6    | iter:+
+    mul __fmt_wlo, __fmt_eu7, __fmt_wq7    | iter:+
+    mul __fmt_wlo, __fmt_eu8, __fmt_wq8    | iter:+
+    mul __fmt_whi, __fmt_eu1, __fmt_wq2
+    mul __fmt_whi, __fmt_eu2, __fmt_wq3    | iter:+
+    mul __fmt_whi, __fmt_eu3, __fmt_wq4    | iter:+
+    mul __fmt_whi, __fmt_eu4, __fmt_wq5    | iter:+
+    mul __fmt_whi, __fmt_eu5, __fmt_wq6    | iter:+
+    mul __fmt_whi, __fmt_eu6, __fmt_wq7    | iter:+
+    mul __fmt_whi, __fmt_eu7, __fmt_wq8    | iter:+
+    mul __fmt_whi, __fmt_eu8, __fmt_wq9    | iter:+
+    mul __fmt_wint, __fmt_whi, __fmt_kb
+    add __fmt_wint, __fmt_wlo
+    mov __fmt_wz, __fmt_wq0
+    mul __fmt_wz, __fmt_wq1, __fmt_tu2    | iter:+
+    mul __fmt_wz, __fmt_wq2, __fmt_tu3    | iter:+
+    mul __fmt_wz, __fmt_wq3, __fmt_tu4    | iter:+
+    mul __fmt_wz, __fmt_wq4, __fmt_tu5    | iter:+
+    mul __fmt_wz, __fmt_wq5, __fmt_tu6    | iter:+
+    mul __fmt_wz, __fmt_wq6, __fmt_tu7    | iter:+
+    mul __fmt_wz, __fmt_wq7, __fmt_tu8    | iter:+
+
+; One cell of the number with its point: po = pw before the point (pl = 1), '.' at it (pa - pl = 1),
+; pp (the cell before) after it.
+; @0tick
+__strfmt_point:
+    sub __fmt_tmp, __fmt_pw, __fmt_pp
+    mul __fmt_tmp, __fmt_tmp, __fmt_pl
+    add __fmt_po, __fmt_pp, __fmt_tmp
+    sub __fmt_eqk, __fmt_pa, __fmt_pl
+    sub __fmt_tmp, __fmt_kdot, __fmt_pp
+    mul __fmt_po, __fmt_tmp, __fmt_eqk    | iter:+
+
+; One cell of the exponent suffix (se, sm, sx, sy from position lenm on): keeps xo if xk = [lenm > c],
+; then adds the suffix character for c - lenm; x<j> = [lenm >= c - j].
+; @0tick
+__strfmt_suffix:
+    mul __fmt_xo, __fmt_xo, __fmt_xk
+    sub __fmt_eqk, __fmt_x0, __fmt_xk
+    mul __fmt_xo, __fmt_eqk, __fmt_se    | iter:+
+    sub __fmt_eqk, __fmt_x1, __fmt_x0
+    mul __fmt_xo, __fmt_eqk, __fmt_sm    | iter:+
+    sub __fmt_eqk, __fmt_x2, __fmt_x1
+    mul __fmt_xo, __fmt_eqk, __fmt_sx    | iter:+
+    sub __fmt_eqk, __fmt_x3, __fmt_x2
+    mul __fmt_xo, __fmt_eqk, __fmt_sy    | iter:+
+
+; Moves wc0..wc15 8 to the left (filling with '0'), sh -= 8.
+; @0tick
+__strfmt_shl8:
+    mov __fmt_wc0, __fmt_wc8
+    mov __fmt_wc1, __fmt_wc9
+    mov __fmt_wc2, __fmt_wc10
+    mov __fmt_wc3, __fmt_wc11
+    mov __fmt_wc4, __fmt_wc12
+    mov __fmt_wc5, __fmt_wc13
+    mov __fmt_wc6, __fmt_wc14
+    mov __fmt_wc7, __fmt_wc15
+    mov __fmt_wc8, __fmt_k_char0
+    mov __fmt_wc9, __fmt_k_char0
+    mov __fmt_wc10, __fmt_k_char0
+    mov __fmt_wc11, __fmt_k_char0
+    mov __fmt_wc12, __fmt_k_char0
+    mov __fmt_wc13, __fmt_k_char0
+    mov __fmt_wc14, __fmt_k_char0
+    mov __fmt_wc15, __fmt_k_char0
+    sub __fmt_sh, 8
+
+; Moves wc0..wc15 4 to the left (filling with '0'), sh -= 4.
+; @0tick
+__strfmt_shl4:
+    mov __fmt_wc0, __fmt_wc4
+    mov __fmt_wc1, __fmt_wc5
+    mov __fmt_wc2, __fmt_wc6
+    mov __fmt_wc3, __fmt_wc7
+    mov __fmt_wc4, __fmt_wc8
+    mov __fmt_wc5, __fmt_wc9
+    mov __fmt_wc6, __fmt_wc10
+    mov __fmt_wc7, __fmt_wc11
+    mov __fmt_wc8, __fmt_wc12
+    mov __fmt_wc9, __fmt_wc13
+    mov __fmt_wc10, __fmt_wc14
+    mov __fmt_wc11, __fmt_wc15
+    mov __fmt_wc12, __fmt_k_char0
+    mov __fmt_wc13, __fmt_k_char0
+    mov __fmt_wc14, __fmt_k_char0
+    mov __fmt_wc15, __fmt_k_char0
+    sub __fmt_sh, 4
+
+; Moves wc0..wc15 2 to the left (filling with '0'), sh -= 2.
+; @0tick
+__strfmt_shl2:
+    mov __fmt_wc0, __fmt_wc2
+    mov __fmt_wc1, __fmt_wc3
+    mov __fmt_wc2, __fmt_wc4
+    mov __fmt_wc3, __fmt_wc5
+    mov __fmt_wc4, __fmt_wc6
+    mov __fmt_wc5, __fmt_wc7
+    mov __fmt_wc6, __fmt_wc8
+    mov __fmt_wc7, __fmt_wc9
+    mov __fmt_wc8, __fmt_wc10
+    mov __fmt_wc9, __fmt_wc11
+    mov __fmt_wc10, __fmt_wc12
+    mov __fmt_wc11, __fmt_wc13
+    mov __fmt_wc12, __fmt_wc14
+    mov __fmt_wc13, __fmt_wc15
+    mov __fmt_wc14, __fmt_k_char0
+    mov __fmt_wc15, __fmt_k_char0
+    sub __fmt_sh, 2
+
+; Moves wc0..wc15 1 to the left (filling with '0'), sh -= 1.
+; @0tick
+__strfmt_shl1:
+    mov __fmt_wc0, __fmt_wc1
+    mov __fmt_wc1, __fmt_wc2
+    mov __fmt_wc2, __fmt_wc3
+    mov __fmt_wc3, __fmt_wc4
+    mov __fmt_wc4, __fmt_wc5
+    mov __fmt_wc5, __fmt_wc6
+    mov __fmt_wc6, __fmt_wc7
+    mov __fmt_wc7, __fmt_wc8
+    mov __fmt_wc8, __fmt_wc9
+    mov __fmt_wc9, __fmt_wc10
+    mov __fmt_wc10, __fmt_wc11
+    mov __fmt_wc11, __fmt_wc12
+    mov __fmt_wc12, __fmt_wc13
+    mov __fmt_wc13, __fmt_wc14
+    mov __fmt_wc14, __fmt_wc15
+    mov __fmt_wc15, __fmt_k_char0
+    sub __fmt_sh, 1
+
+; Moves wc0..wc15 4 to the right (filling with '0'), zsr -= 4.
+; @0tick
+__strfmt_shr4:
+    mov __fmt_wc15, __fmt_wc11
+    mov __fmt_wc14, __fmt_wc10
+    mov __fmt_wc13, __fmt_wc9
+    mov __fmt_wc12, __fmt_wc8
+    mov __fmt_wc11, __fmt_wc7
+    mov __fmt_wc10, __fmt_wc6
+    mov __fmt_wc9, __fmt_wc5
+    mov __fmt_wc8, __fmt_wc4
+    mov __fmt_wc7, __fmt_wc3
+    mov __fmt_wc6, __fmt_wc2
+    mov __fmt_wc5, __fmt_wc1
+    mov __fmt_wc4, __fmt_wc0
+    mov __fmt_wc3, __fmt_k_char0
+    mov __fmt_wc2, __fmt_k_char0
+    mov __fmt_wc1, __fmt_k_char0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 4
+
+; Moves wc0..wc15 2 to the right (filling with '0'), zsr -= 2.
+; @0tick
+__strfmt_shr2:
+    mov __fmt_wc15, __fmt_wc13
+    mov __fmt_wc14, __fmt_wc12
+    mov __fmt_wc13, __fmt_wc11
+    mov __fmt_wc12, __fmt_wc10
+    mov __fmt_wc11, __fmt_wc9
+    mov __fmt_wc10, __fmt_wc8
+    mov __fmt_wc9, __fmt_wc7
+    mov __fmt_wc8, __fmt_wc6
+    mov __fmt_wc7, __fmt_wc5
+    mov __fmt_wc6, __fmt_wc4
+    mov __fmt_wc5, __fmt_wc3
+    mov __fmt_wc4, __fmt_wc2
+    mov __fmt_wc3, __fmt_wc1
+    mov __fmt_wc2, __fmt_wc0
+    mov __fmt_wc1, __fmt_k_char0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 2
+
+; Moves wc0..wc15 1 to the right (filling with '0'), zsr -= 1.
+; @0tick
+__strfmt_shr1:
+    mov __fmt_wc15, __fmt_wc14
+    mov __fmt_wc14, __fmt_wc13
+    mov __fmt_wc13, __fmt_wc12
+    mov __fmt_wc12, __fmt_wc11
+    mov __fmt_wc11, __fmt_wc10
+    mov __fmt_wc10, __fmt_wc9
+    mov __fmt_wc9, __fmt_wc8
+    mov __fmt_wc8, __fmt_wc7
+    mov __fmt_wc7, __fmt_wc6
+    mov __fmt_wc6, __fmt_wc5
+    mov __fmt_wc5, __fmt_wc4
+    mov __fmt_wc4, __fmt_wc3
+    mov __fmt_wc3, __fmt_wc2
+    mov __fmt_wc2, __fmt_wc1
+    mov __fmt_wc1, __fmt_wc0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 1
+
+; format_float of 0: "0.0".
+; @0tick
+__strfmt_float_zero:
+    mov __obuf0, 48
+    mov __obuf1, 46
+    mov __obuf2, 48
+    mov output_buf_len, 3
+
+; Puts a '-' in front of format_float's output.
+; @0tick
+__strfmt_float_minus:
+    mov __obuf19, __obuf18
+    mov __obuf18, __obuf17
+    mov __obuf17, __obuf16
+    mov __obuf16, __obuf15
+    mov __obuf15, __obuf14
+    mov __obuf14, __obuf13
+    mov __obuf13, __obuf12
+    mov __obuf12, __obuf11
+    mov __obuf11, __obuf10
+    mov __obuf10, __obuf9
+    mov __obuf9, __obuf8
+    mov __obuf8, __obuf7
+    mov __obuf7, __obuf6
+    mov __obuf6, __obuf5
+    mov __obuf5, __obuf4
+    mov __obuf4, __obuf3
+    mov __obuf3, __obuf2
+    mov __obuf2, __obuf1
+    mov __obuf1, __obuf0
+    mov __obuf0, 45
+    add output_buf_len, 1
+
+; x in decimal, with a '-' if it's negative, in wc0..wc(ilen - 1).
+; @0tick
+__strfmt_int_core:
+    mov __fmt_w, __fmt_x    | resmode:-    ; n = -|x|: every int32 has one
+    fldiv __fmt_tmp, __fmt_x, __fmt_kh
+    fldiv __fmt_neg, __fmt_tmp, __fmt_k4
+    mul __fmt_neg, __fmt_neg, -1    ; [x < 0]
+    mov __fmt_len, 1
+    mov __fmt_z, 1
+    mov __fmt_tz, 0
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc10 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc9 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc8 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc7 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc6 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc5 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc4 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc3 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc2 }
+    spawn __strfmt_dec_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_dd = __fmt_wc1 }
+    mov __fmt_wc0, __fmt_k_char0
+    mov __fmt_sh, 11
+    sub __fmt_sh, __fmt_len
+    sub __fmt_sh, __fmt_neg
+    isge __strfmt_shl8, __fmt_sh, 8
+    isge __strfmt_shl4, __fmt_sh, 4
+    isge __strfmt_shl2, __fmt_sh, 2
+    isge __strfmt_shl1, __fmt_sh, 1
+    mov __fmt_tmp, 45
+    sub __fmt_tsel, __fmt_tmp, __fmt_wc0
+    mul __fmt_wc0, __fmt_tsel, __fmt_neg    | iter:+    ; the '-' replaces the leading 0
+    add __fmt_ilen, __fmt_len, __fmt_neg
+
+; Like `format_float`, but for a float64: returns the shortest decimal that reads back as the same
+; float64, rounded correctly. sqrt(2) is "1.4142135623730951".
+;
+; GD stores timers as float64, but rounds the write that creates a timer to a float32. If t1 was created by
+; the write that set its value, this shows that rounding: 0.1 is "0.10000000149011612". To avoid it, write a 0 to
+; the timer first.
+; Can only be called once per tick: GD drops the spawns inside a second call, and the output is wrong.
+; Same notation as `format_float`: fixed when the first digit's exponent is -6 or more, else exponent notation.
+; 0 and -0 are both "0.0" (GD can't tell them apart), and so is everything closer to 0 than 1.4e-45.
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 25).
+;
+; Generated by scripts/gen_strfmt.py.
+; @param t1 input float
+; @0tick
+format_f64_shortest:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    spawn __strfmt_consts_f64    | ordered:false delay:0 noremap:true
+    mul __fmt_T_a, 1    ; create the timer, so that the next write isn't rounded
+    mov __fmt_T_a, t1    | resmode:+
+    fldiv __fmt_hv, __fmt_T_a, __fmt_k23    ; a >= 2^23
+    add __fmt_f, __fmt_hv, __fmt_k1
+    div __fmt_T_a, __fmt_T_a, __fmt_f
+    mul __fmt_e, __fmt_hv, -1
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9001 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9002 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9003 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9004 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9005 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9006 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9007 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9008 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k128, __fmt_ufm = __fmt_k65535, __fmt_us = __fmt_k16, 9000 = 9009 }    ; a * 2^16 while a < 2^7
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_kb, __fmt_ufm = __fmt_k255, __fmt_us = __fmt_k8 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k19, __fmt_ufm = __fmt_k15, __fmt_us = __fmt_k4 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k21, __fmt_ufm = __fmt_k3, __fmt_us = __fmt_k2 }
+    spawn __strfmt_up    | ordered:false delay:0 noremap:true remap:{ __fmt_uth = __fmt_k22, __fmt_ufm = __fmt_k1, __fmt_us = __fmt_k1 }
+    fldiv __fmt_nz, __fmt_T_a, __fmt_k22
+    mov __fmt_tmp, 171
+    sub __fmt_tmp, __fmt_e
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_ok, __fmt_teq, __fmt_kh
+    mul __fmt_nz, __fmt_nz, __fmt_ok
+    sub __fmt_zero, __fmt_k1, __fmt_nz    ; too small: 0
+    mul __fmt_T_a, __fmt_T_a, __fmt_nz
+    mul __fmt_T_a, __fmt_zero, __fmt_k22    | iter:+
+    mul __fmt_e, __fmt_e, __fmt_nz
+    add __fmt_idx, __fmt_e, __fmt_k1    ; |x| = M * 2^-(idx + 29), with M = 2^30 T_a
+    mul __fmt_T_fr, 1    ; create the timer, so that the next write isn't rounded
+    fldiv __fmt_mhi, __fmt_T_a, __fmt_k1
+    sub __fmt_T_fr, __fmt_T_a, __fmt_mhi
+    mul __fmt_T_fr, 32768
+    fldiv __fmt_m1, __fmt_T_fr, __fmt_k1
+    sub __fmt_T_fr, __fmt_m1
+    mul __fmt_T_fr, 32768
+    fldiv __fmt_m0, __fmt_T_fr, __fmt_k1
+    sub __fmt_T_fr, __fmt_m0
+    fldiv __fmt_tmp, __fmt_m0, __fmt_k2
+    mul __fmt_tmp, __fmt_tmp, __fmt_k2
+    sub __fmt_odd, __fmt_m0, __fmt_tmp
+    sub __fmt_even, __fmt_k1, __fmt_odd
+    mov __fmt_tmp, __fmt_idx
+    add __fmt_tmp, 29
+    mul __fmt_tmp, __fmt_tmp, __fmt_klog
+    mul __fmt_tmp, -1
+    fldiv __fmt_kk, __fmt_tmp, __fmt_k20    ; floor(log10(2^-(idx + 29)))
+    sub __fmt_tmp, 131072
+    fldiv __fmt_kk3, __fmt_tmp, __fmt_k20    ; floor(log10(3/4 * 2^-(idx + 29)))
+    sub __fmt_raise, __fmt_kk, __fmt_kk3
+    sub __fmt_tmp, __fmt_mhi, __fmt_k22
+    add __fmt_tmp, __fmt_m1
+    add __fmt_tmp, __fmt_m0
+    add __fmt_teq, __fmt_tmp, __fmt_k1
+    fldiv __fmt_irr, __fmt_k1, __fmt_teq    ; M == 2^52
+    mov __fmt_delta, 2
+    sub __fmt_delta, __fmt_irr
+    mul __fmt_kdec, __fmt_kk, -1
+    mul __fmt_tmp, __fmt_irr, __fmt_raise
+    add __fmt_kdec, __fmt_tmp    ; K
+    mov __fmt_sigma, __fmt_idx
+    add __fmt_sigma, 31
+    sub __fmt_sigma, __fmt_kdec
+    mov __fmt_tmp, __fmt_sigma
+    add __fmt_tmp, 14
+    fldiv __fmt_u, __fmt_tmp, __fmt_k15    ; v's whole part starts at limb u
+    mul __fmt_r, __fmt_u, __fmt_k15
+    sub __fmt_r, __fmt_sigma
+    fldiv __fmt_a, __fmt_kdec, __fmt_k8
+    mul __fmt_tmp, __fmt_a, __fmt_k8
+    sub __fmt_bprest, __fmt_kdec, __fmt_tmp
+    mov __fmt_small, 1
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k4, __fmt_bf = __fmt_k624, __fmt_bo = __fmt_small }    ; 5^b
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k2, __fmt_bf = __fmt_k24, __fmt_bo = __fmt_small }    ; 5^b
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k1, __fmt_bf = __fmt_k4, __fmt_bo = __fmt_small }    ; 5^b
+    mov __fmt_bprest, __fmt_r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k8, __fmt_bf = __fmt_k255, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k4, __fmt_bf = __fmt_k15, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k2, __fmt_bf = __fmt_k3, __fmt_bo = __fmt_small }    ; 2^r
+    spawn __strfmt_pow_bit    | ordered:false delay:0 noremap:true remap:{ __fmt_bk = __fmt_k1, __fmt_bf = __fmt_k1, __fmt_bo = __fmt_small }    ; 2^r
+    fldiv __fmt_s2, __fmt_small, __fmt_kh
+    mul __fmt_tmp, __fmt_s2, __fmt_kh
+    sub __fmt_small, __fmt_tmp
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_small, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_s0 }
+    mov __fmt_s1, __fmt_carry
+    mov __fmt_teq, __fmt_a
+    add __fmt_teq, 25
+    fldiv __fmt_ta7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ta2, __fmt_teq, __fmt_k32
+    sub __fmt_ea1, __fmt_k1, __fmt_ta2
+    sub __fmt_ea2, __fmt_ta2, __fmt_ta3
+    sub __fmt_ea3, __fmt_ta3, __fmt_ta4
+    sub __fmt_ea4, __fmt_ta4, __fmt_ta5
+    sub __fmt_ea5, __fmt_ta5, __fmt_ta6
+    sub __fmt_ea6, __fmt_ta6, __fmt_ta7
+    mov __fmt_ea7, __fmt_ta7
+    mul __fmt_big0, __fmt_ea1, 30177
+    mul __fmt_big0, __fmt_ea2, 28609    | iter:+
+    mul __fmt_big0, __fmt_ea3, 28065    | iter:+
+    mul __fmt_big0, __fmt_ea4, 28545    | iter:+
+    mul __fmt_big0, __fmt_ea5, 30049    | iter:+
+    mul __fmt_big0, __fmt_ea6, 32577    | iter:+
+    mul __fmt_big0, __fmt_ea7, 3361    | iter:+
+    mul __fmt_big1, __fmt_ea1, 11
+    mul __fmt_big1, __fmt_ea2, 3556    | iter:+
+    mul __fmt_big1, __fmt_ea3, 7577    | iter:+
+    mul __fmt_big1, __fmt_ea4, 2905    | iter:+
+    mul __fmt_big1, __fmt_ea5, 22387    | iter:+
+    mul __fmt_big1, __fmt_ea6, 25174    | iter:+
+    mul __fmt_big1, __fmt_ea7, 10386    | iter:+
+    mul __fmt_big2, __fmt_ea2, 142
+    mul __fmt_big2, __fmt_ea3, 2159    | iter:+
+    mul __fmt_big2, __fmt_ea4, 1390    | iter:+
+    mul __fmt_big2, __fmt_ea5, 4862    | iter:+
+    mul __fmt_big2, __fmt_ea6, 22978    | iter:+
+    mul __fmt_big2, __fmt_ea7, 8655    | iter:+
+    mul __fmt_big3, __fmt_ea3, 1694
+    mul __fmt_big3, __fmt_ea4, 27498    | iter:+
+    mul __fmt_big3, __fmt_ea5, 6885    | iter:+
+    mul __fmt_big3, __fmt_ea6, 11956    | iter:+
+    mul __fmt_big3, __fmt_ea7, 32316    | iter:+
+    mul __fmt_big4, __fmt_ea4, 20194
+    mul __fmt_big4, __fmt_ea5, 7964    | iter:+
+    mul __fmt_big4, __fmt_ea6, 25657    | iter:+
+    mul __fmt_big4, __fmt_ea7, 20447    | iter:+
+    mul __fmt_big5, __fmt_ea5, 11365
+    mul __fmt_big5, __fmt_ea6, 8353    | iter:+
+    mul __fmt_big5, __fmt_ea7, 27972    | iter:+
+    mul __fmt_big6, __fmt_ea5, 7
+    mul __fmt_big6, __fmt_ea6, 19043    | iter:+
+    mul __fmt_big6, __fmt_ea7, 9475    | iter:+
+    mul __fmt_big7, __fmt_ea6, 87
+    mul __fmt_big7, __fmt_ea7, 1596    | iter:+
+    mul __fmt_big8, __fmt_ea7, 1044
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big1, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big2, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big1, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big0, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big3, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big2, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big1, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big4, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big3, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big2, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big5, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big4, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big3, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big6, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big5, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big4, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big7, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big6, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big5, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_big8, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big7, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big6, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_big8, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big7, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g9 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k0, __fmt_cq0 = __fmt_s0, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_s1, __fmt_cp2 = __fmt_big8, __fmt_cq2 = __fmt_s2, __fmt_co = __fmt_g10 }
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k4, __fmt_cq0 = __fmt_m0, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_a0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k4, __fmt_cq0 = __fmt_m1, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_a1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k4, __fmt_cq0 = __fmt_mhi, __fmt_cp1 = __fmt_k0, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_a2 }
+    mov __fmt_a3, __fmt_carry
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g1, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g2, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g3, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g4, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g5, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g6, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g7, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g8, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g9, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x9 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_g10, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g9, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x10 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_k0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_g10, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x11 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_k0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x12 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_a0, __fmt_cq0 = __fmt_k0, __fmt_cp1 = __fmt_a1, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x13 }
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x2, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_x2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x3, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g0, __fmt_co = __fmt_x3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x4, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g1, __fmt_co = __fmt_x4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x5, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g2, __fmt_co = __fmt_x5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x6, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g3, __fmt_co = __fmt_x6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x7, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g4, __fmt_co = __fmt_x7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x8, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g5, __fmt_co = __fmt_x8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x9, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g6, __fmt_co = __fmt_x9 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x10, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g7, __fmt_co = __fmt_x10 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x11, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g9, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g8, __fmt_co = __fmt_x11 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x12, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_g10, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g9, __fmt_co = __fmt_x12 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x13, __fmt_cp1 = __fmt_a2, __fmt_cq1 = __fmt_k0, __fmt_cp2 = __fmt_a3, __fmt_cq2 = __fmt_g10, __fmt_co = __fmt_x13 }
+    mul __fmt_mdelta, __fmt_delta, -1
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x0, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x1, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x2, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x3, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x4, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x5, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x6, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x7, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x8, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x9, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g9, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r9 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x10, __fmt_cp1 = __fmt_k2, __fmt_cq1 = __fmt_g10, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_r10 }
+    mov __fmt_carry, 0
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x0, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g0, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l0 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x1, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g1, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l1 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x2, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g2, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l2 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x3, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g3, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l3 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x4, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g4, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l4 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x5, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g5, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l5 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x6, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g6, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l6 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x7, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g7, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l7 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x8, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g8, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l8 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x9, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g9, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l9 }
+    spawn __strfmt_col    | ordered:false delay:0 noremap:true remap:{ __fmt_cp0 = __fmt_k1, __fmt_cq0 = __fmt_x10, __fmt_cp1 = __fmt_mdelta, __fmt_cq1 = __fmt_g10, __fmt_cp2 = __fmt_k0, __fmt_cq2 = __fmt_k0, __fmt_co = __fmt_l10 }
+    mov __fmt_teq, __fmt_u
+    add __fmt_teq, 21
+    fldiv __fmt_tu11, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu10, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu9, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tu2, __fmt_teq, __fmt_k32
+    sub __fmt_eu2, __fmt_tu2, __fmt_tu3
+    sub __fmt_eu3, __fmt_tu3, __fmt_tu4
+    sub __fmt_eu4, __fmt_tu4, __fmt_tu5
+    sub __fmt_eu5, __fmt_tu5, __fmt_tu6
+    sub __fmt_eu6, __fmt_tu6, __fmt_tu7
+    sub __fmt_eu7, __fmt_tu7, __fmt_tu8
+    sub __fmt_eu8, __fmt_tu8, __fmt_tu9
+    sub __fmt_eu9, __fmt_tu9, __fmt_tu10
+    sub __fmt_eu10, __fmt_tu10, __fmt_tu11
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_x2, __fmt_pq3 = __fmt_x3, __fmt_pq4 = __fmt_x4, __fmt_pq5 = __fmt_x5, __fmt_pq6 = __fmt_x6, __fmt_pq7 = __fmt_x7, __fmt_pq8 = __fmt_x8, __fmt_pq9 = __fmt_x9, __fmt_pq10 = __fmt_x10, __fmt_pko = __fmt_v0 }    ; v's whole part, limb 0
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_x3, __fmt_pq3 = __fmt_x4, __fmt_pq4 = __fmt_x5, __fmt_pq5 = __fmt_x6, __fmt_pq6 = __fmt_x7, __fmt_pq7 = __fmt_x8, __fmt_pq8 = __fmt_x9, __fmt_pq9 = __fmt_x10, __fmt_pq10 = __fmt_x11, __fmt_pko = __fmt_v1 }    ; v's whole part, limb 1
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_x4, __fmt_pq3 = __fmt_x5, __fmt_pq4 = __fmt_x6, __fmt_pq5 = __fmt_x7, __fmt_pq6 = __fmt_x8, __fmt_pq7 = __fmt_x9, __fmt_pq8 = __fmt_x10, __fmt_pq9 = __fmt_x11, __fmt_pq10 = __fmt_x12, __fmt_pko = __fmt_v2 }    ; v's whole part, limb 2
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_x5, __fmt_pq3 = __fmt_x6, __fmt_pq4 = __fmt_x7, __fmt_pq5 = __fmt_x8, __fmt_pq6 = __fmt_x9, __fmt_pq7 = __fmt_x10, __fmt_pq8 = __fmt_x11, __fmt_pq9 = __fmt_x12, __fmt_pq10 = __fmt_x13, __fmt_pko = __fmt_v3 }    ; v's whole part, limb 3
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_r2, __fmt_pq3 = __fmt_r3, __fmt_pq4 = __fmt_r4, __fmt_pq5 = __fmt_r5, __fmt_pq6 = __fmt_r6, __fmt_pq7 = __fmt_r7, __fmt_pq8 = __fmt_r8, __fmt_pq9 = __fmt_r9, __fmt_pq10 = __fmt_r10, __fmt_pko = __fmt_rlo }
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_l2, __fmt_pq3 = __fmt_l3, __fmt_pq4 = __fmt_l4, __fmt_pq5 = __fmt_l5, __fmt_pq6 = __fmt_l6, __fmt_pq7 = __fmt_l7, __fmt_pq8 = __fmt_l8, __fmt_pq9 = __fmt_l9, __fmt_pq10 = __fmt_l10, __fmt_pko = __fmt_llo }
+    spawn __strfmt_pick    | ordered:false delay:0 noremap:true remap:{ __fmt_pq2 = __fmt_x1, __fmt_pq3 = __fmt_x2, __fmt_pq4 = __fmt_x3, __fmt_pq5 = __fmt_x4, __fmt_pq6 = __fmt_x5, __fmt_pq7 = __fmt_x6, __fmt_pq8 = __fmt_x7, __fmt_pq9 = __fmt_x8, __fmt_pq10 = __fmt_x9, __fmt_pko = __fmt_vf }    ; the top limb of v's fraction
+    spawn __strfmt_below    | ordered:false delay:0 noremap:true remap:{ __fmt_bq0 = __fmt_l0, __fmt_bq1 = __fmt_l1, __fmt_bq2 = __fmt_l2, __fmt_bq3 = __fmt_l3, __fmt_bq4 = __fmt_l4, __fmt_bq5 = __fmt_l5, __fmt_bq6 = __fmt_l6, __fmt_bq7 = __fmt_l7, __fmt_bq8 = __fmt_l8, __fmt_bq9 = __fmt_l9, __fmt_bz = __fmt_lzero }    ; L's fraction is 0
+    spawn __strfmt_below    | ordered:false delay:0 noremap:true remap:{ __fmt_bq0 = __fmt_r0, __fmt_bq1 = __fmt_r1, __fmt_bq2 = __fmt_r2, __fmt_bq3 = __fmt_r3, __fmt_bq4 = __fmt_r4, __fmt_bq5 = __fmt_r5, __fmt_bq6 = __fmt_r6, __fmt_bq7 = __fmt_r7, __fmt_bq8 = __fmt_r8, __fmt_bq9 = __fmt_r9, __fmt_bz = __fmt_rzero }    ; R's fraction is 0
+    spawn __strfmt_below    | ordered:false delay:0 noremap:true remap:{ __fmt_bq0 = __fmt_k0, __fmt_bq1 = __fmt_x0, __fmt_bq2 = __fmt_x1, __fmt_bq3 = __fmt_x2, __fmt_bq4 = __fmt_x3, __fmt_bq5 = __fmt_x4, __fmt_bq6 = __fmt_x5, __fmt_bq7 = __fmt_x6, __fmt_bq8 = __fmt_x7, __fmt_bq9 = __fmt_x8, __fmt_bz = __fmt_lowzero }    ; the rest of v's fraction is 0
+    sub __fmt_tsel, __fmt_rlo, __fmt_v0
+    fldiv __fmt_tmp, __fmt_tsel, __fmt_kb
+    mul __fmt_tmp, __fmt_tmp, __fmt_kb
+    sub __fmt_dmax, __fmt_tsel, __fmt_tmp
+    sub __fmt_tsel, __fmt_v0, __fmt_llo
+    fldiv __fmt_tmp, __fmt_tsel, __fmt_kb
+    mul __fmt_tmp, __fmt_tmp, __fmt_kb
+    sub __fmt_dmin, __fmt_tsel, __fmt_tmp
+    mul __fmt_dmin, -1
+    add __fmt_dmin, 1
+    mul __fmt_tmp, __fmt_lzero, __fmt_even
+    sub __fmt_dmin, __fmt_tmp
+    mul __fmt_tmp, __fmt_rzero, __fmt_odd
+    sub __fmt_dmax, __fmt_tmp
+    add __fmt_tsel, __fmt_v0, __fmt_dmax
+    mul __fmt_tsel, __fmt_v1, 8    | iter:+
+    mul __fmt_tsel, __fmt_v2, 4    | iter:+
+    mul __fmt_tsel, __fmt_v3, 2    | iter:+
+    fldiv __fmt_tmp, __fmt_tsel, __fmt_k10
+    mul __fmt_tmp, __fmt_tmp, __fmt_k10
+    sub __fmt_tsel, __fmt_tmp    ; the last digit of the highest integer
+    sub __fmt_dten, __fmt_dmax, __fmt_tsel
+    sub __fmt_tmp, __fmt_dten, __fmt_dmin
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_short, __fmt_teq, __fmt_kh    ; the multiple of 10 below it is in the interval
+    mov __fmt_tmp, __fmt_vf
+    sub __fmt_tmp, 16385
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_above, __fmt_teq, __fmt_kh    ; v's fraction > 1/2 (by its top limb)
+    mov __fmt_tmp, __fmt_vf
+    sub __fmt_tmp, 16384
+    mov __fmt_teq, __fmt_tmp    | resmode:+
+    add __fmt_teq, 1
+    fldiv __fmt_tophalf, __fmt_k1, __fmt_teq
+    fldiv __fmt_tmp, __fmt_v0, __fmt_k2
+    mul __fmt_tmp, __fmt_tmp, __fmt_k2
+    sub __fmt_sodd, __fmt_v0, __fmt_tmp
+    sub __fmt_tie, __fmt_k1, __fmt_lowzero
+    mul __fmt_tmp, __fmt_lowzero, __fmt_sodd
+    add __fmt_tie, __fmt_tmp
+    mul __fmt_tie, __fmt_tie, __fmt_tophalf
+    add __fmt_up, __fmt_above, __fmt_tie    ; the closer one
+    mul __fmt_tmp, __fmt_dmin, -1
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_sin, __fmt_teq, __fmt_kh    ; s is in the interval
+    sub __fmt_tmp, __fmt_dmax, __fmt_k1
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_s1in, __fmt_teq, __fmt_kh    ; s + 1 is
+    mul __fmt_up, __fmt_up, __fmt_s1in
+    sub __fmt_tmp, __fmt_k1, __fmt_sin
+    sub __fmt_tsel, __fmt_k1, __fmt_up
+    mul __fmt_up, __fmt_tsel, __fmt_tmp    | iter:+    ; s isn't: s + 1
+    sub __fmt_tsel, __fmt_dten, __fmt_up
+    mul __fmt_up, __fmt_tsel, __fmt_short    | iter:+
+    add __fmt_v0, __fmt_up    ; the digits D = v0..v3, times 10^-K
+    mov __fmt_rem, 0
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v3 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v2 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v1 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v0 }
+    mov __fmt_ch0, __fmt_rem
+    mov __fmt_rem, 0
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v2, 9000 = 9001 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v1, 9000 = 9001 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v0, 9000 = 9001 }
+    mov __fmt_ch1, __fmt_rem
+    mov __fmt_rem, 0
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v1, 9000 = 9002 }
+    spawn __strfmt_div_limb    | ordered:false delay:0 noremap:true remap:{ __fmt_dl = __fmt_v0, 9000 = 9002 }
+    mov __fmt_ch2, __fmt_rem
+    mul __fmt_ch3, __fmt_v1, __fmt_kb
+    add __fmt_ch3, __fmt_v0
+    mov __fmt_z, 1
+    mov __fmt_tz, 0
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch0, __fmt_cd = __fmt_wc16 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch0, __fmt_cd = __fmt_wc15 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch0, __fmt_cd = __fmt_wc14 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch0, __fmt_cd = __fmt_wc13 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch1, __fmt_cd = __fmt_wc12 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch1, __fmt_cd = __fmt_wc11 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch1, __fmt_cd = __fmt_wc10 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch1, __fmt_cd = __fmt_wc9 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch2, __fmt_cd = __fmt_wc8 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch2, __fmt_cd = __fmt_wc7 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch2, __fmt_cd = __fmt_wc6 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch2, __fmt_cd = __fmt_wc5 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch3, __fmt_cd = __fmt_wc4 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch3, __fmt_cd = __fmt_wc3 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch3, __fmt_cd = __fmt_wc2 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch3, __fmt_cd = __fmt_wc1 }
+    spawn __strfmt_chunk_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cw = __fmt_ch3, __fmt_cd = __fmt_wc0 }
+    mov __fmt_wc17, __fmt_k_char0
+    mov __fmt_wc18, __fmt_k_char0
+    mov __fmt_wc19, __fmt_k_char0
+    mov __fmt_wc20, __fmt_k_char0
+    mov __fmt_wc21, __fmt_k_char0
+    mov __fmt_wc22, __fmt_k_char0
+    mov __fmt_wc23, __fmt_k_char0
+    mov __fmt_wc24, __fmt_k_char0
+    mov __fmt_wc25, __fmt_k_char0
+    mov __fmt_wc26, __fmt_k_char0
+    sub __fmt_tmp, __fmt_wc0, __fmt_k_char0
+    add __fmt_teq, __fmt_tmp, __fmt_k1
+    fldiv __fmt_drop, __fmt_k1, __fmt_teq
+    mov __fmt_len, 17
+    sub __fmt_len, __fmt_drop
+    ise __strfmt_drop0_f64, __fmt_drop, 1
+    sub __fmt_n, __fmt_len, __fmt_tz    ; digits without the trailing zeros
+    sub __fmt_p, __fmt_len, __fmt_kdec
+    sub __fmt_p, 1    ; exponent of the first digit
+    mov __fmt_tmp, __fmt_p
+    add __fmt_tmp, 6
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_fixed, __fmt_teq, __fmt_kh
+    add __fmt_teq, __fmt_p, __fmt_kh
+    fldiv __fmt_pos, __fmt_teq, __fmt_kh
+    sub __fmt_tmp, __fmt_k1, __fmt_pos
+    mul __fmt_tmp, __fmt_tmp, __fmt_fixed
+    mul __fmt_zsr, __fmt_p, -1
+    mul __fmt_zsr, __fmt_zsr, __fmt_tmp    ; zeros in front: -p if p < 0 (fixed)
+    mov __fmt_zs, __fmt_zsr
+    mul __fmt_kp, __fmt_p, __fmt_pos
+    mul __fmt_kp, __fmt_kp, __fmt_fixed
+    add __fmt_kp, 1    ; where the point goes: max(p, 0) + 1 (fixed), 1 (exponent)
+    isge __strfmt_shr4_f64, __fmt_zsr, 4
+    isge __strfmt_shr2_f64, __fmt_zsr, 2
+    isge __strfmt_shr1_f64, __fmt_zsr, 1
+    mov __fmt_teq, __fmt_kp
+    add __fmt_teq, 24
+    fldiv __fmt_tk8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tk2, __fmt_teq, __fmt_k32
+    mov __obuf0, __fmt_wc0
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf1, __fmt_pw = __fmt_wc1, __fmt_pp = __fmt_wc0, __fmt_pl = __fmt_tk2, __fmt_pa = __fmt_k1 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf2, __fmt_pw = __fmt_wc2, __fmt_pp = __fmt_wc1, __fmt_pl = __fmt_tk3, __fmt_pa = __fmt_tk2 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf3, __fmt_pw = __fmt_wc3, __fmt_pp = __fmt_wc2, __fmt_pl = __fmt_tk4, __fmt_pa = __fmt_tk3 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf4, __fmt_pw = __fmt_wc4, __fmt_pp = __fmt_wc3, __fmt_pl = __fmt_tk5, __fmt_pa = __fmt_tk4 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf5, __fmt_pw = __fmt_wc5, __fmt_pp = __fmt_wc4, __fmt_pl = __fmt_tk6, __fmt_pa = __fmt_tk5 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf6, __fmt_pw = __fmt_wc6, __fmt_pp = __fmt_wc5, __fmt_pl = __fmt_tk7, __fmt_pa = __fmt_tk6 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf7, __fmt_pw = __fmt_wc7, __fmt_pp = __fmt_wc6, __fmt_pl = __fmt_tk8, __fmt_pa = __fmt_tk7 }
+    spawn __strfmt_point    | ordered:false delay:0 noremap:true remap:{ __fmt_po = __obuf8, __fmt_pw = __fmt_wc8, __fmt_pp = __fmt_wc7, __fmt_pl = __fmt_k0, __fmt_pa = __fmt_tk8 }
+    mov __obuf9, __fmt_wc8
+    mov __obuf10, __fmt_wc9
+    mov __obuf11, __fmt_wc10
+    mov __obuf12, __fmt_wc11
+    mov __obuf13, __fmt_wc12
+    mov __obuf14, __fmt_wc13
+    mov __obuf15, __fmt_wc14
+    mov __obuf16, __fmt_wc15
+    mov __obuf17, __fmt_wc16
+    mov __obuf18, __fmt_wc17
+    mov __obuf19, __fmt_wc18
+    mov __obuf20, __fmt_wc19
+    mov __obuf21, __fmt_wc20
+    mov __obuf22, __fmt_wc21
+    mov __obuf23, __fmt_wc22
+    add __fmt_lenf, __fmt_n, __fmt_zs
+    add __fmt_tmp, __fmt_kp, __fmt_k1
+    sub __fmt_tmp2, __fmt_lenf, __fmt_tmp
+    add __fmt_teq, __fmt_tmp2, __fmt_kh
+    fldiv __fmt_ind, __fmt_teq, __fmt_kh
+    sub __fmt_tsel, __fmt_lenf, __fmt_tmp
+    mul __fmt_tsel, __fmt_tsel, __fmt_ind
+    add __fmt_lenf, __fmt_tmp, __fmt_tsel
+    add __fmt_lenf, 1
+    mul __fmt_absp, __fmt_p, -1
+    fldiv __fmt_et, __fmt_absp, __fmt_k10
+    mul __fmt_tmp, __fmt_et, __fmt_k10
+    sub __fmt_eo, __fmt_absp, __fmt_tmp
+    add __fmt_et, 48
+    add __fmt_eo, 48
+    mov __fmt_tmp, __fmt_absp
+    sub __fmt_tmp, 10
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_two, __fmt_teq, __fmt_kh    ; 2 exponent digits
+    mov __fmt_se, 101
+    mov __fmt_sm, 45
+    sub __fmt_tsel, __fmt_et, __fmt_eo
+    mul __fmt_tsel, __fmt_tsel, __fmt_two
+    add __fmt_sx, __fmt_eo, __fmt_tsel
+    mul __fmt_sy, __fmt_eo, __fmt_two
+    mov __fmt_tmp, __fmt_n
+    sub __fmt_tmp, 2
+    add __fmt_teq, __fmt_tmp, __fmt_kh
+    fldiv __fmt_ind, __fmt_teq, __fmt_kh
+    add __fmt_lenm, __fmt_n, __fmt_ind
+    sub __fmt_expn, __fmt_k1, __fmt_fixed
+    mov __fmt_tmp, 24
+    sub __fmt_tsel, __fmt_lenm, __fmt_tmp
+    mul __fmt_tsel, __fmt_tsel, __fmt_expn
+    add __fmt_lenm, __fmt_tmp, __fmt_tsel    ; 24 when fixed: keeps everything and adds nothing
+    mov __fmt_teq, __fmt_lenm
+    add __fmt_teq, 9
+    fldiv __fmt_tm23, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm22, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm21, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm20, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm19, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm18, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm17, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm16, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm15, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm14, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm13, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm12, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm11, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm10, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm9, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm8, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_tm2, __fmt_teq, __fmt_k32
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf21, __fmt_xk = __fmt_tm22, __fmt_x0 = __fmt_tm21, __fmt_x1 = __fmt_tm20, __fmt_x2 = __fmt_tm19, __fmt_x3 = __fmt_tm18 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf20, __fmt_xk = __fmt_tm21, __fmt_x0 = __fmt_tm20, __fmt_x1 = __fmt_tm19, __fmt_x2 = __fmt_tm18, __fmt_x3 = __fmt_tm17 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf19, __fmt_xk = __fmt_tm20, __fmt_x0 = __fmt_tm19, __fmt_x1 = __fmt_tm18, __fmt_x2 = __fmt_tm17, __fmt_x3 = __fmt_tm16 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf18, __fmt_xk = __fmt_tm19, __fmt_x0 = __fmt_tm18, __fmt_x1 = __fmt_tm17, __fmt_x2 = __fmt_tm16, __fmt_x3 = __fmt_tm15 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf17, __fmt_xk = __fmt_tm18, __fmt_x0 = __fmt_tm17, __fmt_x1 = __fmt_tm16, __fmt_x2 = __fmt_tm15, __fmt_x3 = __fmt_tm14 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf16, __fmt_xk = __fmt_tm17, __fmt_x0 = __fmt_tm16, __fmt_x1 = __fmt_tm15, __fmt_x2 = __fmt_tm14, __fmt_x3 = __fmt_tm13 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf15, __fmt_xk = __fmt_tm16, __fmt_x0 = __fmt_tm15, __fmt_x1 = __fmt_tm14, __fmt_x2 = __fmt_tm13, __fmt_x3 = __fmt_tm12 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf14, __fmt_xk = __fmt_tm15, __fmt_x0 = __fmt_tm14, __fmt_x1 = __fmt_tm13, __fmt_x2 = __fmt_tm12, __fmt_x3 = __fmt_tm11 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf13, __fmt_xk = __fmt_tm14, __fmt_x0 = __fmt_tm13, __fmt_x1 = __fmt_tm12, __fmt_x2 = __fmt_tm11, __fmt_x3 = __fmt_tm10 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf12, __fmt_xk = __fmt_tm13, __fmt_x0 = __fmt_tm12, __fmt_x1 = __fmt_tm11, __fmt_x2 = __fmt_tm10, __fmt_x3 = __fmt_tm9 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf11, __fmt_xk = __fmt_tm12, __fmt_x0 = __fmt_tm11, __fmt_x1 = __fmt_tm10, __fmt_x2 = __fmt_tm9, __fmt_x3 = __fmt_tm8 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf10, __fmt_xk = __fmt_tm11, __fmt_x0 = __fmt_tm10, __fmt_x1 = __fmt_tm9, __fmt_x2 = __fmt_tm8, __fmt_x3 = __fmt_tm7 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf9, __fmt_xk = __fmt_tm10, __fmt_x0 = __fmt_tm9, __fmt_x1 = __fmt_tm8, __fmt_x2 = __fmt_tm7, __fmt_x3 = __fmt_tm6 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf8, __fmt_xk = __fmt_tm9, __fmt_x0 = __fmt_tm8, __fmt_x1 = __fmt_tm7, __fmt_x2 = __fmt_tm6, __fmt_x3 = __fmt_tm5 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf7, __fmt_xk = __fmt_tm8, __fmt_x0 = __fmt_tm7, __fmt_x1 = __fmt_tm6, __fmt_x2 = __fmt_tm5, __fmt_x3 = __fmt_tm4 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf6, __fmt_xk = __fmt_tm7, __fmt_x0 = __fmt_tm6, __fmt_x1 = __fmt_tm5, __fmt_x2 = __fmt_tm4, __fmt_x3 = __fmt_tm3 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf5, __fmt_xk = __fmt_tm6, __fmt_x0 = __fmt_tm5, __fmt_x1 = __fmt_tm4, __fmt_x2 = __fmt_tm3, __fmt_x3 = __fmt_tm2 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf4, __fmt_xk = __fmt_tm5, __fmt_x0 = __fmt_tm4, __fmt_x1 = __fmt_tm3, __fmt_x2 = __fmt_tm2, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf3, __fmt_xk = __fmt_tm4, __fmt_x0 = __fmt_tm3, __fmt_x1 = __fmt_tm2, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf2, __fmt_xk = __fmt_tm3, __fmt_x0 = __fmt_tm2, __fmt_x1 = __fmt_k1, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    spawn __strfmt_suffix    | ordered:false delay:0 noremap:true remap:{ __fmt_xo = __obuf1, __fmt_xk = __fmt_tm2, __fmt_x0 = __fmt_k1, __fmt_x1 = __fmt_k1, __fmt_x2 = __fmt_k1, __fmt_x3 = __fmt_k1 }
+    add __fmt_lene, __fmt_lenm, __fmt_two
+    add __fmt_lene, 3
+    sub __fmt_tsel, __fmt_lenf, __fmt_lene
+    mul __fmt_tsel, __fmt_tsel, __fmt_fixed
+    add output_buf_len, __fmt_lene, __fmt_tsel
+    ise __strfmt_float_zero, __fmt_zero, 1
+    fldiv __fmt_tmp, t1, __fmt_k1
+    mul __fmt_tmp, __fmt_nz
+    isl __strfmt_float_minus_f64, __fmt_tmp, 0
+
+; Sets the constants that only format_f64_shortest uses.
+; @0tick
+__strfmt_consts_f64:
+    mov __fmt_k7, 7
+    mov __fmt_k10000, 10000
+
+; pko = limb u of a number, out of pq2..pq10 (2 <= u <= 10). eu<k> = [u == k].
+; @0tick
+__strfmt_pick:
+    mul __fmt_pko, __fmt_eu2, __fmt_pq2
+    mul __fmt_pko, __fmt_eu3, __fmt_pq3    | iter:+
+    mul __fmt_pko, __fmt_eu4, __fmt_pq4    | iter:+
+    mul __fmt_pko, __fmt_eu5, __fmt_pq5    | iter:+
+    mul __fmt_pko, __fmt_eu6, __fmt_pq6    | iter:+
+    mul __fmt_pko, __fmt_eu7, __fmt_pq7    | iter:+
+    mul __fmt_pko, __fmt_eu8, __fmt_pq8    | iter:+
+    mul __fmt_pko, __fmt_eu9, __fmt_pq9    | iter:+
+    mul __fmt_pko, __fmt_eu10, __fmt_pq10    | iter:+
+
+; bz = [the limbs of a number below limb u are all 0], out of bq0..bq9 (2 <= u <= 10). tu<i> = [u >= i].
+; @0tick
+__strfmt_below:
+    add __fmt_tmp, __fmt_bq0, __fmt_bq1
+    mul __fmt_tmp, __fmt_bq2, __fmt_tu3    | iter:+
+    mul __fmt_tmp, __fmt_bq3, __fmt_tu4    | iter:+
+    mul __fmt_tmp, __fmt_bq4, __fmt_tu5    | iter:+
+    mul __fmt_tmp, __fmt_bq5, __fmt_tu6    | iter:+
+    mul __fmt_tmp, __fmt_bq6, __fmt_tu7    | iter:+
+    mul __fmt_tmp, __fmt_bq7, __fmt_tu8    | iter:+
+    mul __fmt_tmp, __fmt_bq8, __fmt_tu9    | iter:+
+    mul __fmt_tmp, __fmt_bq9, __fmt_tu10    | iter:+
+    add __fmt_teq, __fmt_tmp, __fmt_k1
+    fldiv __fmt_bz, __fmt_k1, __fmt_teq
+
+; One step of dividing limbs of 15 bits by 10^4, from the highest down: dl = floor((rem 2^15 + dl) / 10^4),
+; rem = what's left.
+; @0tick
+__strfmt_div_limb:
+    mul __fmt_tmp, __fmt_rem, __fmt_kb
+    add __fmt_tmp, __fmt_dl
+    fldiv __fmt_dl, __fmt_tmp, __fmt_k10000
+    mul __fmt_rem, __fmt_dl, __fmt_k10000
+    sub __fmt_rem, __fmt_tmp, __fmt_rem
+
+; One decimal digit of cw >= 0, from the lowest up: cd = cw mod 10 as a character, cw = floor(cw / 10).
+; Counts the zeros at the end in tz (while z is 1).
+; @0tick
+__strfmt_chunk_digit:
+    fldiv __fmt_q, __fmt_cw, __fmt_k10
+    mul __fmt_tmp, __fmt_q, __fmt_k10
+    sub __fmt_cd, __fmt_cw, __fmt_tmp
+    mov __fmt_cw, __fmt_q
+    add __fmt_teq, __fmt_cd, __fmt_k1
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq
+    mul __fmt_z, __fmt_z, __fmt_ind
+    add __fmt_tz, __fmt_z
+    add __fmt_cd, __fmt_k_char0
+
+; Drops the first of format_f64_shortest's 17 digits (a 0).
+; @0tick
+__strfmt_drop0_f64:
+    mov __fmt_wc0, __fmt_wc1
+    mov __fmt_wc1, __fmt_wc2
+    mov __fmt_wc2, __fmt_wc3
+    mov __fmt_wc3, __fmt_wc4
+    mov __fmt_wc4, __fmt_wc5
+    mov __fmt_wc5, __fmt_wc6
+    mov __fmt_wc6, __fmt_wc7
+    mov __fmt_wc7, __fmt_wc8
+    mov __fmt_wc8, __fmt_wc9
+    mov __fmt_wc9, __fmt_wc10
+    mov __fmt_wc10, __fmt_wc11
+    mov __fmt_wc11, __fmt_wc12
+    mov __fmt_wc12, __fmt_wc13
+    mov __fmt_wc13, __fmt_wc14
+    mov __fmt_wc14, __fmt_wc15
+    mov __fmt_wc15, __fmt_wc16
+    mov __fmt_wc16, __fmt_wc17
+
+; Moves wc0..wc26 4 to the right (filling with '0'), zsr -= 4.
+; @0tick
+__strfmt_shr4_f64:
+    mov __fmt_wc26, __fmt_wc22
+    mov __fmt_wc25, __fmt_wc21
+    mov __fmt_wc24, __fmt_wc20
+    mov __fmt_wc23, __fmt_wc19
+    mov __fmt_wc22, __fmt_wc18
+    mov __fmt_wc21, __fmt_wc17
+    mov __fmt_wc20, __fmt_wc16
+    mov __fmt_wc19, __fmt_wc15
+    mov __fmt_wc18, __fmt_wc14
+    mov __fmt_wc17, __fmt_wc13
+    mov __fmt_wc16, __fmt_wc12
+    mov __fmt_wc15, __fmt_wc11
+    mov __fmt_wc14, __fmt_wc10
+    mov __fmt_wc13, __fmt_wc9
+    mov __fmt_wc12, __fmt_wc8
+    mov __fmt_wc11, __fmt_wc7
+    mov __fmt_wc10, __fmt_wc6
+    mov __fmt_wc9, __fmt_wc5
+    mov __fmt_wc8, __fmt_wc4
+    mov __fmt_wc7, __fmt_wc3
+    mov __fmt_wc6, __fmt_wc2
+    mov __fmt_wc5, __fmt_wc1
+    mov __fmt_wc4, __fmt_wc0
+    mov __fmt_wc3, __fmt_k_char0
+    mov __fmt_wc2, __fmt_k_char0
+    mov __fmt_wc1, __fmt_k_char0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 4
+
+; Moves wc0..wc26 2 to the right (filling with '0'), zsr -= 2.
+; @0tick
+__strfmt_shr2_f64:
+    mov __fmt_wc26, __fmt_wc24
+    mov __fmt_wc25, __fmt_wc23
+    mov __fmt_wc24, __fmt_wc22
+    mov __fmt_wc23, __fmt_wc21
+    mov __fmt_wc22, __fmt_wc20
+    mov __fmt_wc21, __fmt_wc19
+    mov __fmt_wc20, __fmt_wc18
+    mov __fmt_wc19, __fmt_wc17
+    mov __fmt_wc18, __fmt_wc16
+    mov __fmt_wc17, __fmt_wc15
+    mov __fmt_wc16, __fmt_wc14
+    mov __fmt_wc15, __fmt_wc13
+    mov __fmt_wc14, __fmt_wc12
+    mov __fmt_wc13, __fmt_wc11
+    mov __fmt_wc12, __fmt_wc10
+    mov __fmt_wc11, __fmt_wc9
+    mov __fmt_wc10, __fmt_wc8
+    mov __fmt_wc9, __fmt_wc7
+    mov __fmt_wc8, __fmt_wc6
+    mov __fmt_wc7, __fmt_wc5
+    mov __fmt_wc6, __fmt_wc4
+    mov __fmt_wc5, __fmt_wc3
+    mov __fmt_wc4, __fmt_wc2
+    mov __fmt_wc3, __fmt_wc1
+    mov __fmt_wc2, __fmt_wc0
+    mov __fmt_wc1, __fmt_k_char0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 2
+
+; Moves wc0..wc26 1 to the right (filling with '0'), zsr -= 1.
+; @0tick
+__strfmt_shr1_f64:
+    mov __fmt_wc26, __fmt_wc25
+    mov __fmt_wc25, __fmt_wc24
+    mov __fmt_wc24, __fmt_wc23
+    mov __fmt_wc23, __fmt_wc22
+    mov __fmt_wc22, __fmt_wc21
+    mov __fmt_wc21, __fmt_wc20
+    mov __fmt_wc20, __fmt_wc19
+    mov __fmt_wc19, __fmt_wc18
+    mov __fmt_wc18, __fmt_wc17
+    mov __fmt_wc17, __fmt_wc16
+    mov __fmt_wc16, __fmt_wc15
+    mov __fmt_wc15, __fmt_wc14
+    mov __fmt_wc14, __fmt_wc13
+    mov __fmt_wc13, __fmt_wc12
+    mov __fmt_wc12, __fmt_wc11
+    mov __fmt_wc11, __fmt_wc10
+    mov __fmt_wc10, __fmt_wc9
+    mov __fmt_wc9, __fmt_wc8
+    mov __fmt_wc8, __fmt_wc7
+    mov __fmt_wc7, __fmt_wc6
+    mov __fmt_wc6, __fmt_wc5
+    mov __fmt_wc5, __fmt_wc4
+    mov __fmt_wc4, __fmt_wc3
+    mov __fmt_wc3, __fmt_wc2
+    mov __fmt_wc2, __fmt_wc1
+    mov __fmt_wc1, __fmt_wc0
+    mov __fmt_wc0, __fmt_k_char0
+    sub __fmt_zsr, 1
+
+; Puts a '-' in front of format_f64_shortest's output.
+; @0tick
+__strfmt_float_minus_f64:
+    mov __obuf28, __obuf27
+    mov __obuf27, __obuf26
+    mov __obuf26, __obuf25
+    mov __obuf25, __obuf24
+    mov __obuf24, __obuf23
+    mov __obuf23, __obuf22
+    mov __obuf22, __obuf21
+    mov __obuf21, __obuf20
+    mov __obuf20, __obuf19
+    mov __obuf19, __obuf18
+    mov __obuf18, __obuf17
+    mov __obuf17, __obuf16
+    mov __obuf16, __obuf15
+    mov __obuf15, __obuf14
+    mov __obuf14, __obuf13
+    mov __obuf13, __obuf12
+    mov __obuf12, __obuf11
+    mov __obuf11, __obuf10
+    mov __obuf10, __obuf9
+    mov __obuf9, __obuf8
+    mov __obuf8, __obuf7
+    mov __obuf7, __obuf6
+    mov __obuf6, __obuf5
+    mov __obuf5, __obuf4
+    mov __obuf4, __obuf3
+    mov __obuf3, __obuf2
+    mov __obuf2, __obuf1
+    mov __obuf1, __obuf0
+    mov __obuf0, 45
+    add output_buf_len, 1
+
+; Experimental. Returns the given float in fixed notation, with up to 20 digits after the point: "0.5",
+; "-12.75", "1.41421356237309492343". Zeros at the end are left out, except the one in "1.0".
+;
+; The simple way: the integer part is written like `format_int` does, then each digit of the fraction is
+; floor(x * 10), 20 times. The digits are cut off, not rounded. The digits after the first 16 or so only show
+; which float64 is in the timer. Below 4, rounding can add an error of about 1e-16. Unlike
+; `format_f64_shortest`, it isn't the shortest decimal, and very small numbers are "0.0" (or "-0.0").
+; Output string starts at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long (at most 29).
+;
+; Generated by scripts/gen_strfmt.py.
+; @param t1 input float
+; @0tick
+format_f64:
+    spawn __strfmt_consts    | ordered:false delay:0 noremap:true
+    mul __fmt_T_a, 1    ; create the timer, so that the next write isn't rounded
+    mov __fmt_T_a, t1    | resmode:+
+    fldiv __fmt_x, __fmt_T_a, __fmt_k1
+    sub __fmt_T_a, __fmt_x    ; the fraction
+    spawn __strfmt_int_core    | ordered:false delay:0 noremap:true
+    mov __fmt_ic0, __fmt_wc0
+    mov __fmt_ic1, __fmt_wc1
+    mov __fmt_ic2, __fmt_wc2
+    mov __fmt_ic3, __fmt_wc3
+    mov __fmt_ic4, __fmt_wc4
+    mov __fmt_ic5, __fmt_wc5
+    mov __fmt_ic6, __fmt_wc6
+    mov __fmt_fi, 0
+    mov __fmt_flen, 1    ; at least one digit
+    mov __fmt_wc0, __fmt_kdot
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc1 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc2 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc3 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc4 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc5 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc6 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc7 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc8 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc9 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc10 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc11 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc12 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc13 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc14 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc15 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc16 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc17 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc18 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc19 }
+    spawn __strfmt_frac_digit    | ordered:false delay:0 noremap:true remap:{ __fmt_cd = __fmt_wc20 }
+    mov __fmt_wc21, __fmt_k_char0
+    mov __fmt_wc22, __fmt_k_char0
+    mov __fmt_wc23, __fmt_k_char0
+    mov __fmt_wc24, __fmt_k_char0
+    mov __fmt_wc25, __fmt_k_char0
+    mov __fmt_wc26, __fmt_k_char0
+    sub __fmt_zsr, __fmt_ilen, __fmt_k1
+    isge __strfmt_shr4_f64, __fmt_zsr, 4
+    isge __strfmt_shr2_f64, __fmt_zsr, 2
+    isge __strfmt_shr1_f64, __fmt_zsr, 1
+    mov __fmt_teq, __fmt_ilen
+    add __fmt_teq, 25
+    fldiv __fmt_ti7, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ti6, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ti5, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ti4, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ti3, __fmt_teq, __fmt_k32
+    add __fmt_teq, 1
+    fldiv __fmt_ti2, __fmt_teq, __fmt_k32
+    mov __obuf0, __fmt_ic0
+    sub __fmt_tsel, __fmt_ic1, __fmt_wc0
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti2
+    add __obuf1, __fmt_wc0, __fmt_tsel
+    sub __fmt_tsel, __fmt_ic2, __fmt_wc1
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti3
+    add __obuf2, __fmt_wc1, __fmt_tsel
+    sub __fmt_tsel, __fmt_ic3, __fmt_wc2
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti4
+    add __obuf3, __fmt_wc2, __fmt_tsel
+    sub __fmt_tsel, __fmt_ic4, __fmt_wc3
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti5
+    add __obuf4, __fmt_wc3, __fmt_tsel
+    sub __fmt_tsel, __fmt_ic5, __fmt_wc4
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti6
+    add __obuf5, __fmt_wc4, __fmt_tsel
+    sub __fmt_tsel, __fmt_ic6, __fmt_wc5
+    mul __fmt_tsel, __fmt_tsel, __fmt_ti7
+    add __obuf6, __fmt_wc5, __fmt_tsel
+    mov __obuf7, __fmt_wc6
+    mov __obuf8, __fmt_wc7
+    mov __obuf9, __fmt_wc8
+    mov __obuf10, __fmt_wc9
+    mov __obuf11, __fmt_wc10
+    mov __obuf12, __fmt_wc11
+    mov __obuf13, __fmt_wc12
+    mov __obuf14, __fmt_wc13
+    mov __obuf15, __fmt_wc14
+    mov __obuf16, __fmt_wc15
+    mov __obuf17, __fmt_wc16
+    mov __obuf18, __fmt_wc17
+    mov __obuf19, __fmt_wc18
+    mov __obuf20, __fmt_wc19
+    mov __obuf21, __fmt_wc20
+    mov __obuf22, __fmt_wc21
+    mov __obuf23, __fmt_wc22
+    mov __obuf24, __fmt_wc23
+    mov __obuf25, __fmt_wc24
+    mov __obuf26, __fmt_wc25
+    mov __obuf27, __fmt_wc26
+    add output_buf_len, __fmt_ilen, __fmt_flen
+    add output_buf_len, 1
+    fldiv __fmt_tmp, t1, __fmt_k1
+    isl __strfmt_float_minus_f64, __fmt_tmp, 0
+
+; The next decimal digit of the fraction T_a (0 <= T_a < 1) as a character: T_a *= 10, cd = floor(T_a),
+; T_a -= cd. The digit comes from the stored (rounded) T_a, so it's always 0 to 9 and fits what's left.
+; fi counts the digits, flen is how many there are up to the last one that isn't 0.
+; @0tick
+__strfmt_frac_digit:
+    mul __fmt_T_a, 10
+    fldiv __fmt_cd, __fmt_T_a, __fmt_k1
+    sub __fmt_T_a, __fmt_cd
+    add __fmt_fi, 1
+    add __fmt_teq, __fmt_cd, __fmt_k1
+    fldiv __fmt_ind, __fmt_k1, __fmt_teq
+    sub __fmt_ind, __fmt_k1, __fmt_ind
+    sub __fmt_tsel, __fmt_fi, __fmt_flen
+    mul __fmt_flen, __fmt_tsel, __fmt_ind    | iter:+
+    add __fmt_cd, __fmt_k_char0
+; <<< gen_strfmt.py: format_int, format_hex, format_float

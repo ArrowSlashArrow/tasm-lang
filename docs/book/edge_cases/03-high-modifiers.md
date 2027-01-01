@@ -1,5 +1,5 @@
 ---
-label: Edge case 3. High itemmod values
+label: 3. High itemmod values
 order: 898
 ---
 
