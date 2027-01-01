@@ -7,7 +7,6 @@ use std::path::PathBuf;
 use anyhow::{Error, Result, anyhow};
 use chrono::Local;
 use clap::Parser;
-use cli_clipboard::{ClipboardContext, ClipboardProvider};
 
 use gdlib::cclocallevels::gdlevel::leveldata::{GDLevelHeaderKey, GDLevelHeaderValue};
 use gdlib::cclocallevels::gdlevel::{CCLocalLevels, GDLevel};
@@ -253,6 +252,22 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     Ok((main_module, curr_group))
 }
 
+// #[cfg(not(target_os = "windows"))]
+fn send_to_clipboard(payload: &String) -> Result<()> {
+    use arboard::Clipboard;
+
+    let mut clipboard = Clipboard::new()?;
+    clipboard.set_text(payload)?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn send_to_clipboard(payload: &String) -> Result<()> {
+    let mut ctx = copypasta_ext::try_context().ok_or_else(|| anyhow!("No clipboard available."))?;
+    ctx.set_contents(payload.into()).map_err(|e| anyhow!(e))?;
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     if args.error_help != 0 {
@@ -384,17 +399,10 @@ fn main() -> Result<()> {
     ));
 
     if args.clipboard {
-        let mut ctx = match ClipboardContext::new() {
-            Ok(c) => c,
-            Err(e) => {
-                log!(!args.no_log,err "Could not get clipboard context: {e:?}");
-                return Err(anyhow!("clipboard error: {e:?}"));
-            }
-        };
         let obj_str = serialise_objects(level.get_decrypted_data().unwrap().objects);
-        match ctx.set_contents(obj_str) {
-            Ok(_) => log!(!args.no_log, "Sent to clipboard"),
-            Err(e) => log!(!args.no_log, err "Failed to send to clipboard: {e}"),
+        match send_to_clipboard(&obj_str) {
+            Ok(_) => log!(!args.no_log, "Objects sent to clipboard successfully."),
+            Err(e) => eprintln!("Failed to send objects to clipboard: {e}"),
         };
 
         return Ok(());
