@@ -11,7 +11,9 @@ use lsp_types::{Diagnostic, DiagnosticSeverity, Url};
 use tasmc::{
     core::{
         flags::{FlagValue, UnparsedFlagInt},
-        structs::{HandlerArgs, InstrType, Instruction, TasmValue, fits_arg_signature},
+        structs::{
+            HandlerArgs, HandlerData, InstrType, Instruction, TasmValue, fits_arg_signature,
+        },
     },
     instr::{capped_modifier_warning, capped_modifiers, get_item_spec, placeholder_panic_fn},
 };
@@ -150,14 +152,24 @@ pub fn diagnostics(world: &World, uri: &Url, text: &str) -> Vec<Diagnostic> {
     sink.out
 }
 
-/// Links an instruction's external references and runs its handler, mirroring
-/// `linker::post_link_processing` and `Tasm::handle_instruction`.
 /// Returns the text of a warning (E0048) if the instruction compiles but GD would change it.
 fn check_instruction(
     world: &World,
     index: &DocIndex,
     instr: &Instruction,
 ) -> Result<Option<String>, CodedError> {
+    let data = place_instruction(world, index, instr)?;
+    let capped = capped_modifiers(&data.objects);
+    Ok((!capped.is_empty()).then(|| capped_modifier_warning(&capped)))
+}
+
+/// Links an instruction's external references and runs its handler, mirroring
+/// `linker::post_link_processing` and `Tasm::handle_instruction`. Returns the objects it is made of.
+pub fn place_instruction(
+    world: &World,
+    index: &DocIndex,
+    instr: &Instruction,
+) -> Result<HandlerData, CodedError> {
     let mut args = instr.args.clone();
     for arg in args.iter_mut() {
         if let TasmValue::RoutineRef(symbol) = arg {
@@ -199,12 +211,22 @@ fn check_instruction(
 
     let mut flags = instr.flags.clone();
     for flag in flags.iter_mut() {
-        if let FlagValue::ExternRefsDict(entries) = &flag.value {
-            let mut dict = vec![];
-            for (k, v) in entries {
-                dict.push((dict_entry(world, index, k)?, dict_entry(world, index, v)?));
+        match &flag.value {
+            FlagValue::ExternRefsDict(entries) => {
+                let mut dict = vec![];
+                for (k, v) in entries {
+                    dict.push((flag_entry(world, index, k)?, flag_entry(world, index, v)?));
+                }
+                flag.value = FlagValue::Dict(dict);
             }
-            flag.value = FlagValue::Dict(dict);
+            FlagValue::ExternRefsList(entries) => {
+                let mut list = vec![];
+                for entry in entries {
+                    list.push(flag_entry(world, index, entry)?);
+                }
+                flag.value = FlagValue::List(list);
+            }
+            _ => {}
         }
     }
 
@@ -233,10 +255,7 @@ fn check_instruction(
         is_release: false,
     };
     match catch_unwind(AssertUnwindSafe(|| handler(handler_args))) {
-        Ok(Ok(data)) => {
-            let capped = capped_modifiers(&data.objects);
-            Ok((!capped.is_empty()).then(|| capped_modifier_warning(&capped)))
-        }
+        Ok(Ok(data)) => Ok(data),
         Ok(Err(e)) => Err((e.errcode, e.details)),
         // handlers unwrap flag values of the wrong type, e.g. `delay:{...}`
         Err(_) => Err((
@@ -246,7 +265,8 @@ fn check_instruction(
     }
 }
 
-fn dict_entry(world: &World, index: &DocIndex, entry: &UnparsedFlagInt) -> Result<i32, CodedError> {
+/// Resolves an entry of a dict (`remap`) or list (`groups`) flag.
+fn flag_entry(world: &World, index: &DocIndex, entry: &UnparsedFlagInt) -> Result<i32, CodedError> {
     match entry {
         UnparsedFlagInt::Int(i) | UnparsedFlagInt::Item(i) => Ok(*i),
         UnparsedFlagInt::Path(p) => match p.is_local {
@@ -259,6 +279,19 @@ fn dict_entry(world: &World, index: &DocIndex, entry: &UnparsedFlagInt) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_flag_entries_are_resolved() {
+        let world = World::new(std::path::PathBuf::new(), false);
+        let path = std::env::temp_dir().join("tasm_lsp_list_flag.tasm");
+        let uri = Url::from_file_path(&path).unwrap();
+        let text = "_init:\n    alias extra, g7\n\n_start:\n    add c1, 1 | groups:[5, extra, done]\n    add c1, 1 | groups:[5, nolib::x]\n\ndone:\n    event done, 71\n";
+        let lines = diagnostics(&world, &uri, text)
+            .iter()
+            .map(|d| d.range.start.line)
+            .collect::<Vec<_>>();
+        assert_eq!(lines, [5]);
+    }
 
     #[test]
     fn large_modifiers_are_warnings() {

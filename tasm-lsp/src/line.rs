@@ -55,10 +55,10 @@ pub fn parse_instr_line(line: &str) -> Option<InstrLine> {
     })
 }
 
-/// The flag-region word around `col`. Words are separated by whitespace and dict punctuation,
-/// so `remap:{1=a}` yields `remap:`, `1`, and `a`. Returns (span, inside a dict).
+/// The flag-region word around `col`. Words are separated by whitespace and dict/list
+/// punctuation, so `remap:{1=a}` yields `remap:`, `1`, and `a`. Returns (span, inside a dict or list).
 pub fn flag_word(line: &str, region: (usize, usize), col: usize) -> Option<((usize, usize), bool)> {
-    let is_delim = |c: char| c.is_whitespace() || matches!(c, '{' | '}' | ',' | '=');
+    let is_delim = |c: char| c.is_whitespace() || matches!(c, '{' | '}' | '[' | ']' | ',' | '=');
     let text = &line[region.0..region.1];
     let rel = col.checked_sub(region.0)?.min(text.len());
     let start = text[..rel]
@@ -73,8 +73,8 @@ pub fn flag_word(line: &str, region: (usize, usize), col: usize) -> Option<((usi
         return None;
     }
     let before = &text[..start];
-    let in_dict = before.matches('{').count() > before.matches('}').count();
-    Some(((region.0 + start, region.0 + end), in_dict))
+    let in_brackets = before.matches(['{', '[']).count() > before.matches(['}', ']']).count();
+    Some(((region.0 + start, region.0 + end), in_brackets))
 }
 
 #[cfg(test)]
@@ -115,5 +115,16 @@ mod tests {
         let (span, in_dict) = flag_word(l, region, l.find("delay").unwrap()).unwrap();
         assert_eq!(&l[span.0..span.1], "delay:1");
         assert!(!in_dict);
+
+        let l = "  add c1, 1 | groups:[5, mod::b] op:+";
+        let region = parse_instr_line(l).unwrap().flags.unwrap();
+        for (at, word, inside) in [
+            ("groups", "groups:", false),
+            ("mod", "mod::b", true),
+            ("op", "op:+", false),
+        ] {
+            let (span, in_list) = flag_word(l, region, l.find(at).unwrap()).unwrap();
+            assert_eq!((&l[span.0..span.1], in_list), (word, inside));
+        }
     }
 }

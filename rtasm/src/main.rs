@@ -252,7 +252,7 @@ fn parse_main(args: &Args) -> Result<(Tasm, i16)> {
     Ok((main_module, curr_group))
 }
 
-// #[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "windows")]
 fn send_to_clipboard(payload: &String) -> Result<()> {
     use arboard::Clipboard;
 

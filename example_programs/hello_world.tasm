@@ -1,6 +1,4 @@
 ; Hello world program. 
-;
-; Compile with --group-offset 8192 (required by mem_13bit as of v0.3.3)
 
 _init:
     import ../stdlib/print

@@ -1,6 +1,6 @@
 _init:
     import ../stdlib/vec
-    import ../stdlib/mem_8bit   ; due to this program using memory, it has to be cmopiled with --group-offset 260
+    import ../stdlib/mem_8bit
     ; the first three elements of the vector
     display C1
     display C2
@@ -20,7 +20,6 @@ _init:
     mov Cx36, 89
 
 ; not 0-tickable for an unknown reason, but works with --release.
-; compile with --group-offset 128
 _start:
     ; clear displays
     mov C1, 0

@@ -363,6 +363,9 @@
 					"include": "#flag-dict"
 				},
 				{
+					"include": "#flag-list"
+				},
+				{
 					"include": "#flag-name"
 				},
 				{
@@ -409,6 +412,30 @@
 					"match": "=",
 					"name": "keyword.operator.assignment.tasm"
 				},
+				{
+					"match": ",",
+					"name": "punctuation.separator.comma.tasm"
+				},
+				{
+					"include": "#value"
+				}
+			]
+		},
+		"flag-list": {
+			"begin": "\\[",
+			"end": "\\]|(?=;)|$",
+			"name": "meta.list.tasm",
+			"beginCaptures": {
+				"0": {
+					"name": "punctuation.section.list.begin.tasm"
+				}
+			},
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.list.end.tasm"
+				}
+			},
+			"patterns": [
 				{
 					"match": ",",
 					"name": "punctuation.separator.comma.tasm"

@@ -27,6 +27,8 @@ fib:
 	ADD C1, C2 | itemmod:0.4 divmod:false
 	MUL C3, C1, C2 | iter:-
 	MOV C1, C1 | resmode:+ finmode:round-
+	ADD C1, 1 | groups:[5, gx10, start_value, library::thing] op:+
+	EVENT fib, 71 | extra2:1
 	~MOV C2, 2
 	SE routine1, C1, 0
 	FGE next_iteration, prime, C3, C2 | tordered:false fdelay:0.1 tol:0.5

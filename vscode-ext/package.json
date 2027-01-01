@@ -8,7 +8,7 @@
   "icon": "./img/tasm_logo.png",
   "displayName": ".tasm",
   "description": "VSCode support for Trigger Assembly (TASM) -- not Borland Turbo Assembler.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "engines": {
     "vscode": "^1.140.0"
   },
@@ -91,6 +91,11 @@
         "category": "TASM"
       }
     ],
+    "configurationDefaults": {
+      "[tasm]": {
+        "editor.inlayHints.maximumLength": 0
+      }
+    },
     "configuration": {
       "title": "TASM",
       "properties": {
@@ -110,7 +115,12 @@
             "type": "string"
           },
           "default": [],
-          "description": "Extra tasmc arguments for every compile command, e.g. [\"--group-offset\", \"128\"]."
+          "description": "Extra tasmc arguments for every compile command, e.g. [\"--level-name\", \"My Level\"]."
+        },
+        "tasm.compiler.twoPlayer": {
+          "type": "boolean",
+          "default": false,
+          "description": "Turn on 2-player mode in compiled .gmd and .gdlvl levels (`--two-player`, tasmc v0.3.4 and later). The stdlib's `input` module needs it."
         },
         "tasm.stdlibPath": {
           "type": "string",
@@ -121,6 +131,11 @@
           "type": "boolean",
           "default": false,
           "description": "Report E0011 for files without a _start routine. Off by default because libraries don't have one."
+        },
+        "tasm.inlayHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show what arithmetic instructions compute and what compares check at the end of their line, e.g. `c3 = floor(c1 / c2)`. Also needs `editor.inlayHints.enabled`."
         },
         "tasm.trace.server": {
           "type": "string",

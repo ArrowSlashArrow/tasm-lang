@@ -1726,7 +1726,7 @@ dependencies = [
 
 [[package]]
 name = "tasmc"
-version = "0.3.4-nightly"
+version = "0.3.4"
 dependencies = [
  "anyhow",
  "arboard",

@@ -49,6 +49,7 @@ async function start(context) {
             initializationOptions: {
                 stdlibPath: config.get("stdlibPath") || null,
                 requireEntryPoint: config.get("diagnostics.requireEntryPoint"),
+                inlayHints: config.get("inlayHints.enabled"),
             },
         }
     );
@@ -110,7 +111,8 @@ const COMPILE_COMMANDS = {
 
 /**
  * The arguments every compile gets: `--stdlib` from `tasm.stdlibPath` (so that IMPORTSTD finds the same
- * folder as the language server), then `tasm.compiler.extraArgs`.
+ * folder as the language server), `--two-player` from `tasm.compiler.twoPlayer`, then
+ * `tasm.compiler.extraArgs`.
  */
 function sharedArgs() {
     const config = vscode.workspace.getConfiguration("tasm");
@@ -118,6 +120,9 @@ function sharedArgs() {
     const stdlib = config.get("stdlibPath");
     if (stdlib) {
         args.push("--stdlib", stdlib);
+    }
+    if (config.get("compiler.twoPlayer")) {
+        args.push("--two-player");
     }
     const extra = config.get("compiler.extraArgs");
     if (Array.isArray(extra)) {
