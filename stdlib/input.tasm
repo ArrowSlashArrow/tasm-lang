@@ -8,13 +8,13 @@
 ;       importstd input
 ;
 ;   _start:
-;       spawn trap_player   | delay:0
-;       spawn init_events   | delay:0 ordered:false remap: { input::key_event_handler = handle_key }
+;       spawn input::trap_player   | delay:0 ordered:false
+;       spawn input::init_events   | delay:0 ordered:false remap: { input::key_event_handler = handle_key }
 ;
-;   input_handler
+;   handle_key:
 ;       ; todo: handle inputs
 
-; using ids 9930-9935
+; using ids 9890-9905, 9925, 9930-9938
 
 _init:
     import math
@@ -35,9 +35,9 @@ _init:
     alias __max_keystate, 0x1f
     alias __key_register_time, 0.5      ; how long to wait for
     alias __keymodes, 4
-    alias __cs1, c9991      ; scratch
-    alias __cs2, c9992
-    alias __cs3, c9993
+    alias __cs1, c9936      ; scratch
+    alias __cs2, c9937
+    alias __cs3, c9938
     alias __dungeon, g9930  ; holding chamber for the player
 
     ; dungeon (dual portal in the middle has __dungeon group)
@@ -118,7 +118,7 @@ _init:
 ; Initiailizes event triggers to listen for raw key presses. 
 ;
 ; Together, all event listeners in this routine are used to get a key state. 
-; When 0.5s passes with no change in the key state, `input::key_event_handler` is called, with the current key state in `input::keystate`. 
+; When 0.5s passes with no change in the key state, `input::key_event_handler` is called, with the current key state in `input::last_keystate`. 
 ; **Note:** `input::key_event_handler` must be **REMAPPED**. It is not defined in this module, and instead should be defined by the user.
 ; @param input::key_event_handler Callback for key events (without delay or spawn-ordered). Called every time a new key event is detected.
 ; @0tick
@@ -254,6 +254,3 @@ __update_keystate_display:
     ise __update_keystate_display_0x00, __raw_keystate, 0
 __update_keystate_display_0x00:
     mov __display_keystate, 0
-
-sample_key_event_handler:
-    spawn debug::ok           | delay:0 ordered:false

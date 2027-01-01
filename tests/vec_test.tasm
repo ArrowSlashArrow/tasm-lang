@@ -32,11 +32,11 @@ _start:
 
     ; read vec[0] to C1
     mov C16, 0
-    spawn vec::get_nth_item | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 1}
+    spawn vec::get_nth_counter | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 1}
     ; read vec[1] to C2
     mov C16, 1
-    spawn vec::get_nth_item | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 2}
+    spawn vec::get_nth_counter | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 2}
     ; read vec[2] to C3
     mov C16, 2
-    spawn vec::get_nth_item | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 3}
+    spawn vec::get_nth_counter | ordered:false delay:0 remap: {1 = 14, 2 = 15, 3 = 16, 4 = 3}
     

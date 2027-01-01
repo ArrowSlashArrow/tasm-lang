@@ -6,9 +6,7 @@
 ; at `strfmt::output_buf_ptr` and is `strfmt::output_buf_len` bytes long.
 
 _init:
-    import math
     import font
-    import compare
     import mem_13bit
     alias output_buf_ptr, 8002      ; address for start of return string
     alias output_buf_len, c8001
@@ -34,7 +32,7 @@ _init:
     alias __obuf17, c8019
     alias __obuf18, c8020
     alias __obuf19, c8021
-    ; only format_f64 and format_float_fixed use these
+    ; only format_f64 uses this
     alias __obuf20, c8022
     alias __obuf21, c8023
     alias __obuf22, c8024
@@ -1506,7 +1504,7 @@ __strfmt_int_core:
     mul __fmt_wc0, __fmt_tsel, __fmt_neg    | iter:+    ; the '-' replaces the leading 0
     add __fmt_ilen, __fmt_len, __fmt_neg
 
-; Experimental. Like `format_float`, but for a float64: returns the shortest decimal that reads back as the same
+; Like `format_float`, but for a float64: returns the shortest decimal that reads back as the same
 ; float64, rounded correctly. sqrt(2) is "1.4142135623730951".
 ;
 ; GD stores timers as float64, but rounds the write that creates a timer to a float32. If t1 was created by

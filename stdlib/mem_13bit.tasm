@@ -10,7 +10,7 @@
 ;     SPAWN mem_13bit::mem | ordered:false remap: {mem_13bit::mem_end = mem_13bit::cread}
 ;   Note that `mem_end` is a group without a bound routine - calling it may produce undefined behaviour.
 ;
-; IDs that must not be used inside a memory function, or remapped by the caller: 8193, 8194, 8195, 8200, 8201.
+; IDs that must not be used inside a memory function, or remapped by the caller: 8193, 8194, 8195, 8196, 8200, 8201.
 ; Groups 8200 and 8201 must not be routines of this file either, which a `--group-offset` just below 8200
 ; would do.
 ; Spawn `mem` with `noremap:true` if the calling routine may itself have been spawned with a remap:

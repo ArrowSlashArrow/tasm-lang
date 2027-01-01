@@ -19,7 +19,7 @@ The result: one routine that reads or writes the counter at any address from 1 t
 | `mem_8bit::ptrpos` | `c257` | the address to access (1 to 256) |
 | `mem_8bit::cmemreg` | `c258` | the counter register |
 | `mem_8bit::tmemreg` | `t258` | the timer register |
-| `mem_8bit::temp` | `c259` | used inside the controller |
+| `mem_8bit::__temp` | `c259` | used inside the controller |
 
 Each access is a spawn of `mem_8bit::mem`, with `mem_8bit::mem_end` remapped to the operation:
 
@@ -191,7 +191,7 @@ next_item:
 The list is written straight into its counters in `_init`, since its addresses are known in advance. `mov` in `_init` runs once when the level starts.
 
 ## 9.6. Bigger memory
-[`stdlib/mem_14bit.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/stdlib/mem_14bit.tasm) works the same way, with addresses up to 9,999. It needs `--group-offset 8192`, and its routines and registers are documented at the top of the file.
+[`stdlib/mem_13bit.tasm`](https://github.com/ArrowSlashArrow/tasm-lang/blob/master/stdlib/mem_13bit.tasm) works the same way, with addresses up to 8,192. It doesn't need a group offset, and its routines and registers are documented at the top of the file.
 
 ## 9.7. Exercises
 1. Add up the list in `list_search.tasm` (the sum is 86).

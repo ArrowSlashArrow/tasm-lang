@@ -5,11 +5,11 @@ _init:
     import mem_8bit
     import debug
 
-    alias ptr, c9991
-    alias len, c9992
-    alias idx, c9993
-    alias return_counter, c9994
-    alias return_timer, t9994
+    alias ptr, c9985
+    alias len, c9986
+    alias idx, c9987
+    alias return_counter, c9988
+    alias return_timer, t9988
 
 ; Warning: while this routine is 0-tickable, it will not return the correct result if called multiple times in the same tick.
 ;

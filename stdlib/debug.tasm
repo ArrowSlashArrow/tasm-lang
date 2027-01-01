@@ -15,9 +15,11 @@ assert_eq_float:
     ife ok, fail, t1, t2
 
 ; Pulses background green.
+; @0tick
 ok:
     rawtrg 1,1006,2,105,3,255,36,1,51,1000,47,0.2,210,1,7,0,8,255,9,0
 
 ; Pulses background red.
+; @0tick
 fail:
     rawtrg 1,1006,2,105,3,255,36,1,51,1000,47,0.2,210,1,7,255,8,0,9,0

@@ -248,7 +248,7 @@ modulo:
     mul c3, c2
     sub c3, c1, c3
 
-; Spawns `g1` if a mod b == 0, spawns `g2` if not.
+; Spawns `g3` if a mod b == 0, spawns `g4` if not.
 ; @param C1 a
 ; @param C2 b
 ; @param g3 spawned if a mod b == 0
@@ -263,13 +263,14 @@ modulo_fork:
 ; Returns the sign of `C1`. This function is branchless and uses 0 extra groups.
 ; @param C1 the value to get the sign of
 ; @returns The sign is returned in C2.
+; @0tick
 sign:
     ; load temp_regs (c2 = 0 for compares)
     mov c2, 0
     spawn compare::greater  | ordered:false delay:0 ;   no remap needed here; c1 => c1, c2 => c2
-    mov c4, c3  ; save result
+    mov __cs4, __cs3  ; save result
     spawn compare::less     | ordered:false delay:0 ;   no remap needed here; c1 => c1, c2 => c2
-    sub c2, c4, c3  ; c2 = (0 < val) - (val < 0)
+    sub c2, __cs4, __cs3  ; c2 = (0 < val) - (val < 0)
 
 ; Returns e raised to the power of `t1`.
 ; `t1` is clamped to [-87, 16.118], since larger results don't fit in a timer (9,999,999).

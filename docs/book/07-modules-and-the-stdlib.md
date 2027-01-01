@@ -82,9 +82,12 @@ Imports can be nested: `shapes` imports `consts`, and `use_shapes` doesn't need 
 | `compare` | Branchless comparisons of two integers (`greater`, `gequals`, `less`, `lequals`, `equals`, `nequals`) and boolean gates (`and`, `or`, `not`, `xor`, ...) that write `1` or `0` to `c3`. |
 | `debug` | Assertions that flash the background green or red. |
 | `bits` | Bitwise operations on integers (`bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_not`) and bit shifts, with (`raw_shift_*`) or without (`fast_shift_*`) the sign bit. |
-| `core` | Helpers for returning early and waiting for a signal. |
-| `mem_8bit`, `mem_14bit` | Reading and writing items by address. See [chapter 9](09-memory.md). |
+| `bytes` | Packing four bytes into one counter, and unpacking them. |
+| `mem_8bit`, `mem_13bit` | Reading and writing items by address. See [chapter 9](09-memory.md). |
 | `vec` | A list built on `mem_8bit`. Still in development. |
+| `font`, `print` | Printing characters and strings in the level. `print` is the one to use directly; it draws with `font`. |
+| `strfmt` | Turning booleans, integers, floats and lists into strings. |
+| `input` | Reading typed input from the player. Needs a 2-player mode level. |
 
 Each file in [`stdlib/`](https://github.com/ArrowSlashArrow/tasm-lang/tree/master/stdlib) documents its routines in comments. Read them before using a routine: several stdlib routines use low items such as `c1` to `c4` for their arguments, so they overwrite whatever your program keeps there.
 
